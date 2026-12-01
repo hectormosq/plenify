@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { signEnableBankingJwt } from "../../src/banking/providers/enableBanking/jwt";
 import { mapTransactions, maskIban } from "../../src/banking/providers/enableBanking/mapper";
-import { EnableBankingProvider } from "../../src/banking/providers/enableBanking/EnableBankingProvider";
+import { EnableBankingProvider, MAX_PAGES } from "../../src/banking/providers/enableBanking/EnableBankingProvider";
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -109,6 +109,54 @@ describe("EnableBankingProvider", () => {
     expect(txs.map((t) => t.externalId)).toEqual(["1"]);
     expect(urls[0]).toBe("https://eb.test/accounts/uid-1/transactions?date_from=2026-10-01");
     expect(urls[1]).toContain("continuation_key=next");
+  });
+
+  it("maps transactions to the local account id when given", async () => {
+    const fakeFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          transactions: [
+            { transaction_amount: { amount: "3", currency: "EUR" }, credit_debit_indicator: "DBIT", status: "BOOK", booking_date: "2026-11-01" },
+          ],
+          continuation_key: null,
+        }),
+        { status: 200 }
+      )) as unknown as typeof fetch;
+    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+    const [viaOld] = await provider.fetchTransactions("old-uid", "2026-10-01");
+    const [viaNew] = await provider.fetchTransactions("new-uid", "2026-10-01", undefined, "old-uid");
+    expect(viaNew.accountId).toBe("old-uid");
+    // Hash-based ids stay identical, so a reconnect doesn't duplicate rows.
+    expect(viaNew.externalId).toBe(viaOld.externalId);
+  });
+
+  it("fails instead of returning a partial history when pages never end", async () => {
+    let calls = 0;
+    const endless = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ transactions: [], continuation_key: "more" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", endless);
+    await expect(provider.fetchTransactions("uid-1", "2026-10-01")).rejects.toThrow(/Stopped after/);
+    expect(calls).toBe(MAX_PAGES);
+  });
+
+  it("never uses transaction_id as the dedupe key", () => {
+    const base = { transaction_amount: { amount: "3", currency: "EUR" }, credit_debit_indicator: "DBIT" as const, booking_date: "2026-11-01" };
+    const [a] = mapTransactions("acc", [{ ...base, transaction_id: "t-1" }]);
+    const [b] = mapTransactions("acc", [{ ...base, transaction_id: "t-2" }]);
+    expect(a.externalId).toMatch(/^h:/);
+    expect(a.externalId).toBe(b.externalId);
+  });
+
+  it("keeps the HTTP status when an error body is not JSON", async () => {
+    const fakeFetch = (async () =>
+      new Response("<html>Bad gateway</html>", { status: 502 })) as unknown as typeof fetch;
+    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+    await expect(provider.fetchTransactions("uid-1", "2026-10-01")).rejects.toMatchObject({ status: 502 });
+
+    const gone = (async () => new Response("Not Found", { status: 404 })) as unknown as typeof fetch;
+    await expect(new EnableBankingProvider("app", keyFile, "https://eb.test", gone).revoke("s")).resolves.toBeUndefined();
   });
 
   it("sends PSU headers only when the user is present", async () => {

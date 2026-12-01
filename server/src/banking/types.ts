@@ -14,8 +14,21 @@ export interface Institution {
 }
 
 export interface BankAccount {
-  /** Provider account id used to fetch transactions. */
+  /**
+   * Stable account id: the browser keys transactions and its sync cursor on it.
+   * It is the provider account id from the first connection to this bank.
+   */
   id: string;
+  /**
+   * Provider account id to fetch with, when it differs from `id` (a reconnect
+   * created a new session and the provider issued new account ids).
+   */
+  providerAccountId?: string;
+  /**
+   * Provider's account fingerprint that stays the same across sessions
+   * (Enable Banking `identification_hash`). Kept server-side only.
+   */
+  matchKey?: string;
   connectionId: string;
   name: string;
   /** Masked IBAN (last 4 digits visible) — never the full number. */
@@ -52,8 +65,10 @@ export interface Connection {
   createdAt: string;
 }
 
-/** What the API exposes about a connection (no session id). */
-export type PublicConnection = Omit<Connection, "sessionId">;
+/** What the API exposes about a connection (no session id, no match keys). */
+export type PublicConnection = Omit<Connection, "sessionId" | "accounts"> & {
+  accounts: Omit<BankAccount, "matchKey">[];
+};
 
 export interface StartAuthResult {
   url: string;

@@ -45,14 +45,21 @@ export default function BankConnectionsPage() {
   useEffect(loadConnections, [loadConnections]);
 
   useEffect(() => {
+    let cancelled = false;
     setInstitutions([]);
     bankApi
       .institutions(country)
       .then((d) => {
+        if (cancelled) return; // a newer country was picked meanwhile
         setInstitutions(d.institutions);
         setProvider(d.provider);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [country]);
 
   const connect = async (institution: Institution) => {

@@ -29,6 +29,8 @@ export interface EbAccount {
   product?: string | null;
   currency?: string | null;
   account_id?: { iban?: string | null } | null;
+  /** Same for the same account across sessions (uids are per session). */
+  identification_hash?: string | null;
 }
 
 export function maskIban(iban?: string | null): string | undefined {
@@ -47,6 +49,7 @@ export function mapAccount(
     ibanMasked: maskIban(account.account_id?.iban),
     currency: account.currency || "EUR",
     institution,
+    matchKey: account.identification_hash || undefined,
   };
 }
 
@@ -86,7 +89,9 @@ export function mapTransactions(
       clean(tx.credit_debit_indicator === "DBIT" ? tx.creditor?.name : tx.debtor?.name) ||
       undefined;
 
-    let externalId = tx.entry_reference || tx.transaction_id || "";
+    // entry_reference is stable across sessions. transaction_id is not: Enable
+    // Banking says it "may change if the list of transactions is retrieved again".
+    let externalId = tx.entry_reference || "";
     if (!externalId) {
       const base = crypto
         .createHash("sha256")

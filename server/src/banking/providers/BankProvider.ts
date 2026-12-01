@@ -32,11 +32,14 @@ export interface BankProvider {
    * Booked transactions for one account from `dateFrom` (YYYY-MM-DD) onwards.
    * Pass `psu` only when the user triggered the fetch: banks then lift their
    * limit on background fetches (often 4 a day per account).
+   * `localAccountId` is the id the returned transactions must carry (and derive
+   * fallback ids from); it defaults to `accountId`.
    */
   fetchTransactions(
     accountId: string,
     dateFrom: string,
-    psu?: PsuHeaders
+    psu?: PsuHeaders,
+    localAccountId?: string
   ): Promise<NormalizedTransaction[]>;
 
   /** Revokes the consent at the provider. Should not throw if already gone. */

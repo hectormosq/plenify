@@ -88,14 +88,23 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
     setRequestError(undefined);
     try {
       const source = sourceRef.current;
-      const existing = store.getTable("transactions") as unknown as Record<string, BankTransactionRow>;
-      const since = latestBookingDates(Object.values(existing), source.id);
+      const readRows = () =>
+        store.getTable("transactions") as unknown as Record<string, BankTransactionRow>;
+      const since = latestBookingDates(Object.values(readRows()), source.id);
+      // Categories may have failed to load on open; without them every rule
+      // category in the overlap window would be cleared, so retry first.
+      let cats = categories;
+      if (!Object.keys(cats).length) {
+        cats = await fetchCategories().catch(() => ({}));
+        if (Object.keys(cats).length) setCategories(cats);
+      }
       const result = await source.fetch(since);
+      // Re-read after the fetch: the user may have edited categories meanwhile.
       const { rows, added, updated } = ingest(
         source.id,
-        existing,
+        readRows(),
         result.transactions,
-        createCategorizer(categories)
+        Object.keys(cats).length ? createCategorizer(cats) : null
       );
       store.transaction(() => {
         // Accounts mirror the server's current connections; transaction history is kept.
@@ -138,9 +147,11 @@ export function BankDataProvider({ children }: { children: ReactNode }) {
   }, [ready, lastSyncAt, sync]);
 
   const setCategory = useCallback((transactionId: string, categoryId: string) => {
+    // Always "manual", including "Uncategorized": a sync must not re-apply a rule
+    // the user rejected.
     storeRef.current?.setPartialRow("transactions", transactionId, {
       categoryId,
-      categorySource: categoryId ? "manual" : "",
+      categorySource: "manual",
     });
   }, []);
 

@@ -6,8 +6,14 @@ import path from "node:path";
  * already set in the environment. Uses Node's built-in loader, no dotenv needed.
  */
 const envPath = path.resolve(process.cwd(), ".env");
-if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
-  process.loadEnvFile(envPath);
+if (fs.existsSync(envPath)) {
+  if (typeof process.loadEnvFile === "function") {
+    process.loadEnvFile(envPath);
+  } else {
+    console.warn(
+      `[bank] server/.env was not loaded: Node ${process.version} has no process.loadEnvFile (needs >=20.12). Set the variables in the environment instead.`
+    );
+  }
 }
 
 export type ProviderName = "enablebanking" | "mock";

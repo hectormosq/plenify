@@ -6,7 +6,8 @@ import { authOptions } from "@/app/lib/auth";
  * Authenticated proxy for the bank routes of the Express server.
  * 0. Only exists when BANK_ENABLED=true.
  * 1. Requires the existing Google sign-in (NextAuth session).
- * 2. Optionally restricts to BANK_ALLOWED_EMAILS (comma-separated).
+ * 2. Requires the email to be in BANK_ALLOWED_EMAILS (comma-separated). The
+ *    server holds one shared set of connections, so an empty list denies everyone.
  * 3. Adds the shared BANK_API_KEY, which the browser never sees.
  */
 const API_URL =
@@ -46,7 +47,7 @@ async function proxy(
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  if (allowed.length && !allowed.includes(email)) {
+  if (!allowed.includes(email)) {
     return NextResponse.json({ error: "This account is not allowed to use bank sync" }, { status: 403 });
   }
 

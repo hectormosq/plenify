@@ -21,12 +21,13 @@ export interface IngestResult {
  * - Dedupe key: source + account + externalId (overlapping syncs are safe).
  * - A category the user set by hand ("manual") is never overwritten.
  * - Rule-based categories are re-evaluated, so better rules apply to old rows.
+ *   With no categorizer (categories unavailable), existing categories are kept.
  */
 export function ingest(
   source: string,
   existing: Record<string, BankTransactionRow>,
   incoming: NormalizedTransaction[],
-  categorize: Categorizer,
+  categorize: Categorizer | null,
   now = Date.now()
 ): IngestResult {
   const rows: Record<string, BankTransactionRow> = {};
@@ -40,9 +41,12 @@ export function ingest(
 
     let categoryId: string;
     let categorySource: BankTransactionRow["categorySource"];
-    if (prev?.categorySource === "manual") {
+    if (prev?.categorySource === "manual" || (prev && !categorize)) {
       categoryId = prev.categoryId;
-      categorySource = "manual";
+      categorySource = prev.categorySource;
+    } else if (!categorize) {
+      categoryId = "";
+      categorySource = "";
     } else {
       categoryId = categorize(`${tx.description} ${tx.counterparty ?? ""}`);
       categorySource = categoryId ? "rule" : "";

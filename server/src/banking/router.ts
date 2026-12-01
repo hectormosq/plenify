@@ -24,8 +24,10 @@ export interface BankRouterDeps {
   now?: () => Date;
 }
 
-const toPublic = ({ sessionId: _s, ...rest }: Connection): PublicConnection =>
-  rest;
+const toPublic = ({ sessionId: _s, accounts, ...rest }: Connection): PublicConnection => ({
+  ...rest,
+  accounts: accounts.map(({ matchKey: _m, ...a }) => a),
+});
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const isIsoDate = (s: unknown): s is string =>
@@ -69,6 +71,42 @@ export function psuFromRequest(req: Request): Record<string, string> | undefined
     if (v) psu[outgoing] = v;
   }
   return psu["Psu-Ip-Address"] && psu["Psu-User-Agent"] ? psu : undefined;
+}
+
+/**
+ * On reconnect, keeps each account's stable id when the new session reports the
+ * same account, so the browser's rows and sync cursor carry over instead of
+ * downloading duplicates. Provider account ids are per session, so accounts are
+ * matched by the provider's cross-session `matchKey`, falling back to masked
+ * IBAN (or name) + currency when either side has none.
+ */
+export function carryOverAccountIds(
+  previous: BankAccount[],
+  next: Omit<BankAccount, "connectionId">[]
+): Omit<BankAccount, "connectionId">[] {
+  const unused = [...previous];
+  return next.map((account) => {
+    const byKey = account.matchKey
+      ? unused.findIndex((old) => old.matchKey === account.matchKey)
+      : -1;
+    const i =
+      byKey >= 0
+        ? byKey
+        : unused.findIndex(
+            (old) =>
+              !(old.matchKey && account.matchKey) &&
+              old.currency === account.currency &&
+              (old.ibanMasked || account.ibanMasked
+                ? old.ibanMasked === account.ibanMasked
+                : old.name === account.name)
+          );
+    if (i < 0) return account;
+    const [old] = unused.splice(i, 1);
+    const providerId = account.providerAccountId ?? account.id;
+    return providerId === old.id
+      ? { ...account, id: old.id, providerAccountId: undefined }
+      : { ...account, id: old.id, providerAccountId: providerId };
+  });
 }
 
 export function createBankRouter(deps: BankRouterDeps): Router {
@@ -139,23 +177,44 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         res.status(400).json({ error: "code and state are required" });
         return;
       }
-      const pending = store.takePending(state);
+      const pending = store.getPending(state);
       if (!pending) {
         res.status(400).json({ error: "Unknown or expired authorization state" });
         return;
       }
+      // Only consume the state once the provider accepted the code, so a
+      // transient provider error can be retried with the same callback URL.
       const auth = await provider.completeAuth(code);
-      const id = crypto.randomUUID();
+      store.removePending(state);
+
+      // Reconnecting the same bank replaces the old connection.
+      const previous = store
+        .list()
+        .find(
+          (c) =>
+            c.provider === provider.id &&
+            c.institution.name === pending.institution.name &&
+            c.institution.country === pending.institution.country
+        );
+      const id = previous?.id ?? crypto.randomUUID();
+      const accounts = previous
+        ? carryOverAccountIds(previous.accounts, auth.accounts)
+        : auth.accounts;
       const connection: Connection = {
         id,
         provider: provider.id,
         sessionId: auth.sessionId,
         institution: pending.institution,
         validUntil: auth.validUntil,
-        createdAt: now().toISOString(),
-        accounts: auth.accounts.map((a) => ({ ...a, connectionId: id })),
+        createdAt: previous?.createdAt ?? now().toISOString(),
+        accounts: accounts.map((a) => ({ ...a, connectionId: id })),
       };
       store.save(connection);
+      if (previous && previous.sessionId !== auth.sessionId) {
+        await provider.revoke(previous.sessionId).catch((e) =>
+          console.error("[bank] could not revoke the replaced session:", e instanceof Error ? e.message : e)
+        );
+      }
       res.json({ data: { connection: toPublic(connection) } });
     })
   );
@@ -168,8 +227,14 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         res.status(404).json({ error: "Not found" });
         return;
       }
-      await provider.revoke(connection.sessionId);
+      // Always forget it locally: an expired session often can't be revoked
+      // (400/401/403), and that must not leave a connection nobody can remove.
       store.remove(connection.id);
+      try {
+        await provider.revoke(connection.sessionId);
+      } catch (e) {
+        console.error("[bank] revoke failed, removed locally:", e instanceof Error ? e.message : e);
+      }
       res.json({ data: { ok: true } });
     })
   );
@@ -203,7 +268,14 @@ export function createBankRouter(deps: BankRouterDeps): Router {
           }
           try {
             const dateFrom = computeDateFrom(since[account.id], now(), deps.initialHistoryDays);
-            transactions.push(...(await provider.fetchTransactions(account.id, dateFrom, psu)));
+            transactions.push(
+              ...(await provider.fetchTransactions(
+                account.providerAccountId ?? account.id,
+                dateFrom,
+                psu,
+                account.id
+              ))
+            );
           } catch (e) {
             errors.push({
               accountId: account.id,
