@@ -1,0 +1,44 @@
+import {
+  CompletedAuth,
+  Institution,
+  NormalizedTransaction,
+  StartAuthResult,
+} from "../types.js";
+
+/**
+ * Adapter interface every bank data provider implements.
+ * Adding Plaid (or another aggregator) means writing one more class like this.
+ */
+/** Headers describing the end user (PSU) who is present, e.g. `Psu-Ip-Address`. */
+export type PsuHeaders = Record<string, string>;
+
+export interface BankProvider {
+  readonly id: string;
+
+  listInstitutions(country: string): Promise<Institution[]>;
+
+  /** Returns the bank login URL the user must be redirected to. */
+  startAuth(params: {
+    institution: Pick<Institution, "name" | "country">;
+    redirectUrl: string;
+    state: string;
+    validUntil: Date;
+  }): Promise<StartAuthResult>;
+
+  /** Exchanges the code from the bank redirect for a session + accounts. */
+  completeAuth(code: string): Promise<CompletedAuth>;
+
+  /**
+   * Booked transactions for one account from `dateFrom` (YYYY-MM-DD) onwards.
+   * Pass `psu` only when the user triggered the fetch: banks then lift their
+   * limit on background fetches (often 4 a day per account).
+   */
+  fetchTransactions(
+    accountId: string,
+    dateFrom: string,
+    psu?: PsuHeaders
+  ): Promise<NormalizedTransaction[]>;
+
+  /** Revokes the consent at the provider. Should not throw if already gone. */
+  revoke(sessionId: string): Promise<void>;
+}

@@ -2,6 +2,7 @@ import express from "express";
 import bodyParser from "body-parser";
 import accountRoutes from "./routes/admin.js";
 import categoriesRoutes from "./routes/categories.js";
+import { bankingEnabled, bankRouter } from "./banking/index.js";
 
 const port = 3200;
 
@@ -21,6 +22,11 @@ app.use((req, res, next) => {
 });
 app.use(accountRoutes);
 app.use(categoriesRoutes);
+if (bankingEnabled()) {
+  app.use(bankRouter());
+} else {
+  console.log("[bank] disabled (BANK_PROVIDER not set)");
+}
 
 app.listen(port, () => {
   console.log(`Server running on ${port}`);
