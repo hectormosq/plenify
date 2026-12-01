@@ -120,7 +120,7 @@ export default function TransactionFormMapper(
                 {isEditingAccount ? (
                   <TextField
                     autoFocus
-                    placeholder="e.g. Santander Credit Card"
+                    placeholder="e.g. Main credit card"
                     size="small"
                     className={classes.themedTextField}
                     value={account}
