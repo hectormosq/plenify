@@ -93,3 +93,17 @@ Files generated during a session (screenshots, exports, analysis notes, one-off 
 
 - **Default:** use the session scratchpad directory for anything ephemeral — debug scripts, intermediate output, one-off calculations. It's outside the repo, so nothing to clean up.
 - **Safety net:** if a generated file needs to persist in the repo for the user to review or reference across sessions (e.g. verification screenshots, an exported report), store it under `artifacts/<task-name>-YYYY-MM-DD/` instead of the root. This directory is gitignored — treat its contents as disposable, not as the deliverable itself.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `hectormosq/plenify` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Multi-context: root `GLOSSARY-MAP.md` points to `client/GLOSSARY.md` and `server/GLOSSARY.md`; system-wide ADRs in `docs/adr/`, context ADRs in `<context>/docs/adr/`. See `docs/agents/domain.md`.

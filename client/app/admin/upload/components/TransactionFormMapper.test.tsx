@@ -285,7 +285,7 @@ describe("TransactionFormMapper", () => {
 
   function renameAccount(value: string) {
     click("Edit account");
-    const input = screen.getByPlaceholderText("e.g. Santander Credit Card");
+    const input = screen.getByPlaceholderText("e.g. Main credit card");
     fireEvent.change(input, { target: { value } });
     fireEvent.blur(input);
   }
@@ -331,7 +331,7 @@ describe("TransactionFormMapper", () => {
     expect(loadDraft(draftKey)?.formValues.account).toBe("");
 
     click("Edit account");
-    fireEvent.blur(screen.getByPlaceholderText("e.g. Santander Credit Card"));
+    fireEvent.blur(screen.getByPlaceholderText("e.g. Main credit card"));
     expect(mockService.updateTransactionAccount).toHaveBeenCalledTimes(2);
     expect(loadDraft(draftKey)?.formValues.account).toBe("My Bank");
     consoleError.mockRestore();
@@ -345,7 +345,7 @@ describe("TransactionFormMapper", () => {
     click("add category");
 
     click("Edit account");
-    const input = screen.getByPlaceholderText("e.g. Santander Credit Card");
+    const input = screen.getByPlaceholderText("e.g. Main credit card");
     fireEvent.change(input, { target: { value: "My Bank" } });
     fireEvent.blur(input);
 

@@ -138,3 +138,8 @@ artifacts/
 # Claude Code local preferences
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Bank sync MVP: connection/session store and provider private keys
+server/data/
+server/keys/
+*.pem
