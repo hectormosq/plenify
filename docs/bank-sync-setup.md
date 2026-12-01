@@ -92,6 +92,63 @@ Browser stores transactions in its own IndexedDB "plenify-bank" (not the CSV sto
 Server keeps only connection/session ids in server/data/bank-connections.json (gitignored).
 ```
 
+## Deploying on Vercel
+
+Plenify has two Vercel projects: the **client** (Next.js) and the **server**
+(Express, `server/vercel.json`).
+
+### Now: nothing to configure
+
+Bank sync is off unless `BANK_PROVIDER` is set on the server and `BANK_ENABLED=true`
+on the client. Leave both unset on Vercel: `/bank` returns 404 and the server
+doesn't mount the bank routes. Turning it on waits for the decisions in
+[How bank sync runs on Vercel: secrets, connection storage and access](https://github.com/hectormosq/plenify/issues/101).
+
+### Later: what turning it on needs
+
+Two code changes come first, both open in that ticket:
+
+- **Private key from an env var.** `config.ts` reads a file path, and a Vercel
+  function has no `.pem` file. Plan: a one-line base64 variable
+  (`ENABLE_BANKING_PRIVATE_KEY_B64`) decoded in `config.ts`, keeping the path for
+  local development.
+- **Persistent connection store.** `server/data/bank-connections.json` does not
+  survive on Vercel (read-only filesystem except a per-instance `/tmp`). It needs
+  an external store, e.g. Upstash Redis or Neon Postgres from the Vercel
+  Marketplace.
+
+Variables, all **Production only** (Preview keeps the mock provider, because the
+bank only accepts redirect URLs registered in advance):
+
+| Project | Variable | Type | Value |
+|---|---|---|---|
+| client | `BANK_ENABLED` | Config | `true` |
+| client | `BANK_API_URL` | Config | the server's production URL |
+| client | `BANK_API_KEY` | **Secret** | same value as on the server |
+| client | `BANK_ALLOWED_EMAILS` | **Secret** | the Real user's Google email |
+| client | `NEXT_PUBLIC_BANK_COUNTRY` | Config | preselected country code (read at build time) |
+| server | `BANK_PROVIDER` | Config | `enablebanking` |
+| server | `ENABLE_BANKING_APP_ID` | Config | the application id |
+| server | `ENABLE_BANKING_PRIVATE_KEY_B64` | **Secret** | the `.pem`, base64 on one line |
+| server | `BANK_API_KEY` | **Secret** | a long random string |
+| server | `BANK_REDIRECT_URL` | Config | `https://<client domain>/bank/callback`, exactly as registered with Enable Banking |
+| server | `BANK_INITIAL_HISTORY_DAYS` | Config | `90` |
+| server | store credentials | **Secret** | added by the Marketplace integration |
+
+How to set them:
+
+- **Dashboard:** project → *Settings* → *Environment Variables* → *Add*, tick only
+  *Production*, choose *Secret* for the secret ones.
+- **CLI** (from `client/` or `server/` after `vercel link`): take the value from a
+  file or a prompt, never from `echo` (it stays in shell history), e.g.
+  `vercel env add BANK_API_KEY --environment production` (prompts), or for the key
+  `base64 -w0 keys/enablebanking.pem > key.b64` then
+  `vercel env add ENABLE_BANKING_PRIVATE_KEY_B64 --environment production < key.b64`
+  and delete `key.b64`.
+- **Redeploy** after any change: env changes only apply to new deployments.
+- Secret values can't be read back or pulled with `vercel env pull`: keep the
+  originals in the gitignored local `.env` files.
+
 ## Troubleshooting
 
 | Symptom | Fix |
