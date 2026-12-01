@@ -1,0 +1,63 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/lib/auth";
+
+/**
+ * Authenticated proxy for the bank routes of the Express server.
+ * 1. Requires the existing Google sign-in (NextAuth session).
+ * 2. Optionally restricts to BANK_ALLOWED_EMAILS (comma-separated).
+ * 3. Adds the shared BANK_API_KEY, which the browser never sees.
+ */
+const API_URL =
+  process.env.BANK_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3200";
+
+async function proxy(
+  req: NextRequest,
+  { params }: { params: Promise<{ path: string[] }> }
+) {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email?.toLowerCase();
+  if (!email) {
+    return NextResponse.json({ error: "Sign in with Google to use bank sync" }, { status: 401 });
+  }
+
+  const allowed = (process.env.BANK_ALLOWED_EMAILS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowed.length && !allowed.includes(email)) {
+    return NextResponse.json({ error: "This account is not allowed to use bank sync" }, { status: 403 });
+  }
+
+  const apiKey = process.env.BANK_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "BANK_API_KEY is not configured in client/.env.local" },
+      { status: 500 }
+    );
+  }
+
+  const { path } = await params;
+  const target = `${API_URL}/bank/${path.map(encodeURIComponent).join("/")}${req.nextUrl.search}`;
+  const hasBody = !["GET", "HEAD"].includes(req.method);
+
+  try {
+    const res = await fetch(target, {
+      method: req.method,
+      headers: { "Content-Type": "application/json", "x-plenify-bank-key": apiKey },
+      body: hasBody ? await req.text() : undefined,
+      cache: "no-store",
+    });
+    return new NextResponse(await res.text(), {
+      status: res.status,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Cannot reach the Plenify server (is it running on port 3200?)" },
+      { status: 502 }
+    );
+  }
+}
+
+export { proxy as GET, proxy as POST, proxy as DELETE };

@@ -1,0 +1,113 @@
+import crypto from "node:crypto";
+import { BankAccount, NormalizedTransaction } from "../../types.js";
+
+/** Subset of the Enable Banking payloads we rely on. */
+export interface EbAmount {
+  amount: string;
+  currency: string;
+}
+
+export interface EbTransaction {
+  entry_reference?: string | null;
+  transaction_id?: string | null;
+  transaction_amount: EbAmount;
+  credit_debit_indicator: "CRDT" | "DBIT";
+  status?: string | null;
+  booking_date?: string | null;
+  value_date?: string | null;
+  transaction_date?: string | null;
+  creditor?: { name?: string | null } | null;
+  debtor?: { name?: string | null } | null;
+  remittance_information?: string[] | string | null;
+  bank_transaction_code?: { description?: string | null } | null;
+  note?: string | null;
+}
+
+export interface EbAccount {
+  uid: string;
+  name?: string | null;
+  product?: string | null;
+  currency?: string | null;
+  account_id?: { iban?: string | null } | null;
+}
+
+export function maskIban(iban?: string | null): string | undefined {
+  if (!iban) return undefined;
+  const clean = iban.replace(/\s+/g, "");
+  return `•••• ${clean.slice(-4)}`;
+}
+
+export function mapAccount(
+  account: EbAccount,
+  institution: string
+): Omit<BankAccount, "connectionId"> {
+  return {
+    id: account.uid,
+    name: account.name || account.product || institution,
+    ibanMasked: maskIban(account.account_id?.iban),
+    currency: account.currency || "EUR",
+    institution,
+  };
+}
+
+const clean = (s?: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
+
+function describe(tx: EbTransaction): string {
+  const remittance = Array.isArray(tx.remittance_information)
+    ? tx.remittance_information.join(" ")
+    : tx.remittance_information;
+  return (
+    clean(remittance) ||
+    clean(tx.credit_debit_indicator === "DBIT" ? tx.creditor?.name : tx.debtor?.name) ||
+    clean(tx.bank_transaction_code?.description) ||
+    clean(tx.note) ||
+    "(no description)"
+  );
+}
+
+/**
+ * Maps Enable Banking transactions to the normalized model.
+ * Banks don't always send an id, so we fall back to a content hash plus an
+ * occurrence counter (two identical coffees on the same day stay distinct).
+ */
+export function mapTransactions(
+  accountId: string,
+  transactions: EbTransaction[]
+): NormalizedTransaction[] {
+  const seen = new Map<string, number>();
+
+  return transactions.map((tx) => {
+    const sign = tx.credit_debit_indicator === "DBIT" ? -1 : 1;
+    const amount = sign * Math.abs(Number(tx.transaction_amount.amount));
+    const bookingDate =
+      tx.booking_date || tx.value_date || tx.transaction_date || "";
+    const description = describe(tx);
+    const counterparty =
+      clean(tx.credit_debit_indicator === "DBIT" ? tx.creditor?.name : tx.debtor?.name) ||
+      undefined;
+
+    let externalId = tx.entry_reference || tx.transaction_id || "";
+    if (!externalId) {
+      const base = crypto
+        .createHash("sha256")
+        .update([accountId, bookingDate, amount.toFixed(2), description].join("|"))
+        .digest("hex")
+        .slice(0, 24);
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      externalId = `h:${base}:${n}`;
+    }
+
+    return {
+      externalId,
+      accountId,
+      bookingDate,
+      valueDate: tx.value_date || undefined,
+      amount,
+      currency: tx.transaction_amount.currency,
+      description,
+      counterparty,
+      status: !tx.status || tx.status === "BOOK" ? "booked" : "pending",
+    };
+  });
+}
