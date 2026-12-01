@@ -1,25 +1,9 @@
-"use client";
-
 import { ReactNode } from "react";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
-import { BankDataProvider } from "./lib/BankDataContext";
-import BankNav from "./components/BankNav";
+import { notFound } from "next/navigation";
+import BankShell from "./BankShell";
 
-const darkTheme = createTheme({
-  palette: {
-    mode: "dark",
-    background: { default: "#0a0a0a", paper: "#1a1f25" },
-    text: { primary: "#ededed" },
-  },
-});
-
+/** Bank sync is off unless BANK_ENABLED=true (server-side env), so deployments without it hide /bank. */
 export default function BankLayout({ children }: { children: ReactNode }) {
-  return (
-    <ThemeProvider theme={darkTheme}>
-      <BankDataProvider>
-        <BankNav />
-        {children}
-      </BankDataProvider>
-    </ThemeProvider>
-  );
+  if (process.env.BANK_ENABLED !== "true") notFound();
+  return <BankShell>{children}</BankShell>;
 }

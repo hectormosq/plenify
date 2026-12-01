@@ -19,6 +19,9 @@ function createProvider(): BankProvider {
   return new MockProvider();
 }
 
+/** Bank sync is only mounted when BANK_PROVIDER is set (server/.env), so deployments without it are unaffected. */
+export const bankingEnabled = () => Boolean(process.env.BANK_PROVIDER);
+
 export function bankRouter() {
   const config = getBankingConfig();
   const provider = createProvider();

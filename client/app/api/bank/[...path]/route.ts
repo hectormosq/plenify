@@ -4,6 +4,7 @@ import { authOptions } from "@/app/lib/auth";
 
 /**
  * Authenticated proxy for the bank routes of the Express server.
+ * 0. Only exists when BANK_ENABLED=true.
  * 1. Requires the existing Google sign-in (NextAuth session).
  * 2. Optionally restricts to BANK_ALLOWED_EMAILS (comma-separated).
  * 3. Adds the shared BANK_API_KEY, which the browser never sees.
@@ -15,6 +16,9 @@ async function proxy(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
+  if (process.env.BANK_ENABLED !== "true") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.toLowerCase();
   if (!email) {

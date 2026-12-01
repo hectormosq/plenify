@@ -50,6 +50,12 @@ real accounts.
    BANK_ALLOWED_EMAILS=<your google email>
    ```
 
+   Turn the `/bank` section on (it is hidden and returns 404 without this):
+
+   ```env
+   BANK_ENABLED=true
+   ```
+
    Set the country preselected on the Connections page (ISO code, e.g. `FR`):
 
    ```env
