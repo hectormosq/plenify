@@ -110,4 +110,23 @@ describe("EnableBankingProvider", () => {
     expect(urls[0]).toBe("https://eb.test/accounts/uid-1/transactions?date_from=2026-10-01");
     expect(urls[1]).toContain("continuation_key=next");
   });
+
+  it("sends PSU headers only when the user is present", async () => {
+    const seen: Record<string, string>[] = [];
+    const fakeFetch = (async (_url: string, init: RequestInit) => {
+      seen.push(init.headers as Record<string, string>);
+      return new Response(JSON.stringify({ transactions: [], continuation_key: null }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+
+    await provider.fetchTransactions("uid-1", "2026-10-01");
+    await provider.fetchTransactions("uid-1", "2026-10-01", {
+      "Psu-Ip-Address": "203.0.113.7",
+      "Psu-User-Agent": "Mozilla/5.0",
+    });
+
+    expect(seen[0]["Psu-Ip-Address"]).toBeUndefined();
+    expect(seen[1]["Psu-Ip-Address"]).toBe("203.0.113.7");
+    expect(seen[1]["Psu-User-Agent"]).toBe("Mozilla/5.0");
+  });
 });

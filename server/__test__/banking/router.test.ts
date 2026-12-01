@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import request from "supertest";
-import { createBankRouter, computeDateFrom } from "../../src/banking/router";
+import type { Request } from "express";
+import { createBankRouter, computeDateFrom, psuFromRequest } from "../../src/banking/router";
 import { ConnectionStore } from "../../src/banking/connectionStore";
 import { MockProvider } from "../../src/banking/providers/mock/MockProvider";
 
@@ -127,5 +128,23 @@ describe("bank router", () => {
     const res = await authed(request(app).post("/bank/sync")).send({});
     expect(res.body.data.transactions).toEqual([]);
     expect(res.body.data.errors[0]).toMatchObject({ accountId: "a1", message: expect.stringContaining("expired") });
+  });
+});
+
+describe("psuFromRequest", () => {
+  const req = (h: Record<string, string>) => ({ header: (n: string) => h[n] }) as unknown as Request;
+
+  it("maps the proxy's headers to PSU headers when the user is present", () => {
+    expect(
+      psuFromRequest(req({
+        "x-plenify-psu-ip-address": "203.0.113.7",
+        "x-plenify-psu-user-agent": "Mozilla/5.0",
+        "x-plenify-psu-accept-language": "en",
+      }))
+    ).toEqual({ "Psu-Ip-Address": "203.0.113.7", "Psu-User-Agent": "Mozilla/5.0", "Psu-Accept-Language": "en" });
+  });
+
+  it("treats the fetch as unattended without IP and user agent", () => {
+    expect(psuFromRequest(req({ "x-plenify-psu-user-agent": "Mozilla/5.0" }))).toBeUndefined();
   });
 });

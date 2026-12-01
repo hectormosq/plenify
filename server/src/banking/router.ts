@@ -47,6 +47,30 @@ export function computeDateFrom(
   return isoDate(new Date(now.getTime() - initialHistoryDays * DAY_MS));
 }
 
+/**
+ * The Next.js proxy forwards the signed-in user's browser details as
+ * `x-plenify-psu-*` headers when the user triggered the request. They become the
+ * provider's PSU headers ("user is present"), which lifts the banks' limit on
+ * background fetches. Without them the fetch counts as unattended.
+ */
+const PSU_HEADERS: Record<string, string> = {
+  "x-plenify-psu-ip-address": "Psu-Ip-Address",
+  "x-plenify-psu-user-agent": "Psu-User-Agent",
+  "x-plenify-psu-accept": "Psu-Accept",
+  "x-plenify-psu-accept-language": "Psu-Accept-Language",
+  "x-plenify-psu-accept-encoding": "Psu-Accept-Encoding",
+  "x-plenify-psu-referer": "Psu-Referer",
+};
+
+export function psuFromRequest(req: Request): Record<string, string> | undefined {
+  const psu: Record<string, string> = {};
+  for (const [incoming, outgoing] of Object.entries(PSU_HEADERS)) {
+    const v = req.header(incoming);
+    if (v) psu[outgoing] = v;
+  }
+  return psu["Psu-Ip-Address"] && psu["Psu-User-Agent"] ? psu : undefined;
+}
+
 export function createBankRouter(deps: BankRouterDeps): Router {
   const { provider, store } = deps;
   const now = deps.now ?? (() => new Date());
@@ -163,6 +187,7 @@ export function createBankRouter(deps: BankRouterDeps): Router {
       const accounts: BankAccount[] = [];
       const transactions: NormalizedTransaction[] = [];
       const errors: { accountId: string; connectionId: string; message: string }[] = [];
+      const psu = psuFromRequest(req);
 
       for (const connection of store.list()) {
         const expired = Date.parse(connection.validUntil) < now().getTime();
@@ -178,7 +203,7 @@ export function createBankRouter(deps: BankRouterDeps): Router {
           }
           try {
             const dateFrom = computeDateFrom(since[account.id], now(), deps.initialHistoryDays);
-            transactions.push(...(await provider.fetchTransactions(account.id, dateFrom)));
+            transactions.push(...(await provider.fetchTransactions(account.id, dateFrom, psu)));
           } catch (e) {
             errors.push({
               accountId: account.id,

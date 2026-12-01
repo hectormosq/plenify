@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { BankProvider } from "../BankProvider.js";
+import { BankProvider, PsuHeaders } from "../BankProvider.js";
 import {
   CompletedAuth,
   Institution,
@@ -38,7 +38,8 @@ export class EnableBankingProvider implements BankProvider {
   private async request<T>(
     method: string,
     path: string,
-    body?: unknown
+    body?: unknown,
+    extraHeaders: Record<string, string> = {}
   ): Promise<T> {
     const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
       method,
@@ -48,6 +49,7 @@ export class EnableBankingProvider implements BankProvider {
           this.privateKey
         )}`,
         "Content-Type": "application/json",
+        ...extraHeaders,
       },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -113,7 +115,8 @@ export class EnableBankingProvider implements BankProvider {
 
   async fetchTransactions(
     accountId: string,
-    dateFrom: string
+    dateFrom: string,
+    psu?: PsuHeaders
   ): Promise<NormalizedTransaction[]> {
     const all: EbTransaction[] = [];
     let continuationKey: string | null | undefined;
@@ -126,7 +129,9 @@ export class EnableBankingProvider implements BankProvider {
         continuation_key?: string | null;
       }>(
         "GET",
-        `/accounts/${encodeURIComponent(accountId)}/transactions?${params}`
+        `/accounts/${encodeURIComponent(accountId)}/transactions?${params}`,
+        undefined,
+        psu
       );
       all.push(...res.transactions);
       continuationKey = res.continuation_key;
