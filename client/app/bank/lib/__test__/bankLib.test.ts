@@ -68,6 +68,23 @@ describe("ingest", () => {
     expect(res.rows[id]).toMatchObject({ categoryId: "c_rest", categorySource: "manual", amount: -43, importedAt: 1 });
   });
 
+  it("keeps a manual 'Uncategorized' instead of re-applying the rule", () => {
+    const id = rowId("bank", "a1", "e1");
+    const existing: Record<string, BankTransactionRow> = {
+      [id]: { ...ingest("bank", {}, [tx()], categorize, 1).rows[id], categoryId: "", categorySource: "manual" },
+    };
+    const res = ingest("bank", existing, [tx()], categorize, 2);
+    expect(res.updated).toBe(0);
+    expect(existing[id]).toMatchObject({ categoryId: "", categorySource: "manual" });
+  });
+
+  it("keeps existing categories when no categorizer is available", () => {
+    const first = ingest("bank", {}, [tx()], categorize, 1);
+    const res = ingest("bank", first.rows, [tx(), tx({ externalId: "new" })], null, 2);
+    expect(res.rows[rowId("bank", "a1", "e1")]).toBeUndefined(); // unchanged
+    expect(res.rows[rowId("bank", "a1", "new")]).toMatchObject({ categoryId: "", categorySource: "" });
+  });
+
   it("skips pending transactions and leaves unmatched uncategorized", () => {
     const res = ingest("bank", {}, [tx({ status: "pending" }), tx({ externalId: "x", description: "TRANSFER" })], categorize);
     expect(Object.values(res.rows)).toHaveLength(1);

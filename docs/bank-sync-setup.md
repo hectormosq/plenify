@@ -43,8 +43,9 @@ real accounts.
    BANK_API_KEY=<already set — keep it>
    ```
 
-3. `client/.env.local` already has the matching `BANK_API_KEY`. Optionally lock the
-   feature to your Google account:
+3. `client/.env.local` already has the matching `BANK_API_KEY`. Lock the feature to
+   your Google account. This is **required**: the server keeps one shared set of
+   connections, so the proxy refuses every request (403) while the list is empty:
 
    ```env
    BANK_ALLOWED_EMAILS=<your google email>

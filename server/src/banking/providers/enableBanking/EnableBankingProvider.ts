@@ -14,7 +14,8 @@ import {
   mapTransactions,
 } from "./mapper.js";
 
-const MAX_PAGES = 50;
+/** Safety stop against a provider that keeps returning continuation keys. */
+export const MAX_PAGES = 200;
 
 export class EnableBankingError extends Error {
   constructor(message: string, public status: number, public body?: unknown) {
@@ -54,15 +55,26 @@ export class EnableBankingProvider implements BankProvider {
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();
-    const json = text ? JSON.parse(text) : undefined;
+    let parsed: unknown = text || undefined;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      // Gateways and rate limiters can answer with HTML or plain text.
+      if (res.ok) {
+        throw new EnableBankingError(
+          `Enable Banking ${method} ${path} returned a non-JSON body`,
+          res.status
+        );
+      }
+    }
     if (!res.ok) {
       throw new EnableBankingError(
         `Enable Banking ${method} ${path} failed with ${res.status}`,
         res.status,
-        json
+        parsed
       );
     }
-    return json as T;
+    return parsed as T;
   }
 
   async listInstitutions(country: string): Promise<Institution[]> {
@@ -116,7 +128,8 @@ export class EnableBankingProvider implements BankProvider {
   async fetchTransactions(
     accountId: string,
     dateFrom: string,
-    psu?: PsuHeaders
+    psu?: PsuHeaders,
+    localAccountId = accountId
   ): Promise<NormalizedTransaction[]> {
     const all: EbTransaction[] = [];
     let continuationKey: string | null | undefined;
@@ -138,7 +151,16 @@ export class EnableBankingProvider implements BankProvider {
       page++;
     } while (continuationKey && page < MAX_PAGES);
 
-    return mapTransactions(accountId, all).filter((t) => t.status === "booked");
+    // Returning a partial list would advance the browser's cursor past the
+    // pages never fetched, so fail this account loudly instead.
+    if (continuationKey) {
+      throw new EnableBankingError(
+        `Stopped after ${MAX_PAGES} pages of transactions; lower BANK_INITIAL_HISTORY_DAYS and sync again`,
+        0
+      );
+    }
+
+    return mapTransactions(localAccountId, all).filter((t) => t.status === "booked");
   }
 
   async revoke(sessionId: string): Promise<void> {

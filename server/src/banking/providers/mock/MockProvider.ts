@@ -82,7 +82,9 @@ export class MockProvider implements BankProvider {
 
   async fetchTransactions(
     accountId: string,
-    dateFrom: string
+    dateFrom: string,
+    _psu?: unknown,
+    localAccountId = accountId
   ): Promise<NormalizedTransaction[]> {
     const out: NormalizedTransaction[] = [];
     const start = new Date(`${dateFrom}T00:00:00Z`);
@@ -103,7 +105,7 @@ export class MockProvider implements BankProvider {
         const amount = Math.round((min + (max - min) * rnd()) * 100) / 100;
         out.push({
           externalId: `mock:${date}:${idx}`,
-          accountId,
+          accountId: localAccountId,
           bookingDate: date,
           amount,
           currency: "EUR",
@@ -116,5 +118,5 @@ export class MockProvider implements BankProvider {
     return out;
   }
 
-  async revoke(): Promise<void> {}
+  async revoke(_sessionId?: string): Promise<void> {}
 }

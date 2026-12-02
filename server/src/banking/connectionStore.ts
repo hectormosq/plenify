@@ -72,17 +72,21 @@ export class ConnectionStore {
     this.write(data);
   }
 
-  /** Returns and removes the pending auth for `state`, if still valid. */
-  takePending(state: string): PendingAuth | undefined {
-    const data = this.read();
+  /** The pending auth for `state`, if still valid. */
+  getPending(state: string): PendingAuth | undefined {
     const now = Date.now();
-    const found = data.pending.find(
+    return this.read().pending.find(
       (p) => p.state === state && now - p.createdAt < PENDING_TTL_MS
     );
+  }
+
+  /** Drops the pending auth for `state` (and any expired ones). */
+  removePending(state: string) {
+    const data = this.read();
+    const now = Date.now();
     data.pending = data.pending.filter(
       (p) => p.state !== state && now - p.createdAt < PENDING_TTL_MS
     );
     this.write(data);
-    return found;
   }
 }
