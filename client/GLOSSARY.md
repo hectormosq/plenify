@@ -44,6 +44,10 @@ _Avoid_: Link, integration, consent (in user-facing language)
 Fetching the new movements and the current balances of every Account behind the user's Bank connections; it only happens while the user has the app open, never in the background.
 _Avoid_: Refresh (that is the button), import (that is for files), background update
 
+**Backup**:
+The encrypted copy of a user's data in their own Google Drive, through which their devices share the same data: each device merges it into what it holds instead of replacing one with the other. It never holds Bank connections or a device's own settings.
+_Avoid_: Sync (that is for bank data), cloud sync, export (that is the manual file download)
+
 **Stated balance**:
 An Account's balance known on a date, either reported by the bank on sync or typed by the user. The Account's balance is its latest Stated balance plus the Transactions after it.
 _Avoid_: Bank balance, opening balance (it is only the first one)
