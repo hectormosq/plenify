@@ -36,6 +36,14 @@ _Avoid_: Upload (for the record of it), batch
 A date range in which a Source is known to have delivered all of an Account's movements; a movement missing inside it points to a gap or a duplicate.
 _Avoid_: Synced range, imported period
 
+**Bank connection**:
+The user's permission, given at their bank, for Plenify to read the accounts they chose there; it lasts a limited time and then needs renewing, and is held only on the device that made it.
+_Avoid_: Link, integration, consent (in user-facing language)
+
+**Sync**:
+Fetching the new movements and the current balances of every Account behind the user's Bank connections; it only happens while the user has the app open, never in the background.
+_Avoid_: Refresh (that is the button), import (that is for files), background update
+
 **Stated balance**:
 An Account's balance known on a date, either reported by the bank on sync or typed by the user. The Account's balance is its latest Stated balance plus the Transactions after it.
 _Avoid_: Bank balance, opening balance (it is only the first one)
