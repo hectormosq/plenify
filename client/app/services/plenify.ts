@@ -29,12 +29,25 @@ enum Tables {
   transactions = "transactions",
   categories = "categories",
   transactionCategories = "transactionCategories",
+  accounts = "accounts",
+  sources = "sources",
+  sourceRecords = "sourceRecords",
 }
+
+// Backups made before Accounts and Sources existed lack the newer tables,
+// so only these are required on restore.
+const REQUIRED_BACKUP_TABLES = [
+  Tables.transactions,
+  Tables.categories,
+  Tables.transactionCategories,
+];
 
 const tablesSchema = {
   [Tables.transactions]: {
     date: { type: "number" },
     account: { type: "string" },
+    accountId: { type: "string" },
+    sample: { type: "boolean", default: false },
     description: { type: "string" },
     notes: { type: "string" },
     amount: { type: "number" },
@@ -49,6 +62,37 @@ const tablesSchema = {
   [Tables.transactionCategories]: {
     transaction: { type: "string" },
     category: { type: "string" },
+  },
+  [Tables.accounts]: {
+    name: { type: "string" },
+    kind: { type: "string" },
+    currency: { type: "string", default: DEFAULT_CURRENCY },
+    sample: { type: "boolean", default: false },
+    createdTs: { type: "number" },
+  },
+  [Tables.sources]: {
+    account: { type: "string" },
+    bankAccountId: { type: "string" },
+    matchKey: { type: "string" },
+    connectionId: { type: "string" },
+    institution: { type: "string" },
+    name: { type: "string" },
+    ibanMasked: { type: "string" },
+    status: { type: "string" },
+    cursor: { type: "string" },
+    lastSyncTs: { type: "number" },
+  },
+  [Tables.sourceRecords]: {
+    source: { type: "string" },
+    entryReference: { type: "string" },
+    bookingDate: { type: "string" },
+    valueDate: { type: "string" },
+    amount: { type: "number" },
+    currency: { type: "string" },
+    description: { type: "string" },
+    counterparty: { type: "string" },
+    transaction: { type: "string" },
+    dismissed: { type: "boolean", default: false },
   },
 } as const;
 
@@ -375,11 +419,10 @@ export default class PlenifyService {
     const tables = data[0]; 
 
     // 2. Validate Table Existence
-    const expectedTables = Object.values(Tables);
     if (!tables || typeof tables !== 'object') {
-       throw new Error("Invalid backup file: Missing tables object."); 
+       throw new Error("Invalid backup file: Missing tables object.");
     }
-    const hasAllTables = expectedTables.every(table => Object.prototype.hasOwnProperty.call(tables, table));
+    const hasAllTables = REQUIRED_BACKUP_TABLES.every(table => Object.prototype.hasOwnProperty.call(tables, table));
 
     if (!hasAllTables) {
       throw new Error("Invalid backup file: Missing required database tables.");
