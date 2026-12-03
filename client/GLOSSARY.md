@@ -13,8 +13,28 @@ A label in a hierarchy (budget bucket → life context → expense type) that sa
 _Avoid_: Tag (in user-facing language)
 
 **Account**:
-A place where the user holds money (a bank account, card, wallet or investment account) that has a balance and that Transactions belong to.
-_Avoid_: Bank (a bank can hold several Accounts)
+A place where the user holds money, named by the user, that has a balance and that every Transaction belongs to. Several sources can feed one Account over time (a bank account, a newer bank account that replaced it, uploaded files), so its history survives a change of account number. Its kind is Current, Savings, Card, Cash or Investment; a Card's balance is money owed.
+_Avoid_: Bank (a bank can hold several Accounts), bank account (for the Account itself; that is one of its sources)
+
+**Stated balance**:
+An Account's balance known on a date, either reported by the bank on sync or typed by the user. The Account's balance is its latest Stated balance plus the Transactions after it.
+_Avoid_: Bank balance, opening balance (it is only the first one)
+
+**Balance discrepancy**:
+The difference between a new Stated balance and the balance Plenify calculated for the same date; it points to Transactions missing or duplicated in that period.
+_Avoid_: Error, descuadre (in English text)
+
+**Balance adjustment**:
+A Transaction that closes a Balance discrepancy nobody could explain; Excluded unless the user gives it a Category.
+_Avoid_: Correction, reconciliation
+
+**Archived account**:
+An Account kept with its history but no longer offered for new Transactions.
+_Avoid_: Deleted account, closed account
+
+**Net worth**:
+What the user has minus what they owe: the balances of all Accounts in the home currency (Cards count as debt), leaving out Archived accounts the user marked as outside net worth and Accounts with no Stated balance.
+_Avoid_: Total balance, patrimonio (in English text)
 
 **Split**:
 A Transaction divided into parts whose amounts add up to the original; each part has its own Categories and can be Excluded on its own. Only the parts count towards totals; the original keeps its Categories so the Split can be undone.
