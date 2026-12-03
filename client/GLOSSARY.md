@@ -13,8 +13,48 @@ A label in a hierarchy (budget bucket → life context → expense type) that sa
 _Avoid_: Tag (in user-facing language)
 
 **Account**:
-A place where the user holds money (a bank account, card, wallet or investment account) that has a balance and that Transactions belong to.
-_Avoid_: Bank (a bank can hold several Accounts)
+A place where the user holds money, named by the user, that has a balance and that every Transaction belongs to. Several sources can feed one Account over time (a bank account, a newer bank account that replaced it, uploaded files), so its history survives a change of account number. Its kind is Current, Savings, Card, Cash or Investment; a Card's balance is money owed.
+_Avoid_: Bank (a bank can hold several Accounts), bank account (for the Account itself; that is one of its sources)
+
+**Source**:
+Something that feeds Transactions into an Account: a connected bank account, or the series of files exported from one bank account and uploaded over time.
+_Avoid_: Origin, feed, provider (the provider is the service behind a bank connection)
+
+**Source record**:
+What one Source said about one money movement, kept as it arrived (dates, amount, description, counterparty) and linked to the Transaction it belongs to. Every Transaction has at least one, and at most one per Source; one typed by hand has a Manual one, and those recorded before Sources existed have a Legacy one. A Dismissed source record belongs to no Transaction: the user skipped or deleted it, so it is not offered again.
+_Avoid_: Raw transaction, bank transaction, import row (outside the upload screen)
+
+**Match**:
+Recognising that a new Source record and an existing Transaction are the same money movement, so the record joins that Transaction instead of creating another. Clear-cut matches between bank and file happen on their own; doubtful ones, and any against a Transaction typed by hand, wait for the user.
+_Avoid_: Duplicate (for a matched movement), merge (in user-facing language)
+
+**Import**:
+One upload of one file into an Account; the Source records it brought in point back to it.
+_Avoid_: Upload (for the record of it), batch
+
+**Coverage period**:
+A date range in which a Source is known to have delivered all of an Account's movements; a movement missing inside it points to a gap or a duplicate.
+_Avoid_: Synced range, imported period
+
+**Stated balance**:
+An Account's balance known on a date, either reported by the bank on sync or typed by the user. The Account's balance is its latest Stated balance plus the Transactions after it.
+_Avoid_: Bank balance, opening balance (it is only the first one)
+
+**Balance discrepancy**:
+The difference between a new Stated balance and the balance Plenify calculated for the same date; it points to Transactions missing or duplicated in that period.
+_Avoid_: Error, descuadre (in English text)
+
+**Balance adjustment**:
+A Transaction that closes a Balance discrepancy nobody could explain; Excluded unless the user gives it a Category.
+_Avoid_: Correction, reconciliation
+
+**Archived account**:
+An Account kept with its history but no longer offered for new Transactions.
+_Avoid_: Deleted account, closed account
+
+**Net worth**:
+What the user has minus what they owe: the balances of all Accounts in the home currency (Cards count as debt), leaving out Archived accounts the user marked as outside net worth and Accounts with no Stated balance.
+_Avoid_: Total balance, patrimonio (in English text)
 
 **Split**:
 A Transaction divided into parts whose amounts add up to the original; each part has its own Categories and can be Excluded on its own. Only the parts count towards totals; the original keeps its Categories so the Split can be undone.
