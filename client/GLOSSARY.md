@@ -13,8 +13,8 @@ A label in a hierarchy (budget bucket → life context → expense type) that sa
 _Avoid_: Tag (in user-facing language)
 
 **Account**:
-A place where the user holds money, named by the user, that has a balance and that every Transaction belongs to. Several sources can feed one Account over time (a bank account, a newer bank account that replaced it, uploaded files), so its history survives a change of account number. Its kind is Current, Savings, Card, Cash or Investment; a Card's balance is money owed.
-_Avoid_: Bank (a bank can hold several Accounts), bank account (for the Account itself; that is one of its sources)
+A place where the user holds money, named by the user, that has a balance and that every Transaction belongs to. Several sources can feed one Account over time (a bank account, a newer bank account that replaced it, uploaded files), so its history survives a change of account number. Its kind is Current, Savings, Card, Cash or Investment; a Card's balance is money owed. Every account, card, pocket or vault a bank reports is its own Account; Accounts from the same bank are shown grouped, never nested.
+_Avoid_: Bank (a bank can hold several Accounts), bank account (for the Account itself; that is one of its sources), subaccount
 
 **Source**:
 Something that feeds Transactions into an Account: a connected bank account, or the series of files exported from one bank account and uploaded over time.
