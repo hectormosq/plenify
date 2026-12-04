@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { RequestHandler } from "express";
+import { Request, RequestHandler } from "express";
 
 export const BANK_API_KEY_HEADER = "x-plenify-bank-key";
 
@@ -22,3 +22,15 @@ export function requireBankApiKey(apiKey?: string): RequestHandler {
     next();
   };
 }
+
+export const OWNER_HEADER = "x-plenify-owner";
+
+export const requireOwner: RequestHandler = (req, res, next) => {
+  if (!req.header(OWNER_HEADER)) {
+    res.status(401).json({ error: "Unknown user" });
+    return;
+  }
+  next();
+};
+
+export const ownerOf = (req: Request) => req.header(OWNER_HEADER) as string;

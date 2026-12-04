@@ -24,10 +24,6 @@ export interface BankAccount {
    * created a new session and the provider issued new account ids).
    */
   providerAccountId?: string;
-  /**
-   * Provider's account fingerprint that stays the same across sessions
-   * (Enable Banking `identification_hash`). Kept server-side only.
-   */
   matchKey?: string;
   connectionId: string;
   name: string;
@@ -57,18 +53,36 @@ export interface NormalizedTransaction {
 export interface Connection {
   id: string;
   provider: string;
-  /** Provider session / item id. Kept server-side only. */
   sessionId: string;
+  owner: string;
   institution: Institution;
   accounts: BankAccount[];
   validUntil: string;
   createdAt: string;
 }
 
-/** What the API exposes about a connection (no session id, no match keys). */
-export type PublicConnection = Omit<Connection, "sessionId" | "accounts"> & {
-  accounts: Omit<BankAccount, "matchKey">[];
-};
+export type PublicConnection = Omit<Connection, "sessionId" | "owner">;
+
+export interface SyncAccountRequest {
+  id: string;
+  since?: string;
+}
+
+export type SyncErrorKind = "invalid_token" | "needs_renewal" | "rate_limited" | "other";
+
+export interface SyncError {
+  connectionId?: string;
+  accountId?: string;
+  kind: SyncErrorKind;
+  message: string;
+}
+
+export interface AccountSyncResult {
+  connectionId: string;
+  accountId: string;
+  transactions: NormalizedTransaction[];
+  complete: boolean;
+}
 
 export interface StartAuthResult {
   url: string;

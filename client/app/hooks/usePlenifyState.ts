@@ -9,6 +9,7 @@ import {
 } from "../models/transaction";
 import { Categories } from "../models/categories";
 import { ActiveDateEvent } from "../machines";
+import type { CompletedBankConnection } from "../bank/lib/syncBanks";
 
 export const usePlenifyState = () => {
   const actor = usePlenifyContext();
@@ -56,6 +57,20 @@ export const usePlenifyState = () => {
 })
   });
 
+
+  const bankSyncing = useSelector(actor, (state) => state.matches("syncingBanks"));
+  const bankSync = useSelector(actor, (state) => state.context.bankSync);
+
+  const syncBanks = useCallback(() => {
+    actor.send({ type: "SYNC_BANKS" });
+  }, [actor]);
+
+  const bankConnected = useCallback(
+    (completed: CompletedBankConnection) => {
+      actor.send({ type: "BANK_CONNECTED", ...completed });
+    },
+    [actor]
+  );
 
   const selectTransaction = useCallback(
     (transactionId: string) => {
@@ -163,5 +178,9 @@ export const usePlenifyState = () => {
     reset,
     resetCategories,
     setActiveDate,
+    bankSyncing,
+    bankSync,
+    syncBanks,
+    bankConnected,
   };
 };

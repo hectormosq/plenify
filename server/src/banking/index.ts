@@ -1,5 +1,4 @@
 import { getBankingConfig } from "./config.js";
-import { ConnectionStore } from "./connectionStore.js";
 import { createBankRouter } from "./router.js";
 import { BankProvider } from "./providers/BankProvider.js";
 import { MockProvider } from "./providers/mock/MockProvider.js";
@@ -28,11 +27,14 @@ export function bankRouter() {
   if (!config.apiKey) {
     console.warn("[bank] BANK_API_KEY is not set — /bank routes will reject every request");
   }
+  if (!config.tokenKey) {
+    console.warn("[bank] BANK_TOKEN_KEY is not set — /bank routes will answer 503");
+  }
   console.log(`[bank] provider: ${provider.id}`);
   return createBankRouter({
     provider,
-    store: new ConnectionStore(config.dataDir),
     apiKey: config.apiKey,
+    tokenKey: config.tokenKey,
     redirectUrl: config.redirectUrl,
     initialHistoryDays: config.initialHistoryDays,
   });

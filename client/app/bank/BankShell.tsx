@@ -2,7 +2,6 @@
 
 import { ReactNode } from "react";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
-import { BankDataProvider } from "./lib/BankDataContext";
 import BankNav from "./components/BankNav";
 
 const darkTheme = createTheme({
@@ -16,10 +15,8 @@ const darkTheme = createTheme({
 export default function BankShell({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider theme={darkTheme}>
-      <BankDataProvider>
-        <BankNav />
-        {children}
-      </BankDataProvider>
+      <BankNav />
+      {children}
     </ThemeProvider>
   );
 }

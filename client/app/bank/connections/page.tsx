@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 import { useRouter } from "next/navigation";
 import { Button, MenuItem, Select, TextField } from "@mui/material";
 import { bankApi } from "../lib/api";
-import { Institution, PublicConnection } from "../lib/types";
+import { BankInstitution } from "../lib/wire";
 import { normalizeText } from "../lib/categorize";
-import { useBankData } from "../lib/BankDataContext";
+import { StoredConnectionToken, tokenStore } from "../lib/tokenStore";
+import { plenifyService } from "@app/services";
+import { BankSourceView, listBankSources } from "@app/services/bankIngest";
+import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import classes from "../bank.module.scss";
 
 // Countries the bank-data provider covers (EEA). The default comes from the
@@ -22,27 +25,25 @@ const COUNTRIES = COUNTRY_CODES.map((code) => ({ code, label: countryNames.of(co
 const DEFAULT_COUNTRY = process.env.NEXT_PUBLIC_BANK_COUNTRY ?? COUNTRIES[0].code;
 
 export default function BankConnectionsPage() {
-  const [connections, setConnections] = useState<PublicConnection[]>([]);
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [tokens, setTokens] = useState<StoredConnectionToken[]>([]);
+  const [sources, setSources] = useState<BankSourceView[]>([]);
+  const [institutions, setInstitutions] = useState<BankInstitution[]>([]);
   const [provider, setProvider] = useState("");
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
-  const [confirmRemove, setConfirmRemove] = useState<string>();
-  const [confirmClear, setConfirmClear] = useState(false);
   const [pastedUrl, setPastedUrl] = useState("");
   const router = useRouter();
-  const { transactions, clearLocalData } = useBankData();
+  const { idle, bankSync } = usePlenifyState();
 
-  const loadConnections = useCallback(() => {
-    bankApi
-      .connections()
-      .then((d) => setConnections(d.connections))
-      .catch((e) => setError(e.message));
-  }, []);
-
-  useEffect(loadConnections, [loadConnections]);
+  useEffect(() => {
+    tokenStore
+      .list()
+      .then(setTokens)
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not read this device's connections"));
+    if (idle) setSources(listBankSources(plenifyService));
+  }, [idle, bankSync]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +63,7 @@ export default function BankConnectionsPage() {
     };
   }, [country]);
 
-  const connect = async (institution: Institution) => {
+  const connect = async (institution: BankInstitution) => {
     setBusy(institution.name);
     setError(undefined);
     try {
@@ -70,19 +71,6 @@ export default function BankConnectionsPage() {
       window.location.assign(url); // bank login (or the mock callback)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start the connection");
-      setBusy(undefined);
-    }
-  };
-
-  const remove = async (id: string) => {
-    setBusy(id);
-    try {
-      await bankApi.removeConnection(id);
-      setConfirmRemove(undefined);
-      loadConnections();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not remove the connection");
-    } finally {
       setBusy(undefined);
     }
   };
@@ -117,98 +105,44 @@ export default function BankConnectionsPage() {
 
       <div className={classes.card}>
         <h2>Connected banks</h2>
-        {connections.length === 0 ? (
-          <p className={classes.muted}>No banks connected yet.</p>
+        {tokens.length === 0 ? (
+          <p className={classes.muted}>No banks connected on this device yet.</p>
         ) : (
-          connections.map((c) => {
-            const daysLeft = dayjs(c.validUntil).diff(dayjs(), "day");
+          tokens.map((t) => {
+            const daysLeft = dayjs(t.validUntil).diff(dayjs(), "day");
             return (
-              <div key={c.id} className={classes.connection}>
+              <div key={t.connectionId} className={classes.connection}>
                 <div>
-                  <div className={classes.description}>{c.institution.name}</div>
-                  {c.accounts.map((a) => (
-                    <div key={a.id} className={classes.subtext}>
-                      {a.name} {a.ibanMasked} · {a.currency}
-                    </div>
-                  ))}
-                  <div className={daysLeft < 14 ? classes.negative : classes.subtext}>
+                  <div className={classes.description}>{t.institution}</div>
+                  {sources
+                    .filter((s) => s.connectionId === t.connectionId)
+                    .map((s) => (
+                      <div key={s.id} className={classes.subtext}>
+                        {s.accountName} {s.ibanMasked}
+                      </div>
+                    ))}
+                  <div className={daysLeft < 7 ? classes.negative : classes.subtext}>
                     {daysLeft < 0
-                      ? "Consent expired — reconnect"
-                      : `Consent valid until ${dayjs(c.validUntil).format("DD MMM YYYY")} (${daysLeft} days)`}
+                      ? "Access expired"
+                      : `Access valid until ${dayjs(t.validUntil).format("DD MMM YYYY")} (${daysLeft} days)`}
                   </div>
-                </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  {daysLeft < 14 && (
-                    <Button size="small" variant="outlined" onClick={() => connect(c.institution)}>
-                      Reconnect
-                    </Button>
-                  )}
-                  {confirmRemove === c.id ? (
-                    <>
-                      <Button size="small" color="error" variant="contained" disabled={busy === c.id} onClick={() => remove(c.id)}>
-                        Confirm remove
-                      </Button>
-                      <Button size="small" onClick={() => setConfirmRemove(undefined)}>
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <Button size="small" color="error" onClick={() => setConfirmRemove(c.id)}>
-                      Remove
-                    </Button>
-                  )}
                 </div>
               </div>
             );
           })
         )}
         <p className={classes.subtext} style={{ marginTop: 8 }}>
-          Removing a bank revokes its consent. Transactions already downloaded stay in this browser.
+          Bank Transactions appear in the dashboard, the overview and the transaction list, and
+          travel in the Drive backup. The connection itself stays on this device.
         </p>
-      </div>
-
-      <div className={classes.card}>
-        <h2>Local bank data</h2>
-        <p className={classes.subtext}>
-          {transactions.length} bank transactions stored in this browser. Clearing them does not
-          touch your manual/CSV data; the next Refresh downloads the history again for connected banks.
-        </p>
-        {confirmClear ? (
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <Button
-              size="small"
-              color="error"
-              variant="contained"
-              onClick={() => {
-                clearLocalData();
-                setConfirmClear(false);
-              }}
-            >
-              Confirm clear
-            </Button>
-            <Button size="small" onClick={() => setConfirmClear(false)}>
-              Cancel
-            </Button>
-          </div>
-        ) : (
-          <Button
-            size="small"
-            color="error"
-            disabled={transactions.length === 0}
-            onClick={() => setConfirmClear(true)}
-            style={{ marginTop: 8 }}
-          >
-            Clear local bank data
-          </Button>
-        )}
       </div>
 
       <div className={classes.card}>
         <h2>Connect a bank</h2>
         {provider === "mock" && (
           <div className={classes.warning} style={{ marginBottom: 12 }}>
-            Demo mode: the server is using the mock provider (BANK_PROVIDER=mock), so these banks and
-            their transactions are fake. Switch to Enable Banking to see your real data.
+            Demo banks: these banks are simulated and only produce Sample data, never real
+            accounts.
           </div>
         )}
         <div className={classes.filters}>
@@ -221,25 +155,27 @@ export default function BankConnectionsPage() {
           </Select>
           <TextField size="small" label="Find your bank" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
-        <div className={classes.warning} style={{ marginBottom: 12 }}>
-          <div>
-            After the bank login you may land on another site (e.g. the deployed Plenify
-            showing &quot;404&quot;). Copy that page&apos;s full address and paste it here within a few
-            minutes to finish the connection:
+        {provider !== "mock" && (
+          <div className={classes.warning} style={{ marginBottom: 12 }}>
+            <div>
+              After the bank login you may land on another site (e.g. the deployed Plenify
+              showing &quot;404&quot;). Copy that page&apos;s full address and paste it here within a few
+              minutes to finish the connection:
+            </div>
+            <div className={classes.filters} style={{ marginTop: 8, marginBottom: 0 }}>
+              <TextField
+                size="small"
+                label="Address after bank login"
+                value={pastedUrl}
+                onChange={(e) => setPastedUrl(e.target.value)}
+                style={{ flex: 1, minWidth: 260 }}
+              />
+              <Button variant="outlined" size="small" onClick={finishFromPastedUrl} disabled={!pastedUrl}>
+                Finish connection
+              </Button>
+            </div>
           </div>
-          <div className={classes.filters} style={{ marginTop: 8, marginBottom: 0 }}>
-            <TextField
-              size="small"
-              label="Address after bank login"
-              value={pastedUrl}
-              onChange={(e) => setPastedUrl(e.target.value)}
-              style={{ flex: 1, minWidth: 260 }}
-            />
-            <Button variant="outlined" size="small" onClick={finishFromPastedUrl} disabled={!pastedUrl}>
-              Finish connection
-            </Button>
-          </div>
-        </div>
+        )}
         <div className={classes.institutionGrid}>
           {visible.map((i) => (
             <button

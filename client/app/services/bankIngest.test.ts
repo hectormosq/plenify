@@ -1,0 +1,301 @@
+/**
+ * @jest-environment node
+ */
+import PlenifyService from "./plenify";
+import { applyConnection, applySync, buildSyncRequest } from "./bankIngest";
+import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
+import { TransactionType } from "../models/transaction";
+
+jest.mock("tinybase/persisters/persister-indexed-db", () => ({
+  createIndexedDbPersister: (store: unknown) => ({
+    getStore: () => store,
+    save: async () => undefined,
+  }),
+}));
+
+const NOW = new Date(2026, 10, 21, 10).getTime();
+
+const connection: BankConnection = {
+  id: "conn-1",
+  provider: "mock",
+  institution: { name: "Demo Bank A", country: "XX" },
+  validUntil: "2027-05-20T00:00:00Z",
+  createdAt: "2026-11-21T10:00:00Z",
+  accounts: [
+    {
+      id: "acc-1",
+      connectionId: "conn-1",
+      matchKey: "hash-1",
+      name: "Demo Bank A · Cuenta corriente",
+      ibanMasked: "•••• 0001",
+      currency: "EUR",
+      institution: "Demo Bank A",
+    },
+  ],
+};
+
+const tx = (over: Partial<BankEntry> = {}): BankEntry => ({
+  externalId: "e1",
+  accountId: "acc-1",
+  bookingDate: "2026-11-10",
+  amount: -42.5,
+  currency: "EUR",
+  description: "COMPRA SUPERMERCADO EL PUENTE",
+  counterparty: "Supermercado El Puente",
+  status: "booked",
+  ...over,
+});
+
+const response = (transactions: BankEntry[], complete = true): BankSyncResponse => ({
+  syncedAt: new Date(NOW).toISOString(),
+  accounts: [{ connectionId: "conn-1", accountId: "acc-1", transactions, complete }],
+  errors: [],
+});
+
+function makeService() {
+  const service = new PlenifyService();
+  service.store.setTable("categories", {
+    c_default: { name: "Otros", color: "#999" },
+    c_super: { name: "Supermercado", color: "#0f0" },
+    c_work: { name: "Trabajo", color: "#fff" },
+  });
+  service.defaultCategoryId = "c_default";
+  return service;
+}
+
+const tables = (service: PlenifyService) => JSON.parse(service.exportDb())[0];
+const novemberTransactions = (service: PlenifyService) =>
+  service.getTransactionsByRangeDate("2026-11-01T00:00:00", "2026-11-30T23:59:59").ALL;
+
+describe("applyConnection", () => {
+  it("creates one Account and one Bank Source per returned account", () => {
+    const service = makeService();
+
+    applyConnection(service, connection, NOW);
+
+    const { accounts, sources } = tables(service);
+    expect(Object.values(accounts)).toEqual([
+      expect.objectContaining({ name: "Demo Bank A · Cuenta corriente", kind: "Current", currency: "EUR" }),
+    ]);
+    const [accountId] = Object.keys(accounts);
+    expect(Object.values(sources)).toEqual([
+      expect.objectContaining({
+        account: accountId,
+        bankAccountId: "acc-1",
+        matchKey: "hash-1",
+        connectionId: "conn-1",
+        institution: "Demo Bank A",
+        ibanMasked: "•••• 0001",
+        status: "active",
+      }),
+    ]);
+  });
+});
+
+describe("applySync", () => {
+  function connected() {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+    return service;
+  }
+
+  it("creates a Transaction per booked row: direction from the sign, Account name, category suggestion", () => {
+    const service = connected();
+
+    applySync(
+      service,
+      response([
+        tx(),
+        tx({ externalId: "e2", amount: 2100, description: "NOMINA EMPRESA DEMO SL", bookingDate: "2026-11-28" }),
+        tx({ externalId: "e3", amount: -9.99, description: "SOMETHING UNKNOWN", counterparty: undefined, bookingDate: "2026-11-15" }),
+        tx({ externalId: "e4", status: "pending", bookingDate: "2026-11-20" }),
+      ]),
+      NOW
+    );
+
+    const byDescription = Object.fromEntries(novemberTransactions(service).map((t) => [t.description, t]));
+    expect(Object.keys(byDescription).sort()).toEqual([
+      "COMPRA SUPERMERCADO EL PUENTE",
+      "NOMINA EMPRESA DEMO SL",
+      "SOMETHING UNKNOWN",
+    ]);
+    expect(byDescription["COMPRA SUPERMERCADO EL PUENTE"]).toMatchObject({
+      transactionType: TransactionType.EXPENSE,
+      amount: 42.5,
+      account: "Demo Bank A · Cuenta corriente",
+      tags: ["c_super"],
+    });
+    expect(byDescription["COMPRA SUPERMERCADO EL PUENTE"].date).toEqual(new Date(2026, 10, 10));
+    expect(byDescription["NOMINA EMPRESA DEMO SL"]).toMatchObject({
+      transactionType: TransactionType.INCOME,
+      amount: 2100,
+      tags: ["c_work"],
+    });
+    expect(byDescription["SOMETHING UNKNOWN"].tags).toEqual(["c_default"]);
+
+    const [accountId] = Object.keys(tables(service).accounts);
+    const rows = Object.values(tables(service).transactions) as { accountId?: string }[];
+    expect(rows.every((r) => r.accountId === accountId)).toBe(true);
+  });
+
+  it("writes one Source record per row, linked to its Transaction", () => {
+    const service = connected();
+
+    applySync(service, response([tx()]), NOW);
+
+    const { sources, sourceRecords, transactions } = tables(service);
+    const [sourceId] = Object.keys(sources);
+    const [transactionId] = Object.keys(transactions);
+    expect(Object.values(sourceRecords)).toEqual([
+      expect.objectContaining({
+        source: sourceId,
+        entryReference: "e1",
+        bookingDate: "2026-11-10",
+        amount: -42.5,
+        currency: "EUR",
+        description: "COMPRA SUPERMERCADO EL PUENTE",
+        counterparty: "Supermercado El Puente",
+        transaction: transactionId,
+        dismissed: false,
+      }),
+    ]);
+  });
+});
+
+describe("Sync idempotency and user edits", () => {
+  function connected() {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+    return service;
+  }
+
+  it("re-applying the same Sync creates no duplicates", () => {
+    const service = connected();
+    const rows = [tx(), tx({ externalId: "e2", bookingDate: "2026-11-12" })];
+
+    applySync(service, response(rows), NOW);
+    applySync(service, response(rows), NOW);
+
+    expect(novemberTransactions(service)).toHaveLength(2);
+    expect(Object.keys(tables(service).sourceRecords)).toHaveLength(2);
+  });
+
+  it("overlapping Syncs only add the rows not seen before", () => {
+    const service = connected();
+
+    applySync(service, response([tx({ externalId: "e1" }), tx({ externalId: "e2", bookingDate: "2026-11-12" })]), NOW);
+    applySync(
+      service,
+      response([tx({ externalId: "e2", bookingDate: "2026-11-12" }), tx({ externalId: "e3", bookingDate: "2026-11-14" })]),
+      NOW
+    );
+
+    expect(novemberTransactions(service)).toHaveLength(3);
+  });
+
+  it("the same entry reference in another account is a different row", () => {
+    const service = makeService();
+    applyConnection(
+      service,
+      { ...connection, accounts: [...connection.accounts, { ...connection.accounts[0], id: "acc-2", matchKey: "hash-2", name: "Savings" }] },
+      NOW
+    );
+
+    applySync(
+      service,
+      {
+        ...response([tx()]),
+        accounts: [
+          { connectionId: "conn-1", accountId: "acc-1", transactions: [tx()], complete: true },
+          { connectionId: "conn-1", accountId: "acc-2", transactions: [tx({ accountId: "acc-2" })], complete: true },
+        ],
+      },
+      NOW
+    );
+
+    expect(novemberTransactions(service).map((t) => t.account).sort()).toEqual([
+      "Demo Bank A · Cuenta corriente",
+      "Savings",
+    ]);
+  });
+
+  it("a user's edits to a bank Transaction survive the next Sync", () => {
+    const service = connected();
+    applySync(service, response([tx()]), NOW);
+    const [created] = novemberTransactions(service);
+
+    service.updateTransaction({ ...created, tags: ["c_work"], notes: "shared with Ana", description: "Weekly shop" });
+    applySync(service, response([tx({ description: "COMPRA SUPERMERCADO EL PUENTE 2" })]), NOW);
+
+    const [after] = novemberTransactions(service);
+    expect(after).toMatchObject({ id: created.id, description: "Weekly shop", tags: ["c_work"] });
+    expect(service.getTransaction(created.id!)?.notes).toBe("shared with Ana");
+    const [accountId] = Object.keys(tables(service).accounts);
+    expect(tables(service).transactions[created.id!].accountId).toBe(accountId);
+    expect(Object.values(tables(service).sourceRecords)).toEqual([
+      expect.objectContaining({ description: "COMPRA SUPERMERCADO EL PUENTE 2", transaction: created.id }),
+    ]);
+  });
+});
+
+describe("Sync cursor and request", () => {
+  it("asks for every active account of a stored token, with no cursor before the first Sync", () => {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "tok-1" }])).toEqual({
+      connections: [{ token: "tok-1", accounts: [{ id: "acc-1" }] }],
+    });
+  });
+
+  it("leaves out tokens whose connection has no Sources here", () => {
+    const service = makeService();
+    expect(buildSyncRequest(service, [{ connectionId: "unknown", token: "tok-x" }])).toEqual({ connections: [] });
+  });
+
+  it("the cursor advances to the latest booking date, but only on a complete response", () => {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+
+    applySync(service, response([tx({ bookingDate: "2026-11-10" }), tx({ externalId: "e2", bookingDate: "2026-11-18" })]), NOW);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
+      { id: "acc-1", since: "2026-11-18" },
+    ]);
+
+    applySync(service, response([tx({ externalId: "e3", bookingDate: "2026-11-20" })], false), NOW);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
+      { id: "acc-1", since: "2026-11-18" },
+    ]);
+    expect(novemberTransactions(service)).toHaveLength(3);
+  });
+
+  it("pending rows neither create Transactions nor move the cursor", () => {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+
+    applySync(service, response([tx({ status: "pending", bookingDate: "2026-11-25" })]), NOW);
+
+    expect(novemberTransactions(service)).toHaveLength(0);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
+      { id: "acc-1" },
+    ]);
+  });
+});
+
+describe("Drive backup", () => {
+  it("carries the Accounts, Sources, Source records and bank Transactions", async () => {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+    applySync(service, response([tx()]), NOW);
+
+    const restored = makeService();
+    await restored.importDb(service.exportDb());
+
+    expect(tables(restored)).toEqual(tables(service));
+    expect(novemberTransactions(restored)).toEqual([
+      expect.objectContaining({ description: "COMPRA SUPERMERCADO EL PUENTE", account: "Demo Bank A · Cuenta corriente" }),
+    ]);
+    applySync(restored, response([tx()]), NOW);
+    expect(novemberTransactions(restored)).toHaveLength(1);
+  });
+});

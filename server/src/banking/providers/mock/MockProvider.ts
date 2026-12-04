@@ -71,6 +71,7 @@ export class MockProvider implements BankProvider {
       accounts: [
         {
           id: `mock-${slug}-current`,
+          matchKey: `mock-hash-${slug}-current`,
           name: `${institution} · Cuenta corriente`,
           ibanMasked: "•••• 0001",
           currency: "EUR",

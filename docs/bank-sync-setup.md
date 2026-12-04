@@ -41,17 +41,12 @@ real accounts.
    BANK_REDIRECT_URL=http://localhost:3000/bank/callback
    BANK_INITIAL_HISTORY_DAYS=90
    BANK_API_KEY=<already set — keep it>
+   BANK_TOKEN_KEY=<a long random string; rotating it revokes every connection>
    ```
 
-3. `client/.env.local` already has the matching `BANK_API_KEY`. Lock the feature to
-   your Google account. This is **required**: the server keeps one shared set of
-   connections, so the proxy refuses every request (403) while the list is empty:
-
-   ```env
-   BANK_ALLOWED_EMAILS=<your google email>
-   ```
-
-   Turn the `/bank` section on (it is hidden and returns 404 without this):
+3. `client/.env.local` already has the matching `BANK_API_KEY`. Bank sync needs a
+   Google sign-in: each connection is sealed for your Google account and refused
+   for anyone else. Turn the `/bank` section on (it is hidden and returns 404 without this):
 
    ```env
    BANK_ENABLED=true
@@ -69,28 +64,28 @@ real accounts.
 
 1. Sign in with Google (avatar → sign in, or `/profile`).
 2. Go to **http://localhost:3000/bank/connections**.
-   - If you played with the demo banks: **Remove** them and **Clear local bank data** first.
 3. Pick your bank → log in at the bank → you come back to `/bank/callback`, the
-   history (last 90 days by default) downloads and you land on the transaction list.
+   history (last 90 days by default) downloads into the main store and you land on
+   `/transaction-list`. Each returned account becomes an Account.
    - **If the registered redirect URL is not localhost** (e.g.
      `https://plenify-client.vercel.app/bank/callback`), the bank sends you to that site
      instead (likely a 404). Copy its full address (it contains `?code=…&state=…`), paste
      it into **"Address after bank login"** on the Connections page and press
      **Finish connection** within a few minutes (the code is short-lived and single-use).
      `BANK_REDIRECT_URL` in `server/.env` must equal the registered URL exactly.
-4. Repeat for each bank. Afterwards `/bank` refreshes itself when opened (at most
-   every 6 hours) and the **Refresh** button fetches on demand.
+4. Repeat for each bank. The **Refresh** button in the bank section fetches on demand.
 
-Consents last up to 180 days; the Connections page shows the expiry and a
-**Reconnect** button when fewer than 14 days are left.
+Consents last up to 180 days; the Connections page shows the expiry.
 
 ## How it fits together
 
 ```
-Browser /bank ──► Next.js /api/bank/* (checks Google session, adds BANK_API_KEY)
+Browser /bank ──► Next.js /api/bank/* (Google sub as owner, adds BANK_API_KEY)
                     └─► Express /bank/* (signs RS256 JWT) ──► Enable Banking API
-Browser stores transactions in its own IndexedDB "plenify-bank" (not the CSV store).
-Server keeps only connection/session ids in server/data/bank-connections.json (gitignored).
+Each connection is an AES-256-GCM token sealed under BANK_TOKEN_KEY, kept by the
+browser in IndexedDB "plenify-bank-tokens" (outside the Drive backup). The server
+stores nothing (ADR docs/adr/0001-bank-connections-held-by-the-browser.md).
+Bank Transactions, Accounts, Sources and Source records live in the main store.
 ```
 
 ## Deploying on Vercel
@@ -113,10 +108,8 @@ Two code changes come first, both open in that ticket:
   function has no `.pem` file. Plan: a one-line base64 variable
   (`ENABLE_BANKING_PRIVATE_KEY_B64`) decoded in `config.ts`, keeping the path for
   local development.
-- **Persistent connection store.** `server/data/bank-connections.json` does not
-  survive on Vercel (read-only filesystem except a per-instance `/tmp`). It needs
-  an external store, e.g. Upstash Redis or Neon Postgres from the Vercel
-  Marketplace.
+- ~~Persistent connection store~~: done, connections are tokens held by the
+  browser (ADR 0001).
 
 Variables, all **Production only** (Preview keeps the mock provider, because the
 bank only accepts redirect URLs registered in advance):
@@ -126,15 +119,14 @@ bank only accepts redirect URLs registered in advance):
 | client | `BANK_ENABLED` | Config | `true` |
 | client | `BANK_API_URL` | Config | the server's production URL |
 | client | `BANK_API_KEY` | **Secret** | same value as on the server |
-| client | `BANK_ALLOWED_EMAILS` | **Secret** | the Real user's Google email |
 | client | `NEXT_PUBLIC_BANK_COUNTRY` | Config | preselected country code (read at build time) |
 | server | `BANK_PROVIDER` | Config | `enablebanking` |
 | server | `ENABLE_BANKING_APP_ID` | Config | the application id |
 | server | `ENABLE_BANKING_PRIVATE_KEY_B64` | **Secret** | the `.pem`, base64 on one line |
 | server | `BANK_API_KEY` | **Secret** | a long random string |
+| server | `BANK_TOKEN_KEY` | **Secret** | a long random string, different from `BANK_API_KEY` |
 | server | `BANK_REDIRECT_URL` | Config | `https://<client domain>/bank/callback`, exactly as registered with Enable Banking |
 | server | `BANK_INITIAL_HISTORY_DAYS` | Config | `90` |
-| server | store credentials | **Secret** | added by the Marketplace integration |
 
 How to set them:
 
