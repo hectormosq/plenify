@@ -1,13 +1,16 @@
 import crypto from "node:crypto";
 import { Router, Request, Response, NextFunction } from "express";
 import { BankProvider } from "./providers/BankProvider.js";
-import { ConnectionStore } from "./connectionStore.js";
-import { requireBankApiKey } from "./auth.js";
+import { requireBankApiKey, requireOwner, ownerOf } from "./auth.js";
+import { open, seal, sign, verify, readCookie } from "./token.js";
 import {
+  AccountSyncResult,
   BankAccount,
   Connection,
-  NormalizedTransaction,
+  Institution,
   PublicConnection,
+  SyncAccountRequest,
+  SyncError,
 } from "./types.js";
 
 const DAY_MS = 86400 * 1000;
@@ -15,19 +18,28 @@ const DAY_MS = 86400 * 1000;
 export const OVERLAP_DAYS = 7;
 const DEFAULT_CONSENT_SECONDS = 180 * 86400;
 
+export const PENDING_COOKIE = "plenify_bank_pending";
+const PENDING_TTL_SECONDS = 30 * 60;
+
+interface PendingAuth {
+  state: string;
+  owner: string;
+  institution: Pick<Institution, "name" | "country">;
+  /** Epoch ms after which the cookie is refused, even if the browser kept it. */
+  expires: number;
+}
+
 export interface BankRouterDeps {
   provider: BankProvider;
-  store: ConnectionStore;
   apiKey?: string;
+  /** `BANK_TOKEN_KEY`: seals connection tokens and signs the pending cookie. */
+  tokenKey?: string;
   redirectUrl: string;
   initialHistoryDays: number;
   now?: () => Date;
 }
 
-const toPublic = ({ sessionId: _s, accounts, ...rest }: Connection): PublicConnection => ({
-  ...rest,
-  accounts: accounts.map(({ matchKey: _m, ...a }) => a),
-});
+const toPublic = ({ sessionId: _s, owner: _o, ...rest }: Connection): PublicConnection => rest;
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const isIsoDate = (s: unknown): s is string =>
@@ -109,12 +121,32 @@ export function carryOverAccountIds(
   });
 }
 
+/**
+ * The mock has no registered redirect URL, so it sends the browser back to the
+ * origin the request came from (localhost, a Preview deployment…). Real
+ * providers only accept the URL registered with them.
+ */
+function redirectUrlFor(req: Request, provider: BankProvider, configured: string): string {
+  if (provider.id !== "mock") return configured;
+  const origin = req.header("x-plenify-origin");
+  if (origin && /^https?:\/\/[^/]+$/.test(origin)) return `${origin}/bank/callback`;
+  return configured;
+}
+
 export function createBankRouter(deps: BankRouterDeps): Router {
-  const { provider, store } = deps;
+  const { provider } = deps;
   const now = deps.now ?? (() => new Date());
   const router = Router();
 
   router.use("/bank", requireBankApiKey(deps.apiKey));
+  router.use("/bank", (_req, res, next) => {
+    if (!deps.tokenKey) {
+      res.status(503).json({ error: "BANK_TOKEN_KEY is not configured on the server" });
+      return;
+    }
+    next();
+  });
+  const tokenKey = () => deps.tokenKey as string;
 
   router.get(
     "/bank/institutions",
@@ -129,15 +161,9 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     })
   );
 
-  router.get(
-    "/bank/connections",
-    wrap(async (_req, res) => {
-      res.json({ data: { connections: store.list().map(toPublic) } });
-    })
-  );
-
   router.post(
     "/bank/connections",
+    requireOwner,
     wrap(async (req, res) => {
       const { name, country } = req.body?.institution ?? {};
       if (typeof name !== "string" || typeof country !== "string") {
@@ -158,12 +184,24 @@ export function createBankRouter(deps: BankRouterDeps): Router {
       // Leave a small margin so the bank never rejects it as too long.
       const validUntil = new Date(now().getTime() + consentSeconds * 1000 - 60 * 1000);
       const state = crypto.randomUUID();
-      store.addPending({ state, institution: { name, country } });
+      const pending: PendingAuth = {
+        state,
+        owner: ownerOf(req),
+        institution: { name, country },
+        expires: now().getTime() + PENDING_TTL_SECONDS * 1000,
+      };
       const { url } = await provider.startAuth({
         institution: { name, country },
-        redirectUrl: deps.redirectUrl,
+        redirectUrl: redirectUrlFor(req, provider, deps.redirectUrl),
         state,
         validUntil,
+      });
+      res.cookie(PENDING_COOKIE, sign(pending, tokenKey()), {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: PENDING_TTL_SECONDS * 1000,
+        path: "/",
       });
       res.json({ data: { url } });
     })
@@ -171,124 +209,102 @@ export function createBankRouter(deps: BankRouterDeps): Router {
 
   router.post(
     "/bank/connections/complete",
+    requireOwner,
     wrap(async (req, res) => {
       const { code, state } = req.body ?? {};
       if (typeof code !== "string" || typeof state !== "string") {
         res.status(400).json({ error: "code and state are required" });
         return;
       }
-      const pending = store.getPending(state);
-      if (!pending) {
+      const owner = ownerOf(req);
+      const pending = verify<PendingAuth>(readCookie(req.header("cookie"), PENDING_COOKIE), tokenKey());
+      if (
+        !pending ||
+        pending.state !== state ||
+        pending.owner !== owner ||
+        pending.expires < now().getTime()
+      ) {
         res.status(400).json({ error: "Unknown or expired authorization state" });
         return;
       }
-      // Only consume the state once the provider accepted the code, so a
+      // The cookie is only cleared once the provider accepted the code, so a
       // transient provider error can be retried with the same callback URL.
       const auth = await provider.completeAuth(code);
-      store.removePending(state);
-
-      // Reconnecting the same bank replaces the old connection.
-      const previous = store
-        .list()
-        .find(
-          (c) =>
-            c.provider === provider.id &&
-            c.institution.name === pending.institution.name &&
-            c.institution.country === pending.institution.country
-        );
-      const id = previous?.id ?? crypto.randomUUID();
-      const accounts = previous
-        ? carryOverAccountIds(previous.accounts, auth.accounts)
-        : auth.accounts;
+      const id = crypto.randomUUID();
       const connection: Connection = {
         id,
         provider: provider.id,
         sessionId: auth.sessionId,
+        owner,
         institution: pending.institution,
         validUntil: auth.validUntil,
-        createdAt: previous?.createdAt ?? now().toISOString(),
-        accounts: accounts.map((a) => ({ ...a, connectionId: id })),
+        createdAt: now().toISOString(),
+        accounts: auth.accounts.map((a) => ({ ...a, connectionId: id })),
       };
-      store.save(connection);
-      if (previous && previous.sessionId !== auth.sessionId) {
-        await provider.revoke(previous.sessionId).catch((e) =>
-          console.error("[bank] could not revoke the replaced session:", e instanceof Error ? e.message : e)
-        );
-      }
-      res.json({ data: { connection: toPublic(connection) } });
-    })
-  );
-
-  router.delete(
-    "/bank/connections/:id",
-    wrap(async (req, res) => {
-      const connection = store.get(req.params.id);
-      if (!connection) {
-        res.status(404).json({ error: "Not found" });
-        return;
-      }
-      // Always forget it locally: an expired session often can't be revoked
-      // (400/401/403), and that must not leave a connection nobody can remove.
-      store.remove(connection.id);
-      try {
-        await provider.revoke(connection.sessionId);
-      } catch (e) {
-        console.error("[bank] revoke failed, removed locally:", e instanceof Error ? e.message : e);
-      }
-      res.json({ data: { ok: true } });
+      res.clearCookie(PENDING_COOKIE, { path: "/" });
+      res.json({ data: { token: seal(connection, tokenKey()), connection: toPublic(connection) } });
     })
   );
 
   /**
-   * Body: { since?: { [accountId]: "YYYY-MM-DD" } } — the latest booking date the
-   * browser already has per account. The browser owns that cursor because it owns
-   * the data; if IndexedDB is wiped, it simply sends nothing and gets full history.
+   * Body: { connections: [{ token, accounts: [{ id, since? }] }] }. The browser
+   * names the accounts it wants (ignored ones are left out) and owns each
+   * cursor, because it owns the data. Problems are reported per connection or
+   * account; one bad token never fails the others.
    */
   router.post(
     "/bank/sync",
+    requireOwner,
     wrap(async (req, res) => {
-      const since: Record<string, string> =
-        req.body?.since && typeof req.body.since === "object" ? req.body.since : {};
-      const accounts: BankAccount[] = [];
-      const transactions: NormalizedTransaction[] = [];
-      const errors: { accountId: string; connectionId: string; message: string }[] = [];
+      const owner = ownerOf(req);
+      const requested: unknown[] = Array.isArray(req.body?.connections) ? req.body.connections : [];
+      const accounts: AccountSyncResult[] = [];
+      const errors: SyncError[] = [];
       const psu = psuFromRequest(req);
 
-      for (const connection of store.list()) {
-        const expired = Date.parse(connection.validUntil) < now().getTime();
-        for (const account of connection.accounts) {
-          accounts.push(account);
-          if (expired) {
-            errors.push({
-              accountId: account.id,
-              connectionId: connection.id,
-              message: "Consent expired — reconnect this bank",
-            });
-            continue;
-          }
+      for (const entry of requested) {
+        const { token, accounts: wanted } = (entry ?? {}) as {
+          token?: unknown;
+          accounts?: SyncAccountRequest[];
+        };
+        const connection = open<Connection>(token, tokenKey());
+        if (!connection || connection.owner !== owner) {
+          errors.push({ kind: "invalid_token", message: "This connection can't be used here; connect the bank again" });
+          continue;
+        }
+        if (Date.parse(connection.validUntil) < now().getTime()) {
+          errors.push({
+            connectionId: connection.id,
+            kind: "needs_renewal",
+            message: "Access to this bank has expired; renew the connection",
+          });
+          continue;
+        }
+        for (const { id, since } of Array.isArray(wanted) ? wanted : []) {
+          const account = connection.accounts.find((a) => a.id === id);
+          if (!account) continue;
           try {
-            const dateFrom = computeDateFrom(since[account.id], now(), deps.initialHistoryDays);
-            transactions.push(
-              ...(await provider.fetchTransactions(
-                account.providerAccountId ?? account.id,
-                dateFrom,
-                psu,
-                account.id
-              ))
+            const dateFrom = computeDateFrom(since, now(), deps.initialHistoryDays);
+            const transactions = await provider.fetchTransactions(
+              account.providerAccountId ?? account.id,
+              dateFrom,
+              psu,
+              account.id
             );
+            // Providers throw rather than return a partial list, so a returned list is complete.
+            accounts.push({ connectionId: connection.id, accountId: account.id, transactions, complete: true });
           } catch (e) {
             errors.push({
-              accountId: account.id,
               connectionId: connection.id,
+              accountId: account.id,
+              kind: "other",
               message: e instanceof Error ? e.message : "Sync failed",
             });
           }
         }
       }
 
-      res.json({
-        data: { syncedAt: now().toISOString(), accounts, transactions, errors },
-      });
+      res.json({ data: { syncedAt: now().toISOString(), accounts, errors } });
     })
   );
 

@@ -71,6 +71,8 @@ export class MockProvider implements BankProvider {
       accounts: [
         {
           id: `mock-${slug}-current`,
+          // Stays the same across sessions, like Enable Banking's identification_hash.
+          matchKey: `mock-hash-${slug}-current`,
           name: `${institution} · Cuenta corriente`,
           ibanMasked: "•••• 0001",
           currency: "EUR",

@@ -1,5 +1,6 @@
 import { Categories } from "../models/categories";
 import { Transaction, TransactionByType } from "../models/transaction";
+import type { BankSyncSummary, CompletedBankConnection } from "../bank/lib/syncBanks";
 
 export interface WithDefaultControllerState {
   transactions?: TransactionByType;
@@ -8,6 +9,7 @@ export interface WithDefaultControllerState {
   activeFromDate?: string;
   activeToDate?: string;
   selectedTransactionId?: string;
+  bankSync?: BankSyncSummary;
 }
 
 export interface WithCategories {
@@ -94,4 +96,8 @@ export type ControllerEvent =
   | ActiveDateEvent
   | {
       type: "EXIT_TRANSACTION";
-    };
+    }
+  | {
+      type: "SYNC_BANKS";
+    }
+  | ({ type: "BANK_CONNECTED" } & CompletedBankConnection);

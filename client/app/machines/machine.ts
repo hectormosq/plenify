@@ -16,6 +16,7 @@ import {
   UtilsType,
 } from "../models/transaction";
 import dayjs from "dayjs";
+import { connectAndSync, syncBanks } from "../bank/lib/syncBanks";
 
 export const machine = setup({
   types: {
@@ -74,6 +75,12 @@ export const machine = setup({
       }) => {
         return plenifyService.updateTransaction(transaction);
       }
+    ),
+    /** A plain Sync, or the first one of a connection that just completed. */
+    syncBanks: fromPromise(async ({ input }: { input: ControllerEvent }) =>
+      input.type === "BANK_CONNECTED"
+        ? connectAndSync(plenifyService, input)
+        : syncBanks(plenifyService)
     ),
     deleteTransaction: fromPromise(
       async ({
@@ -316,7 +323,34 @@ export const machine = setup({
       },
     },
 
-    loaded: {},
+    loaded: {
+      on: {
+        SYNC_BANKS: "syncingBanks",
+        BANK_CONNECTED: "syncingBanks",
+      },
+    },
+
+    syncingBanks: {
+      invoke: {
+        src: "syncBanks",
+        input: ({ event }) => event,
+        onDone: {
+          target: "#plenify.initialized.transactions",
+          actions: assign({ bankSync: ({ event }) => event.output }),
+        },
+        onError: {
+          target: "#plenify.loaded",
+          actions: assign({
+            bankSync: ({ event }) => ({
+              syncedAt: Date.now(),
+              created: 0,
+              errors: [],
+              failure: event.error instanceof Error ? event.error.message : "Sync failed",
+            }),
+          }),
+        },
+      },
+    },
 
     reset: {
       invoke: {

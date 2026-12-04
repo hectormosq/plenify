@@ -1,10 +1,4 @@
-import {
-  BankAccount,
-  Institution,
-  NormalizedTransaction,
-  PublicConnection,
-  SyncError,
-} from "./types";
+import { BankConnection, BankInstitution, BankSyncRequest, BankSyncResponse } from "./wire";
 
 export class BankApiError extends Error {
   constructor(message: string, public status: number) {
@@ -27,35 +21,23 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const bankApi = {
   institutions: (country: string) =>
-    call<{ provider: string; institutions: Institution[] }>(
+    call<{ provider: string; institutions: BankInstitution[] }>(
       `institutions?country=${encodeURIComponent(country)}`
     ),
 
-  connections: () =>
-    call<{ connections: PublicConnection[] }>("connections"),
-
-  startConnection: (institution: Pick<Institution, "name" | "country">) =>
+  /** Sets the pending-authorisation cookie and returns the bank login URL. */
+  startConnection: (institution: Pick<BankInstitution, "name" | "country">) =>
     call<{ url: string }>("connections", {
       method: "POST",
       body: JSON.stringify({ institution }),
     }),
 
   completeConnection: (code: string, state: string) =>
-    call<{ connection: PublicConnection }>("connections/complete", {
+    call<{ token: string; connection: BankConnection }>("connections/complete", {
       method: "POST",
       body: JSON.stringify({ code, state }),
     }),
 
-  removeConnection: (id: string) =>
-    call<{ ok: true }>(`connections/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    }),
-
-  sync: (since: Record<string, string>) =>
-    call<{
-      syncedAt: string;
-      accounts: BankAccount[];
-      transactions: NormalizedTransaction[];
-      errors: SyncError[];
-    }>("sync", { method: "POST", body: JSON.stringify({ since }) }),
+  sync: (request: BankSyncRequest) =>
+    call<BankSyncResponse>("sync", { method: "POST", body: JSON.stringify(request) }),
 };

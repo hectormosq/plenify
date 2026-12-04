@@ -15,7 +15,7 @@ const PAGE_SIZE = 200;
 const ALL = "__all__";
 
 export default function BankTransactionsPage() {
-  const { ready, transactions, accounts, categories, setCategory, syncing } = useBankData();
+  const { ready, transactions, accounts, categories, setCategory } = useBankData();
   const [query, setQuery] = useState("");
   const [accountId, setAccountId] = useState(ALL);
   const [categoryId, setCategoryId] = useState(ALL);
@@ -64,16 +64,10 @@ export default function BankTransactionsPage() {
   if (transactions.length === 0) {
     return (
       <div className={`${classes.card} ${classes.empty}`}>
-        {syncing ? (
-          <p>Fetching your transactions…</p>
-        ) : accounts.length === 0 ? (
-          <p>
-            No bank connected yet. <Link href="/bank/connections">Connect a bank</Link> to see
-            your transactions here.
-          </p>
-        ) : (
-          <p>No transactions yet. Press Refresh to fetch them.</p>
-        )}
+        <p>
+          Bank Transactions now appear in the <Link href="/transaction-list">transaction list</Link>{" "}
+          and the dashboard. This page only shows data from the earlier bank-sync preview.
+        </p>
       </div>
     );
   }

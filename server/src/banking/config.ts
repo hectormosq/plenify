@@ -22,10 +22,11 @@ export interface BankingConfig {
   provider: ProviderName;
   /** Shared secret the Next.js proxy sends; requests without it are rejected. */
   apiKey?: string;
+  /** Seals connection tokens and signs the pending cookie. Rotating it revokes every token. */
+  tokenKey?: string;
   /** Where the bank sends the user back after login (the /bank/callback page). */
   redirectUrl: string;
   initialHistoryDays: number;
-  dataDir: string;
   enableBanking: {
     applicationId?: string;
     privateKeyPath?: string;
@@ -38,13 +39,10 @@ export function getBankingConfig(): BankingConfig {
   return {
     provider,
     apiKey: process.env.BANK_API_KEY,
+    tokenKey: process.env.BANK_TOKEN_KEY,
     redirectUrl:
       process.env.BANK_REDIRECT_URL ?? "http://localhost:3000/bank/callback",
     initialHistoryDays: Number(process.env.BANK_INITIAL_HISTORY_DAYS ?? 90),
-    dataDir: path.resolve(
-      process.cwd(),
-      process.env.BANK_DATA_DIR ?? "data"
-    ),
     enableBanking: {
       applicationId: process.env.ENABLE_BANKING_APP_ID,
       privateKeyPath: process.env.ENABLE_BANKING_PRIVATE_KEY_PATH,

@@ -1,35 +1,64 @@
 import express from "express";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import request from "supertest";
 import type { Request } from "express";
 import { createBankRouter, computeDateFrom, carryOverAccountIds, psuFromRequest } from "../../src/banking/router";
-import { ConnectionStore } from "../../src/banking/connectionStore";
 import { MockProvider } from "../../src/banking/providers/mock/MockProvider";
 
 const KEY = "test-key";
+const TOKEN_KEY = "token-key-for-tests";
 const NOW = new Date("2026-11-21T10:00:00Z");
+const OWNER = "google-sub-1";
 
-function makeApp(provider = new MockProvider()) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bank-"));
-  const store = new ConnectionStore(dir);
+function makeApp({ provider = new MockProvider(), tokenKey = TOKEN_KEY, now = () => NOW } = {}) {
   const app = express();
   app.use(express.json());
   app.use(
     createBankRouter({
       provider,
-      store,
       apiKey: KEY,
-      redirectUrl: "http://localhost:3000/bank/callback",
+      tokenKey,
+      redirectUrl: "https://configured.example/bank/callback",
       initialHistoryDays: 30,
-      now: () => NOW,
+      now,
     })
   );
-  return { app, store, dir };
+  return app;
 }
 
-const authed = (r: request.Test) => r.set("x-plenify-bank-key", KEY);
+const as = (r: request.Test, owner = OWNER) =>
+  r.set("x-plenify-bank-key", KEY).set("x-plenify-owner", owner);
+
+const pendingCookie = (res: request.Response) =>
+  ([] as string[]).concat(res.headers["set-cookie"] ?? []).find((c) => c.startsWith("plenify_bank_pending="));
+
+/** Starts a connection and returns what the browser would hold before the callback. */
+async function start(app: express.Express, owner = OWNER) {
+  const res = await as(request(app).post("/bank/connections"), owner)
+    .set("x-plenify-origin", "http://localhost:3000")
+    .send({ institution: { name: "Demo Bank A", country: "XX" } });
+  const url = new URL(res.body.data.url);
+  return {
+    res,
+    url,
+    cookie: pendingCookie(res)!.split(";")[0],
+    code: url.searchParams.get("code")!,
+    state: url.searchParams.get("state")!,
+  };
+}
+
+async function connect(app: express.Express, owner = OWNER) {
+  const { cookie, code, state } = await start(app, owner);
+  const res = await as(request(app).post("/bank/connections/complete"), owner)
+    .set("Cookie", cookie)
+    .send({ code, state });
+  return res.body.data as {
+    token: string;
+    connection: { id: string; accounts: { id: string; matchKey?: string }[] };
+  };
+}
+
+const sync = (app: express.Express, body: object, owner = OWNER) =>
+  as(request(app).post("/bank/sync"), owner).send(body);
 
 describe("computeDateFrom", () => {
   it("uses the initial history window without a cursor", () => {
@@ -43,11 +72,13 @@ describe("computeDateFrom", () => {
   });
 });
 
-describe("bank router", () => {
-  it("rejects requests without the shared key", async () => {
-    const { app } = makeApp();
-    expect((await request(app).get("/bank/connections")).status).toBe(401);
-    expect((await request(app).get("/bank/connections").set("x-plenify-bank-key", "nope")).status).toBe(401);
+describe("bank router: access", () => {
+  it("rejects requests without the shared key, or with a wrong one", async () => {
+    const app = makeApp();
+    expect((await request(app).get("/bank/institutions?country=XX")).status).toBe(401);
+    expect(
+      (await request(app).get("/bank/institutions?country=XX").set("x-plenify-bank-key", "nope")).status
+    ).toBe(401);
   });
 
   it("rejects everything when no key is configured", async () => {
@@ -55,153 +86,185 @@ describe("bank router", () => {
     app.use(
       createBankRouter({
         provider: new MockProvider(),
-        store: new ConnectionStore(fs.mkdtempSync(path.join(os.tmpdir(), "bank-"))),
+        tokenKey: TOKEN_KEY,
         redirectUrl: "http://x",
         initialHistoryDays: 30,
       })
     );
-    expect((await request(app).get("/bank/connections").set("x-plenify-bank-key", "")).status).toBe(401);
+    expect((await request(app).get("/bank/institutions?country=XX").set("x-plenify-bank-key", "")).status).toBe(401);
   });
 
-  it("connects a bank, syncs, and never exposes the session id", async () => {
-    const { app, dir } = makeApp();
+  it("requires an owner to connect", async () => {
+    const app = makeApp();
+    const res = await request(app)
+      .post("/bank/connections")
+      .set("x-plenify-bank-key", KEY)
+      .send({ institution: { name: "Demo Bank A", country: "XX" } });
+    expect(res.status).toBe(401);
+  });
+});
 
-    const inst = await authed(request(app).get("/bank/institutions?country=XX"));
-    expect(inst.body.data.institutions.length).toBeGreaterThan(0);
-    const { name, country } = inst.body.data.institutions[0];
+describe("bank router: connecting", () => {
+  it("connect sets a signed, httpOnly, 30-minute pending cookie", async () => {
+    const { res } = await start(makeApp());
+    expect(res.status).toBe(200);
+    const cookie = pendingCookie(res)!;
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/Max-Age=1800/);
+  });
 
-    const start = await authed(request(app).post("/bank/connections")).send({
-      institution: { name, country },
-    });
-    const url = new URL(start.body.data.url);
-    const code = url.searchParams.get("code");
-    const state = url.searchParams.get("state");
+  it("the mock sends the browser back to the origin the request came from", async () => {
+    const { url } = await start(makeApp());
+    expect(`${url.origin}${url.pathname}`).toBe("http://localhost:3000/bank/callback");
+  });
 
-    // A forged state is refused.
-    const forged = await authed(request(app).post("/bank/connections/complete")).send({ code, state: "forged" });
-    expect(forged.status).toBe(400);
+  it("refuses a callback without the pending cookie", async () => {
+    const app = makeApp();
+    const { code, state } = await start(app);
+    const res = await as(request(app).post("/bank/connections/complete")).send({ code, state });
+    expect(res.status).toBe(400);
+  });
 
-    const done = await authed(request(app).post("/bank/connections/complete")).send({ code, state });
-    expect(done.status).toBe(200);
-    expect(done.body.data.connection.sessionId).toBeUndefined();
-    const accountId = done.body.data.connection.accounts[0].id;
+  it("refuses a callback whose state differs from the pending one", async () => {
+    const app = makeApp();
+    const { cookie, code } = await start(app);
+    const res = await as(request(app).post("/bank/connections/complete"))
+      .set("Cookie", cookie)
+      .send({ code, state: "forged" });
+    expect(res.status).toBe(400);
+  });
 
-    // The state is single-use.
-    const replay = await authed(request(app).post("/bank/connections/complete")).send({ code, state });
-    expect(replay.status).toBe(400);
+  it("refuses a pending cookie started by another owner", async () => {
+    const app = makeApp();
+    const { cookie, code, state } = await start(app, "someone-else");
+    const res = await as(request(app).post("/bank/connections/complete"))
+      .set("Cookie", cookie)
+      .send({ code, state });
+    expect(res.status).toBe(400);
+  });
 
-    const list = await authed(request(app).get("/bank/connections"));
-    expect(list.body.data.connections).toHaveLength(1);
-    expect(JSON.stringify(list.body)).not.toContain("mock-session");
+  it("refuses a pending cookie older than 30 minutes", async () => {
+    let clock = NOW;
+    const app = makeApp({ now: () => clock });
+    const { cookie, code, state } = await start(app);
+    clock = new Date(NOW.getTime() + 31 * 60 * 1000);
+    const res = await as(request(app).post("/bank/connections/complete"))
+      .set("Cookie", cookie)
+      .send({ code, state });
+    expect(res.status).toBe(400);
+  });
 
-    const full = await authed(request(app).post("/bank/sync")).send({});
-    expect(full.body.data.errors).toEqual([]);
-    expect(full.body.data.transactions.length).toBeGreaterThan(0);
-    const dates = full.body.data.transactions.map((t: { bookingDate: string }) => t.bookingDate).sort();
+  it("the callback returns a token and the public connection, with match keys but no session", async () => {
+    const app = makeApp();
+    const { cookie, code, state } = await start(app);
+    const res = await as(request(app).post("/bank/connections/complete"))
+      .set("Cookie", cookie)
+      .send({ code, state });
+
+    expect(res.status).toBe(200);
+    const { token, connection } = res.body.data;
+    expect(typeof token).toBe("string");
+    expect(connection.institution).toMatchObject({ name: "Demo Bank A", country: "XX" });
+    expect(connection.accounts.length).toBeGreaterThan(0);
+    expect(connection.accounts[0].matchKey).toEqual(expect.any(String));
+    expect(JSON.stringify(res.body)).not.toContain("mock-session");
+    expect(JSON.stringify(res.body)).not.toContain(OWNER);
+    // The pending cookie is consumed.
+    expect(pendingCookie(res)).toMatch(/Expires=Thu, 01 Jan 1970/);
+  });
+});
+
+describe("bank router: sync", () => {
+  const request1 = (token: string, accountId: string, since?: string) => ({
+    connections: [{ token, accounts: [{ id: accountId, since }] }],
+  });
+
+  it("returns booked rows per account, with a completeness flag", async () => {
+    const app = makeApp();
+    const { token, connection } = await connect(app);
+    const accountId = connection.accounts[0].id;
+
+    const res = await sync(app, request1(token, accountId));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.errors).toEqual([]);
+    const [account] = res.body.data.accounts;
+    expect(account).toMatchObject({ connectionId: connection.id, accountId, complete: true });
+    expect(account.transactions.length).toBeGreaterThan(0);
+    const dates = account.transactions.map((t: { bookingDate: string }) => t.bookingDate).sort();
     expect(dates[0] >= "2026-10-22").toBe(true);
-
-    const incremental = await authed(request(app).post("/bank/sync")).send({
-      since: { [accountId]: "2026-11-20" },
-    });
-    const incDates = incremental.body.data.transactions.map((t: { bookingDate: string }) => t.bookingDate);
-    expect(incDates.every((d: string) => d >= "2026-11-13")).toBe(true);
-
-    // Session ids stay on disk only.
-    expect(fs.readFileSync(path.join(dir, "bank-connections.json"), "utf8")).toContain("mock-session");
-
-    const del = await authed(request(app).delete(`/bank/connections/${done.body.data.connection.id}`));
-    expect(del.status).toBe(200);
-    expect((await authed(request(app).get("/bank/connections"))).body.data.connections).toHaveLength(0);
   });
 
-  async function startConnection(app: express.Express, name = "Demo Bank A") {
-    const start = await authed(request(app).post("/bank/connections")).send({
-      institution: { name, country: "XX" },
-    });
-    const url = new URL(start.body.data.url);
-    return { code: url.searchParams.get("code"), state: url.searchParams.get("state") };
-  }
+  it("fetches from the cursor minus the overlap", async () => {
+    const app = makeApp();
+    const { token, connection } = await connect(app);
+    const res = await sync(app, request1(token, connection.accounts[0].id, "2026-11-20"));
+    const dates = res.body.data.accounts[0].transactions.map((t: { bookingDate: string }) => t.bookingDate);
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates.every((d: string) => d >= "2026-11-13")).toBe(true);
+  });
 
-  it("lets a failed completion be retried with the same state", async () => {
+  it("keeps nothing between requests: another server instance with the same key syncs the token", async () => {
+    const { token, connection } = await connect(makeApp());
+    const res = await sync(makeApp(), request1(token, connection.accounts[0].id));
+    expect(res.body.data.accounts[0].transactions.length).toBeGreaterThan(0);
+  });
+
+  it("only fetches the accounts the browser asks for", async () => {
+    const app = makeApp();
+    const { token, connection } = await connect(app);
+    const res = await sync(app, request1(token, "not-in-this-connection"));
+    expect(res.body.data.accounts).toEqual([]);
+    expect(res.body.data.errors).toEqual([]);
+  });
+
+  it("rejects a token presented by another owner", async () => {
+    const app = makeApp();
+    const { token, connection } = await connect(app);
+    const res = await sync(app, request1(token, connection.accounts[0].id), "someone-else");
+    expect(res.body.data.accounts).toEqual([]);
+    expect(res.body.data.errors).toEqual([expect.objectContaining({ kind: "invalid_token" })]);
+  });
+
+  it("rejects a tampered token", async () => {
+    const app = makeApp();
+    const { token, connection } = await connect(app);
+    const i = token.length - 5;
+    const tampered = token.slice(0, i) + (token[i] === "A" ? "B" : "A") + token.slice(i + 1);
+    const res = await sync(app, request1(tampered, connection.accounts[0].id));
+    expect(res.body.data.accounts).toEqual([]);
+    expect(res.body.data.errors).toEqual([expect.objectContaining({ kind: "invalid_token" })]);
+  });
+
+  it("rejects every token once the key is rotated", async () => {
+    const { token, connection } = await connect(makeApp());
+    const res = await sync(makeApp({ tokenKey: "rotated" }), request1(token, connection.accounts[0].id));
+    expect(res.body.data.accounts).toEqual([]);
+    expect(res.body.data.errors).toEqual([expect.objectContaining({ kind: "invalid_token" })]);
+  });
+
+  it("reports an expired consent as needing renewal instead of calling the bank", async () => {
+    const { token, connection } = await connect(makeApp());
+    const later = new Date(NOW.getTime() + 200 * 86400 * 1000);
+    const res = await sync(makeApp({ now: () => later }), request1(token, connection.accounts[0].id));
+    expect(res.body.data.accounts).toEqual([]);
+    expect(res.body.data.errors).toEqual([
+      expect.objectContaining({ connectionId: connection.id, kind: "needs_renewal" }),
+    ]);
+  });
+
+  it("reports a failing account without failing the others", async () => {
     const provider = new MockProvider();
-    const real = provider.completeAuth.bind(provider);
-    let calls = 0;
-    provider.completeAuth = async (code) => {
-      if (calls++ === 0) throw new Error("provider timeout");
-      return real(code);
+    provider.fetchTransactions = async () => {
+      throw new Error("bank down");
     };
-    const { app } = makeApp(provider);
-    const body = await startConnection(app);
-
-    expect((await authed(request(app).post("/bank/connections/complete")).send(body)).status).toBe(502);
-    expect((await authed(request(app).post("/bank/connections/complete")).send(body)).status).toBe(200);
-    expect((await authed(request(app).post("/bank/connections/complete")).send(body)).status).toBe(400);
-  });
-
-  it("reconnecting the same bank replaces the connection and revokes the old session", async () => {
-    const provider = new MockProvider();
-    const revoked: string[] = [];
-    provider.revoke = async (sessionId: string) => {
-      revoked.push(sessionId);
-    };
-    const { app, store } = makeApp(provider);
-
-    const first = await authed(request(app).post("/bank/connections/complete")).send(await startConnection(app));
-    const oldSession = store.list()[0].sessionId;
-    await new Promise((r) => setTimeout(r, 2)); // mock session ids use Date.now()
-    const second = await authed(request(app).post("/bank/connections/complete")).send(await startConnection(app));
-
-    expect(second.body.data.connection.id).toBe(first.body.data.connection.id);
-    expect(second.body.data.connection.accounts[0].id).toBe(first.body.data.connection.accounts[0].id);
-    expect(store.list()).toHaveLength(1);
-    expect(revoked).toEqual([oldSession]);
-  });
-
-  it("removes a connection even when the provider can't revoke it", async () => {
-    const provider = new MockProvider();
-    provider.revoke = async () => {
-      throw new Error("401 session expired");
-    };
-    const { app } = makeApp(provider);
-    const done = await authed(request(app).post("/bank/connections/complete")).send(await startConnection(app));
-
-    const del = await authed(request(app).delete(`/bank/connections/${done.body.data.connection.id}`));
-    expect(del.status).toBe(200);
-    expect((await authed(request(app).get("/bank/connections"))).body.data.connections).toHaveLength(0);
-  });
-
-  it("syncs a reconnected account under its stable id", async () => {
-    const { app, store } = makeApp();
-    store.save({
-      id: "c1",
-      provider: "mock",
-      sessionId: "s",
-      institution: { name: "Demo Bank A", country: "XX" },
-      validUntil: "2027-01-01T00:00:00Z",
-      createdAt: "2026-07-01T00:00:00Z",
-      accounts: [
-        { id: "old-uid", providerAccountId: "new-uid", connectionId: "c1", name: "A", currency: "EUR", institution: "Demo Bank A" },
-      ],
-    });
-    const res = await authed(request(app).post("/bank/sync")).send({});
-    expect(res.body.data.transactions.length).toBeGreaterThan(0);
-    expect(res.body.data.transactions.every((t: { accountId: string }) => t.accountId === "old-uid")).toBe(true);
-  });
-
-  it("reports expired consents instead of calling the bank", async () => {
-    const { app, store } = makeApp();
-    store.save({
-      id: "c1",
-      provider: "mock",
-      sessionId: "s",
-      institution: { name: "Demo Bank A", country: "XX" },
-      validUntil: "2026-01-01T00:00:00Z",
-      createdAt: "2025-07-01T00:00:00Z",
-      accounts: [{ id: "a1", connectionId: "c1", name: "A", currency: "EUR", institution: "Demo Bank A" }],
-    });
-    const res = await authed(request(app).post("/bank/sync")).send({});
-    expect(res.body.data.transactions).toEqual([]);
-    expect(res.body.data.errors[0]).toMatchObject({ accountId: "a1", message: expect.stringContaining("expired") });
+    const app = makeApp({ provider });
+    const { token, connection } = await connect(app);
+    const res = await sync(app, request1(token, connection.accounts[0].id));
+    expect(res.status).toBe(200);
+    expect(res.body.data.errors).toEqual([
+      expect.objectContaining({ accountId: connection.accounts[0].id, kind: "other" }),
+    ]);
   });
 });
 
@@ -244,13 +307,11 @@ describe("carryOverAccountIds", () => {
       { ...old[0], matchKey: "h-1" },
       { ...old[1], matchKey: "h-2" },
     ];
-    // Same last 4 IBAN digits as uid-1, but the match key says it's uid-2.
     const [next] = carryOverAccountIds(keyed, [
       { id: "new-x", name: "X", ibanMasked: "•••• 0001", currency: "EUR", institution: "B", matchKey: "h-2" },
     ]);
     expect(next).toMatchObject({ id: "uid-2", providerAccountId: "new-x" });
 
-    // Different keys on both sides never fall back to the IBAN.
     const [other] = carryOverAccountIds(keyed, [
       { id: "new-y", name: "Y", ibanMasked: "•••• 0001", currency: "EUR", institution: "B", matchKey: "h-9" },
     ]);

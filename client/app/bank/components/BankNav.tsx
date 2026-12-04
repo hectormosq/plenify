@@ -6,7 +6,7 @@ import { Button, CircularProgress } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
-import { useBankData } from "../lib/BankDataContext";
+import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import classes from "../bank.module.scss";
 
 dayjs.extend(relativeTime);
@@ -19,7 +19,7 @@ const LINKS = [
 
 export default function BankNav() {
   const pathname = usePathname();
-  const { sync, syncing, lastSyncAt, ready, requestError, syncErrors, lastResult } = useBankData();
+  const { syncBanks, bankSyncing, bankSync, idle } = usePlenifyState();
 
   return (
     <div className={classes.navWrapper}>
@@ -36,34 +36,30 @@ export default function BankNav() {
         ))}
         <span className={classes.spacer} />
         <span className={classes.muted}>
-          {lastSyncAt ? `Synced ${dayjs(lastSyncAt).fromNow()}` : "Never synced"}
-          {lastResult && ` · ${lastResult.added} new, ${lastResult.updated} updated`}
+          {bankSync
+            ? `Synced ${dayjs(bankSync.syncedAt).fromNow()} · ${bankSync.created} new`
+            : "Not synced in this session"}
         </span>
         <Button
           variant="outlined"
           size="small"
-          disabled={!ready || syncing}
-          onClick={sync}
-          startIcon={syncing ? <CircularProgress size={14} /> : <RefreshIcon />}
+          // Only waits for the app to load or a Sync in flight; the next press always fetches.
+          disabled={!idle || bankSyncing}
+          onClick={syncBanks}
+          startIcon={bankSyncing ? <CircularProgress size={14} /> : <RefreshIcon />}
         >
-          {syncing ? "Syncing…" : "Refresh"}
+          {bankSyncing ? "Syncing…" : "Refresh"}
         </Button>
       </nav>
-      {requestError && (
+      {bankSync?.failure && (
         <div className={classes.alert} role="alert">
-          {requestError.message}
-          {requestError.status === 401 && (
-            <>
-              {" "}
-              — <Link href="/profile">sign in on the profile page</Link>.
-            </>
-          )}
+          {bankSync.failure}
         </div>
       )}
-      {syncErrors.length > 0 && (
+      {bankSync && bankSync.errors.length > 0 && (
         <div className={classes.warning} role="status">
-          {syncErrors.map((e) => (
-            <div key={e.accountId}>
+          {bankSync.errors.map((e, i) => (
+            <div key={`${e.connectionId}-${e.accountId}-${i}`}>
               {e.message} (<Link href="/bank/connections">connections</Link>)
             </div>
           ))}
