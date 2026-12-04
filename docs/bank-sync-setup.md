@@ -127,7 +127,6 @@ bank only accepts redirect URLs registered in advance):
 | server | `BANK_TOKEN_KEY` | **Secret** | a long random string, different from `BANK_API_KEY` |
 | server | `BANK_REDIRECT_URL` | Config | `https://<client domain>/bank/callback`, exactly as registered with Enable Banking |
 | server | `BANK_INITIAL_HISTORY_DAYS` | Config | `90` |
-| server | store credentials | **Secret** | added by the Marketplace integration |
 
 How to set them:
 
