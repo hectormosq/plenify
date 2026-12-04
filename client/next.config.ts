@@ -1,9 +1,15 @@
 import type { NextConfig } from "next";
 
+const LOCAL_API_URL = "http://localhost:3200";
+
+const apiUrl = () =>
+  (process.env.NODE_ENV === "production" ? process.env.NEXT_PUBLIC_VERCEL_URL : undefined) ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  LOCAL_API_URL;
+
 const nextConfig: NextConfig = {
   async redirects() {
     return [
-      // Sets main page to be dashboard
       {
         source: "/",
         destination: "/dashboard",
@@ -12,15 +18,10 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    const destinationUrl = process.env.NODE_ENV === "production"
-        ? process.env.NEXT_PUBLIC_VERCEL_URL
-        : process.env.NEXT_PUBLIC_API_URL;
-
     return [
-      // Rewrites all API requests to express server
       {
         source: "/api/v1/:path*",
-        destination: `${destinationUrl}/:path*`,
+        destination: `${apiUrl()}/:path*`,
       },
     ];
   },
