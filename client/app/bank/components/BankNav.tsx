@@ -12,8 +12,6 @@ import classes from "../bank.module.scss";
 dayjs.extend(relativeTime);
 
 const LINKS = [
-  { href: "/bank", label: "Transactions" },
-  { href: "/bank/overview", label: "Overview" },
   { href: "/bank/connections", label: "Connections" },
 ];
 
