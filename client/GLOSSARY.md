@@ -88,6 +88,14 @@ _Avoid_: Internal payment, traspaso, transferencia (for money sent to or from pe
 Money lent to or borrowed from a person and expected to come back; both the money going out and the repayments are Excluded transactions. Money that is not expected back is an expense, not a Loan.
 _Avoid_: Debt (for money lent), gift
 
+**Change**:
+One action recorded on a Transaction, by the user or by the app: which fields went from what to what, when, and whether it came from a suggestion. An action that touches several Transactions (a Split, both sides of a Transfer) leaves one Change on each. A Change is never edited or removed; undoing an action is a new Change.
+_Avoid_: Decision log, audit log, event
+
+**Change history**:
+All the Changes of one Transaction, oldest first. It records what happened; it is not how things are undone.
+_Avoid_: Undo history, revisions
+
 ## Users and sample data
 
 **Real user**:
