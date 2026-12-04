@@ -6,7 +6,6 @@ import { applyConnection, applySync, buildSyncRequest } from "./bankIngest";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
 import { TransactionType } from "../models/transaction";
 
-// IndexedDB is the external boundary; persist in memory.
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
   createIndexedDbPersister: (store: unknown) => ({
     getStore: () => store,
@@ -231,10 +230,8 @@ describe("Sync idempotency and user edits", () => {
     const [after] = novemberTransactions(service);
     expect(after).toMatchObject({ id: created.id, description: "Weekly shop", tags: ["c_work"] });
     expect(service.getTransaction(created.id!)?.notes).toBe("shared with Ana");
-    // The edit kept the Transaction's Account link.
     const [accountId] = Object.keys(tables(service).accounts);
     expect(tables(service).transactions[created.id!].accountId).toBe(accountId);
-    // The Source record still follows the bank.
     expect(Object.values(tables(service).sourceRecords)).toEqual([
       expect.objectContaining({ description: "COMPRA SUPERMERCADO EL PUENTE 2", transaction: created.id }),
     ]);
@@ -269,7 +266,6 @@ describe("Sync cursor and request", () => {
     expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
       { id: "acc-1", since: "2026-11-18" },
     ]);
-    // What did arrive is still saved.
     expect(novemberTransactions(service)).toHaveLength(3);
   });
 
@@ -299,7 +295,6 @@ describe("Drive backup", () => {
     expect(novemberTransactions(restored)).toEqual([
       expect.objectContaining({ description: "COMPRA SUPERMERCADO EL PUENTE", account: "Demo Bank A · Cuenta corriente" }),
     ]);
-    // Re-syncing the restored copy doesn't duplicate.
     applySync(restored, response([tx()]), NOW);
     expect(novemberTransactions(restored)).toHaveLength(1);
   });

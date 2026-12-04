@@ -1,15 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 
-/**
- * Proxy for the bank routes of the Express server.
- * 0. Only exists when BANK_ENABLED=true.
- * 1. Forwards the signed-in user's Google `sub` as the owner: the server seals
- *    it into each connection token and refuses tokens of other owners.
- * 2. Adds the shared BANK_API_KEY, which the browser never sees, and the
- *    origin, so the mock provider can send the browser back here.
- * 3. Passes cookies both ways (the pending authorisation lives in one).
- */
 const PENDING_COOKIE = "plenify_bank_pending";
 
 const API_URL =
@@ -66,7 +57,6 @@ async function proxy(
         "x-plenify-bank-key": apiKey,
         "x-plenify-owner": owner,
         "x-plenify-origin": req.nextUrl.origin,
-        // Only the bank's own cookie; the NextAuth session never leaves Next.js.
         ...(pending ? { cookie: `${PENDING_COOKIE}=${pending}` } : {}),
         ...psuHeaders(req),
       },

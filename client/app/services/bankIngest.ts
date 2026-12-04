@@ -11,11 +11,6 @@ import { createCategorizer } from "../bank/lib/categorize";
 import { TransactionType } from "../models/transaction";
 import { currency } from "../models/currencies";
 
-/**
- * Ingest: the one place bank data enters the main store (`client/GLOSSARY.md`:
- * Account, Source, Source record). Connection tokens never come here; they
- * stay in their own IndexedDB database, outside the backup.
- */
 
 export type AccountKind = "Current" | "Savings" | "Card" | "Cash" | "Investment";
 
@@ -24,11 +19,6 @@ function findSource(service: PlenifyService, bankAccountId: string): string | un
   return Object.keys(sources).find((id) => sources[id].bankAccountId === bankAccountId);
 }
 
-/**
- * Applies a new Bank connection: each returned account becomes an Account fed
- * by one Bank Source. An account that already has a Source is left as it is,
- * so applying the same connection twice creates nothing new.
- */
 export function applyConnection(
   service: PlenifyService,
   connection: BankConnection,
@@ -41,7 +31,6 @@ export function applyConnection(
       const accountId = v4();
       store.setRow(Tables.accounts, accountId, {
         name: account.name,
-        // The choice step (renaming, kind) comes later; every bank account starts as Current.
         kind: "Current" satisfies AccountKind,
         currency: account.currency,
         sample: false,
@@ -62,7 +51,6 @@ export function applyConnection(
   });
 }
 
-/** What a Sync asks the server for: each token with its active Sources' accounts and cursors. */
 export function buildSyncRequest(
   service: PlenifyService,
   tokens: { connectionId: string; token: string }[]
@@ -83,24 +71,15 @@ export function buildSyncRequest(
   };
 }
 
-/** Local-midnight epoch ms for a YYYY-MM-DD date, like dates entered by hand. */
-const localDate = (isoDate: string) => {
+const localMidnight = (isoDate: string) => {
   const [y, m, d] = isoDate.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
 
 export interface ApplySyncResult {
-  /** New Transactions this Sync created. */
   created: number;
 }
 
-/**
- * Writes a Sync result into the store. Idempotent by (Source, entry reference):
- * - a known row updates its Source record's raw fields only, never its Transaction;
- * - a new booked row creates a Source record and a Transaction (direction from
- *   the sign, the category suggestion only now, the Account's name in `account`);
- * - the cursor moves only on a complete response.
- */
 export function applySync(
   service: PlenifyService,
   response: BankSyncResponse,
@@ -185,11 +164,10 @@ function createTransaction(
     accountId,
     account: accountName,
     transactionType: row.amount < 0 ? TransactionType.EXPENSE : TransactionType.INCOME,
-    date: localDate(row.bookingDate),
+    date: localMidnight(row.bookingDate),
     description: row.description,
     amount: Math.abs(row.amount),
     currency: row.currency as currency,
-    // Empty falls back to the default Category.
     tags: suggestion ? [suggestion] : [],
   });
   return transactionId;
@@ -204,7 +182,6 @@ export interface BankSourceView {
   accountName: string;
 }
 
-/** The Bank Sources in the store, with the name of the Account each one feeds. */
 export function listBankSources(service: PlenifyService): BankSourceView[] {
   const store = service.store;
   return Object.entries(store.getTable(Tables.sources)).map(([id, s]) => ({

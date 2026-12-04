@@ -15,11 +15,6 @@ import { Categories } from "@app/models/categories";
 import { initBankStore, readAccounts, readTransactions } from "./bankStore";
 import { BankAccount, BankTransaction } from "./types";
 
-/**
- * Read-only view of the PoC's separate "plenify-bank" store, kept only for the
- * old /bank and /bank/overview pages until the PoC is retired. Bank sync now
- * writes to the main store (see syncBanks.ts); nothing new arrives here.
- */
 interface BankData {
   ready: boolean;
   transactions: BankTransaction[];

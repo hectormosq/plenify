@@ -22,7 +22,6 @@ export interface BankingConfig {
   provider: ProviderName;
   /** Shared secret the Next.js proxy sends; requests without it are rejected. */
   apiKey?: string;
-  /** Seals connection tokens and signs the pending cookie. Rotating it revokes every token. */
   tokenKey?: string;
   /** Where the bank sends the user back after login (the /bank/callback page). */
   redirectUrl: string;

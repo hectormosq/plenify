@@ -22,7 +22,6 @@ function Callback() {
   const started = useRef(false);
   const sawSyncing = useRef(false);
 
-  // 1. Exchange the code for a connection token.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -42,14 +41,12 @@ function Callback() {
       .catch((e) => setError(e.message));
   }, [params]);
 
-  // 2. Once the main store is loaded: keep the token, create the Accounts, then Sync.
   useEffect(() => {
     if (phase !== "saving" || !completed || !idle) return;
     setPhase("syncing");
     bankConnected(completed);
   }, [phase, completed, idle, bankConnected]);
 
-  // 3. When the Sync is over, show the Transactions (or why it failed).
   useEffect(() => {
     if (phase !== "syncing") return;
     if (bankSyncing) sawSyncing.current = true;

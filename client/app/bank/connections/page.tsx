@@ -35,7 +35,6 @@ export default function BankConnectionsPage() {
   const [busy, setBusy] = useState<string>();
   const [pastedUrl, setPastedUrl] = useState("");
   const router = useRouter();
-  // Re-read after each Sync and once the store has loaded.
   const { idle, bankSync } = usePlenifyState();
 
   useEffect(() => {

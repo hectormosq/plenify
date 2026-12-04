@@ -1,8 +1,3 @@
-/**
- * Bank connection tokens live in their own IndexedDB database, outside
- * TinyBase, so they never reach the Drive backup (ADR 0001). Each device keeps
- * its own; restoring a backup or clearing the browser means connecting again.
- */
 const DB_NAME = "plenify-bank-tokens";
 const STORE = "connections";
 

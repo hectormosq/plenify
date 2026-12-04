@@ -31,7 +31,6 @@ const as = (r: request.Test, owner = OWNER) =>
 const pendingCookie = (res: request.Response) =>
   ([] as string[]).concat(res.headers["set-cookie"] ?? []).find((c) => c.startsWith("plenify_bank_pending="));
 
-/** Starts a connection and returns what the browser would hold before the callback. */
 async function start(app: express.Express, owner = OWNER) {
   const res = await as(request(app).post("/bank/connections"), owner)
     .set("x-plenify-origin", "http://localhost:3000")
@@ -169,7 +168,6 @@ describe("bank router: connecting", () => {
     expect(connection.accounts[0].matchKey).toEqual(expect.any(String));
     expect(JSON.stringify(res.body)).not.toContain("mock-session");
     expect(JSON.stringify(res.body)).not.toContain(OWNER);
-    // The pending cookie is consumed.
     expect(pendingCookie(res)).toMatch(/Expires=Thu, 01 Jan 1970/);
   });
 });

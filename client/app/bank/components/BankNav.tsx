@@ -43,7 +43,6 @@ export default function BankNav() {
         <Button
           variant="outlined"
           size="small"
-          // Only waits for the app to load or a Sync in flight; the next press always fetches.
           disabled={!idle || bankSyncing}
           onClick={syncBanks}
           startIcon={bankSyncing ? <CircularProgress size={14} /> : <RefreshIcon />}

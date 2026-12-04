@@ -1,16 +1,10 @@
 import crypto from "node:crypto";
 
-/**
- * Bank connections are sealed into opaque tokens the browser keeps (ADR 0001),
- * and the pending authorisation travels in a signed cookie. Both derive their
- * key from `BANK_TOKEN_KEY`, so rotating it invalidates every token at once.
- */
 const deriveKey = (secret: string, purpose: string) =>
   crypto.createHash("sha256").update(`plenify-bank:${purpose}:${secret}`).digest();
 
 const VERSION = "v1";
 
-/** AES-256-GCM: `v1.<iv|tag|ciphertext in base64url>`. */
 export function seal(payload: unknown, secret: string): string {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", deriveKey(secret, "token"), iv);
@@ -18,7 +12,6 @@ export function seal(payload: unknown, secret: string): string {
   return `${VERSION}.${Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url")}`;
 }
 
-/** The sealed payload, or undefined when the token is malformed, tampered or sealed under another key. */
 export function open<T>(token: unknown, secret: string): T | undefined {
   if (typeof token !== "string" || !token.startsWith(`${VERSION}.`)) return undefined;
   try {
@@ -36,7 +29,6 @@ export function open<T>(token: unknown, secret: string): T | undefined {
 const hmac = (data: string, secret: string) =>
   crypto.createHmac("sha256", deriveKey(secret, "cookie")).update(data).digest("base64url");
 
-/** `<payload in base64url>.<HMAC>`: readable but not forgeable. */
 export function sign(payload: unknown, secret: string): string {
   const data = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   return `${data}.${hmac(data, secret)}`;

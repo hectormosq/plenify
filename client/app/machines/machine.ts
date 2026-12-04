@@ -76,7 +76,6 @@ export const machine = setup({
         return plenifyService.updateTransaction(transaction);
       }
     ),
-    /** A plain Sync, or the first one of a connection that just completed. */
     syncBanks: fromPromise(async ({ input }: { input: ControllerEvent }) =>
       input.type === "BANK_CONNECTED"
         ? connectAndSync(plenifyService, input)

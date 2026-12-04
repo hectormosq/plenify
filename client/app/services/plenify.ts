@@ -221,7 +221,6 @@ export default class PlenifyService {
     const categories = tags && tags.length ? tags : [this.defaultCategoryId!];
 
     const transactionId = transaction.id ?? v4();
-    // The edit form doesn't carry the Account link, so an update keeps the stored one.
     const accountId =
       transaction.accountId ?? this.store.getCell(Tables.transactions, transactionId, "accountId");
     this.persister.getStore().transaction(() => {

@@ -16,7 +16,6 @@ export type TransactionByType = Record<
 export interface Transaction {
   id?: string;
   account?: string;
-  /** The Account the Transaction belongs to, when it has one (bank Transactions do). */
   accountId?: string;
   transactionType: TransactionType;
   date: Date;

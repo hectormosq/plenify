@@ -25,14 +25,12 @@ interface PendingAuth {
   state: string;
   owner: string;
   institution: Pick<Institution, "name" | "country">;
-  /** Epoch ms after which the cookie is refused, even if the browser kept it. */
   expires: number;
 }
 
 export interface BankRouterDeps {
   provider: BankProvider;
   apiKey?: string;
-  /** `BANK_TOKEN_KEY`: seals connection tokens and signs the pending cookie. */
   tokenKey?: string;
   redirectUrl: string;
   initialHistoryDays: number;
@@ -121,11 +119,6 @@ export function carryOverAccountIds(
   });
 }
 
-/**
- * The mock has no registered redirect URL, so it sends the browser back to the
- * origin the request came from (localhost, a Preview deployment…). Real
- * providers only accept the URL registered with them.
- */
 function redirectUrlFor(req: Request, provider: BankProvider, configured: string): string {
   if (provider.id !== "mock") return configured;
   const origin = req.header("x-plenify-origin");
@@ -227,7 +220,6 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         res.status(400).json({ error: "Unknown or expired authorization state" });
         return;
       }
-      // The cookie is only cleared once the provider accepted the code, so a
       // transient provider error can be retried with the same callback URL.
       const auth = await provider.completeAuth(code);
       const id = crypto.randomUUID();
@@ -246,12 +238,6 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     })
   );
 
-  /**
-   * Body: { connections: [{ token, accounts: [{ id, since? }] }] }. The browser
-   * names the accounts it wants (ignored ones are left out) and owns each
-   * cursor, because it owns the data. Problems are reported per connection or
-   * account; one bad token never fails the others.
-   */
   router.post(
     "/bank/sync",
     requireOwner,
@@ -291,7 +277,6 @@ export function createBankRouter(deps: BankRouterDeps): Router {
               psu,
               account.id
             );
-            // Providers throw rather than return a partial list, so a returned list is complete.
             accounts.push({ connectionId: connection.id, accountId: account.id, transactions, complete: true });
           } catch (e) {
             errors.push({

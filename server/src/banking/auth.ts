@@ -25,10 +25,6 @@ export function requireBankApiKey(apiKey?: string): RequestHandler {
 
 export const OWNER_HEADER = "x-plenify-owner";
 
-/**
- * The owner (Google `sub`, or `guest:<uuid>`) is set by the Next.js proxy only,
- * and trusted only because the request also carries the shared key.
- */
 export const requireOwner: RequestHandler = (req, res, next) => {
   if (!req.header(OWNER_HEADER)) {
     res.status(401).json({ error: "Unknown user" });

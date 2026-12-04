@@ -24,11 +24,6 @@ export interface BankAccount {
    * created a new session and the provider issued new account ids).
    */
   providerAccountId?: string;
-  /**
-   * Provider's account fingerprint that stays the same across sessions
-   * (Enable Banking `identification_hash`). An opaque hash, never the IBAN:
-   * the browser uses it to re-attach accounts after a restore.
-   */
   matchKey?: string;
   connectionId: string;
   name: string;
@@ -55,13 +50,10 @@ export interface NormalizedTransaction {
   status: TransactionStatus;
 }
 
-/** What a connection token seals. The server never stores it. */
 export interface Connection {
   id: string;
   provider: string;
-  /** Provider session / item id. Only ever inside the sealed token. */
   sessionId: string;
-  /** Google `sub` (or Guest id) of the user who connected; checked on every use. */
   owner: string;
   institution: Institution;
   accounts: BankAccount[];
@@ -69,13 +61,10 @@ export interface Connection {
   createdAt: string;
 }
 
-/** What the API exposes about a connection (no session id, no owner). */
 export type PublicConnection = Omit<Connection, "sessionId" | "owner">;
 
-/** A connection's account the browser asks to sync, with its cursor. */
 export interface SyncAccountRequest {
   id: string;
-  /** Latest booking date from a complete response (YYYY-MM-DD). */
   since?: string;
 }
 
@@ -92,7 +81,6 @@ export interface AccountSyncResult {
   connectionId: string;
   accountId: string;
   transactions: NormalizedTransaction[];
-  /** False when the provider still had more pages; the cursor must not move. */
   complete: boolean;
 }
 

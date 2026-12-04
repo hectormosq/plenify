@@ -1,6 +1,3 @@
-/**
- * The wire format of /api/bank/* (mirrors server/src/banking/types.ts).
- */
 export interface BankInstitution {
   name: string;
   country: string;
@@ -9,10 +6,8 @@ export interface BankInstitution {
 }
 
 export interface BankConnectionAccount {
-  /** Stable bank account id: a Source is keyed on it. */
   id: string;
   connectionId: string;
-  /** The provider's cross-session fingerprint (an opaque hash, never the IBAN). */
   matchKey?: string;
   name: string;
   ibanMasked?: string;
@@ -20,7 +15,6 @@ export interface BankConnectionAccount {
   institution: string;
 }
 
-/** The public view of a Bank connection; its token is kept separately. */
 export interface BankConnection {
   id: string;
   provider: string;
@@ -30,14 +24,11 @@ export interface BankConnection {
   createdAt: string;
 }
 
-/** One movement as the bank reports it; it becomes a Source record. */
 export interface BankEntry {
-  /** The bank entry reference: the row's identity within its account. */
   externalId: string;
   accountId: string;
   bookingDate: string;
   valueDate?: string;
-  /** Signed: negative = money out. */
   amount: number;
   currency: string;
   description: string;

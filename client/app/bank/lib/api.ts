@@ -25,7 +25,6 @@ export const bankApi = {
       `institutions?country=${encodeURIComponent(country)}`
     ),
 
-  /** Sets the pending-authorisation cookie and returns the bank login URL. */
   startConnection: (institution: Pick<BankInstitution, "name" | "country">) =>
     call<{ url: string }>("connections", {
       method: "POST",
