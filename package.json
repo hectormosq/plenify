@@ -15,11 +15,12 @@
     "test:server": "cd server && npm test",
     "test:client": "cd client && npm test",
     "lint": "concurrently -n \"client,server\" -c \"bgMagenta\" \"npm run lint:client\" ",
+    "typecheck": "npm run typecheck --prefix client",
     "lint:server": "cd server && npm run lint",
     "lint:client": "cd client && npm run lint",
     "dev": "run-script-os",
-    "dev:macos": "npm i && concurrently -n \"client,server\" -c \"bgMagenta,cyan\" \"npm run dev:client:macos\" \"npm run dev:server\"",
-    "dev:windows": "npm i && concurrently -n \"client,server\" -c \"bgMagenta,cyan\" \"npm run dev:client:windows\" \"npm run dev:server\"",
+    "dev:macos": "npm i && node scripts/run-with-log.mjs concurrently -n \"client,server\" -c \"bgMagenta,cyan\" \"npm run dev:client:macos\" \"npm run dev:server\"",
+    "dev:windows": "npm i && node scripts/run-with-log.mjs concurrently -n \"client,server\" -c \"bgMagenta,cyan\" \"npm run dev:client:windows\" \"npm run dev:server\"",
     "dev:client:macos": "cd client && npm i && export NEXT_PUBLIC_API_URL=http://localhost:3200 && npm run dev",
     "dev:client:windows": "cd client && npm i && set \"NEXT_PUBLIC_API_URL=http://localhost:3200\" && npm run dev",
     "dev:server": "cd server && npm i && npm run dev",
@@ -47,5 +48,4 @@
     "run-script-os": "^1.1.6",
     "supertest": "^7.0.0"
   }
-
 }

@@ -8,7 +8,8 @@
     "start": "npm run build && next start",
     "lint": "next lint",
     "test": "jest --coverage --coverageReporters json-summary",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
