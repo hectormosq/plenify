@@ -1,5 +1,5 @@
 import type PlenifyService from "@app/services/plenify";
-import { applyConnection, applySync, buildSyncRequest } from "@app/services/bankIngest";
+import { applySync, prepareSync } from "@app/services/bankIngest";
 import { bankApi } from "./api";
 import { tokenStore } from "./tokenStore";
 import { BankConnection, BankSyncError } from "./wire";
@@ -13,11 +13,16 @@ export interface BankSyncSummary {
 
 export async function syncBanks(service: PlenifyService): Promise<BankSyncSummary> {
   const tokens = await tokenStore.list();
-  const request = buildSyncRequest(service, tokens);
-  if (!request.connections.length) return { syncedAt: Date.now(), created: 0, errors: [] };
+  const { request, withoutAccounts } = prepareSync(service, tokens);
+  const reconnect: BankSyncError[] = withoutAccounts.map((connectionId) => ({
+    connectionId,
+    kind: "other",
+    message: "This bank has no accounts on this device; connect it again",
+  }));
+  if (!request.connections.length) return { syncedAt: Date.now(), created: 0, errors: reconnect };
   const response = await bankApi.sync(request);
   const { created } = applySync(service, response);
-  return { syncedAt: Date.now(), created, errors: response.errors };
+  return { syncedAt: Date.now(), created, errors: [...reconnect, ...response.errors] };
 }
 
 export interface CompletedBankConnection {
@@ -34,7 +39,7 @@ export async function connectAndSync(
     token,
     validUntil: connection.validUntil,
     institution: connection.institution.name,
+    connection,
   });
-  applyConnection(service, connection);
   return syncBanks(service);
 }

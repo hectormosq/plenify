@@ -25,9 +25,10 @@ export function applyConnection(
   now = Date.now()
 ) {
   const store = service.store;
+  const missing = connection.accounts.filter((account) => !findSource(service, account.id));
+  if (!missing.length) return;
   store.transaction(() => {
-    for (const account of connection.accounts) {
-      if (findSource(service, account.id)) continue;
+    for (const account of missing) {
       const accountId = v4();
       store.setRow(Tables.accounts, accountId, {
         name: account.name,
@@ -69,6 +70,22 @@ export function buildSyncRequest(
       }))
       .filter((c) => c.accounts.length > 0),
   };
+}
+
+export interface StoredConnection {
+  connectionId: string;
+  token: string;
+  connection?: BankConnection;
+}
+
+export function prepareSync(service: PlenifyService, stored: StoredConnection[], now = Date.now()) {
+  for (const { connection } of stored) {
+    if (connection) applyConnection(service, connection, now);
+  }
+  const request = buildSyncRequest(service, stored);
+  const tokensWithAccounts = new Set(request.connections.map((c) => c.token));
+  const withoutAccounts = stored.filter((s) => !tokensWithAccounts.has(s.token)).map((s) => s.connectionId);
+  return { request, withoutAccounts };
 }
 
 const localMidnight = (isoDate: string) => {

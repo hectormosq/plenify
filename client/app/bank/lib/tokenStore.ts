@@ -1,3 +1,5 @@
+import type { BankConnection } from "./wire";
+
 const DB_NAME = "plenify-bank-tokens";
 const STORE = "connections";
 
@@ -6,6 +8,7 @@ export interface StoredConnectionToken {
   token: string;
   validUntil: string;
   institution: string;
+  connection?: BankConnection;
 }
 
 function openDb(): Promise<IDBDatabase> {

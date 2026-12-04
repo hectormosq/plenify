@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import PlenifyService from "./plenify";
-import { applyConnection, applySync, buildSyncRequest } from "./bankIngest";
+import { applyConnection, applySync, buildSyncRequest, prepareSync } from "./bankIngest";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
 import { TransactionType } from "../models/transaction";
 
@@ -279,6 +279,51 @@ describe("Sync cursor and request", () => {
     expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
       { id: "acc-1" },
     ]);
+  });
+});
+
+describe("Preparing a Sync from the stored connections", () => {
+  it("brings back the Accounts and Sources of a stored connection that lost them", () => {
+    const service = makeService();
+
+    const { request } = prepareSync(service, [{ connectionId: "conn-1", token: "tok-1", connection }], NOW);
+
+    expect(request).toEqual({ connections: [{ token: "tok-1", accounts: [{ id: "acc-1" }] }] });
+    expect(Object.values(tables(service).accounts)).toEqual([
+      expect.objectContaining({ name: "Demo Bank A · Cuenta corriente" }),
+    ]);
+  });
+
+  it("keeps the existing Account and cursor of a connection that still has them", () => {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+    applySync(service, response([tx({ bookingDate: "2026-11-18" })]), NOW);
+
+    const { request } = prepareSync(service, [{ connectionId: "conn-1", token: "tok-1", connection }], NOW);
+
+    expect(request.connections[0].accounts).toEqual([{ id: "acc-1", since: "2026-11-18" }]);
+    expect(Object.keys(tables(service).accounts)).toHaveLength(1);
+  });
+
+  it("leaves the store untouched when every Source is already there", () => {
+    const service = makeService();
+    applyConnection(service, connection, NOW);
+    const before = service.exportDb();
+    const later = jest.spyOn(Date, "now").mockReturnValue(NOW + 60_000);
+
+    prepareSync(service, [{ connectionId: "conn-1", token: "tok-1", connection }], NOW + 60_000);
+
+    later.mockRestore();
+    expect(service.exportDb()).toEqual(before);
+  });
+
+  it("names the stored connections that have no accounts on this device", () => {
+    const service = makeService();
+
+    const { request, withoutAccounts } = prepareSync(service, [{ connectionId: "conn-old", token: "tok-old" }], NOW);
+
+    expect(request).toEqual({ connections: [] });
+    expect(withoutAccounts).toEqual(["conn-old"]);
   });
 });
 
