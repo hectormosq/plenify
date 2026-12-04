@@ -78,14 +78,16 @@ export interface StoredConnection {
   connection?: BankConnection;
 }
 
-export function prepareSync(service: PlenifyService, stored: StoredConnection[], now = Date.now()) {
+export function restoreSourcesAndBuildSyncRequest(service: PlenifyService, stored: StoredConnection[], now = Date.now()) {
   for (const { connection } of stored) {
     if (connection) applyConnection(service, connection, now);
   }
   const request = buildSyncRequest(service, stored);
   const tokensWithAccounts = new Set(request.connections.map((c) => c.token));
-  const withoutAccounts = stored.filter((s) => !tokensWithAccounts.has(s.token)).map((s) => s.connectionId);
-  return { request, withoutAccounts };
+  const connectionIdsWithoutAccounts = stored
+    .filter((s) => !tokensWithAccounts.has(s.token))
+    .map((s) => s.connectionId);
+  return { request, connectionIdsWithoutAccounts };
 }
 
 const localMidnight = (isoDate: string) => {
