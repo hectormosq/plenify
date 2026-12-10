@@ -13,14 +13,18 @@ import { TransactionType } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 
 
-export type AccountKind = "Current" | "Savings" | "Card" | "Cash" | "Investment";
+export const ACCOUNT_KINDS = ["Current", "Savings", "Card", "Cash", "Investment"] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+export const DEFAULT_ACCOUNT_KIND: AccountKind = "Current";
 
 function findSource(service: PlenifyService, bankAccountId: string): string | undefined {
   const sources = service.store.getTable(Tables.sources);
   return Object.keys(sources).find((id) => sources[id].bankAccountId === bankAccountId);
 }
 
-export type AccountChoice = { bankAccountId: string } & (AccountChoiceTarget | { action: "ignore" });
+export type IgnoreChoice = { action: "ignore" };
+
+export type AccountChoice = { bankAccountId: string } & (AccountChoiceTarget | IgnoreChoice);
 
 export interface AccountProposal {
   bankAccount: BankConnectionAccount;
@@ -33,7 +37,7 @@ function findLinkedSource(service: PlenifyService, bankAccount: BankConnectionAc
   const sources = service.store.getTable(Tables.sources);
   const ids = Object.keys(sources);
   return (
-    ids.find((id) => sources[id].bankAccountId === bankAccount.id) ??
+    findSource(service, bankAccount.id) ??
     (bankAccount.matchKey ? ids.find((id) => sources[id].matchKey === bankAccount.matchKey) : undefined)
   );
 }
@@ -56,7 +60,7 @@ export function proposeAccounts(service: PlenifyService, connection: BankConnect
         bankAccountId: bankAccount.id,
         action: "create",
         name: bankAccount.name,
-        kind: bankAccount.kind ?? "Current",
+        kind: bankAccount.kind ?? DEFAULT_ACCOUNT_KIND,
       },
     };
   });
@@ -66,7 +70,8 @@ export function applyAccountChoices(
   service: PlenifyService,
   connection: BankConnection,
   choices: AccountChoice[],
-  now = Date.now()
+  now = Date.now(),
+  otherLiveConnectionIds: ReadonlySet<string> = new Set()
 ) {
   const store = service.store;
   store.transaction(() => {
@@ -75,7 +80,12 @@ export function applyAccountChoices(
       const linkedSourceId = findLinkedSource(service, bankAccount);
       if (linkedSourceId) {
         const source = store.getRow(Tables.sources, linkedSourceId);
-        if (source.bankAccountId !== bankAccount.id || source.connectionId !== connection.id) {
+        const heldByAnotherLiveConnection =
+          source.connectionId !== connection.id && otherLiveConnectionIds.has(String(source.connectionId));
+        if (
+          !heldByAnotherLiveConnection &&
+          (source.bankAccountId !== bankAccount.id || source.connectionId !== connection.id)
+        ) {
           store.setPartialRow(Tables.sources, linkedSourceId, {
             bankAccountId: bankAccount.id,
             connectionId: connection.id,
@@ -86,15 +96,13 @@ export function applyAccountChoices(
       }
       const choice = choices.find((c) => c.bankAccountId === bankAccount.id);
       if (!choice) continue;
-      if (choice.action === "addTo" && !store.hasRow(Tables.accounts, choice.accountId)) continue;
+      if (!isApplicable(service, choice)) continue;
       const accountId =
         choice.action === "ignore" ? "" : accountForChoice(service, choice, bankAccount.currency, now);
       store.setRow(
         Tables.sources,
         v4(),
-        choice.action === "ignore"
-          ? sourceRow(connection, bankAccount, "", "ignored")
-          : sourceRow(connection, bankAccount, accountId, "active")
+        sourceRow(connection, bankAccount, accountId, choice.action === "ignore" ? "ignored" : "active")
       );
       changed = true;
     }
@@ -112,7 +120,7 @@ export function listAccounts(service: PlenifyService): AccountView[] {
   return Object.entries(service.store.getTable(Tables.accounts)).map(([id, a]) => ({
     id,
     name: String(a.name ?? ""),
-    kind: String(a.kind ?? "Current") as AccountKind,
+    kind: String(a.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
   }));
 }
 
@@ -130,12 +138,16 @@ const sourceRow = (
   name: bankAccount.name,
   ibanMasked: bankAccount.ibanMasked ?? "",
   currency: bankAccount.currency,
+  kind: bankAccount.kind ?? DEFAULT_ACCOUNT_KIND,
   status,
 });
 
 export type AccountChoiceTarget =
   | { action: "create"; name: string; kind: AccountKind }
   | { action: "addTo"; accountId: string };
+
+const isApplicable = (service: PlenifyService, choice: AccountChoiceTarget | IgnoreChoice) =>
+  choice.action !== "addTo" || service.store.hasRow(Tables.accounts, choice.accountId);
 
 function accountForChoice(
   service: PlenifyService,
@@ -146,7 +158,7 @@ function accountForChoice(
   if (choice.action === "addTo") return choice.accountId;
   const accountId = v4();
   service.store.setRow(Tables.accounts, accountId, {
-    name: choice.name,
+    name: choice.name.trim(),
     kind: choice.kind,
     currency: accountCurrency,
     sample: false,
@@ -163,8 +175,7 @@ export function reenableSource(
 ) {
   const store = service.store;
   const source = store.getRow(Tables.sources, sourceId);
-  if (source.status !== "ignored") return;
-  if (choice.action === "addTo" && !store.hasRow(Tables.accounts, choice.accountId)) return;
+  if (source.status !== "ignored" || !isApplicable(service, choice)) return;
   store.transaction(() => {
     const accountId = accountForChoice(service, choice, String(source.currency || DEFAULT_CURRENCY), now);
     store.setPartialRow(Tables.sources, sourceId, { account: accountId, status: "active" });
@@ -205,8 +216,9 @@ export function connectionAwaitsChoice(service: PlenifyService, connection: Bank
 }
 
 export function restoreSourcesAndBuildSyncRequest(service: PlenifyService, stored: StoredConnection[], now = Date.now()) {
+  const storedConnectionIds = new Set(stored.map((s) => s.connectionId));
   for (const { connection } of stored) {
-    if (connection) applyAccountChoices(service, connection, [], now);
+    if (connection) applyAccountChoices(service, connection, [], now, storedConnectionIds);
   }
   const request = buildSyncRequest(service, stored);
   const connectionIdsWithSources = new Set(
@@ -216,7 +228,11 @@ export function restoreSourcesAndBuildSyncRequest(service: PlenifyService, store
     .filter((s) => s.connection && connectionAwaitsChoice(service, s.connection))
     .map((s) => s.connectionId);
   const connectionIdsWithoutAccounts = stored
-    .filter((s) => !connectionIdsWithSources.has(s.connectionId) && !connectionIdsAwaitingChoice.includes(s.connectionId))
+    .filter(
+      (s) =>
+        !connectionIdsWithSources.has(s.connectionId) &&
+        !(s.connection && proposeAccounts(service, s.connection).length)
+    )
     .map((s) => s.connectionId);
   return { request, connectionIdsWithoutAccounts, connectionIdsAwaitingChoice };
 }
@@ -325,11 +341,12 @@ function createTransaction(
 
 export interface BankSourceView {
   id: string;
+  kind: AccountKind;
   bankAccountId: string;
   connectionId: string;
   name: string;
   ibanMasked: string;
-  status: string;
+  status: SourceStatus;
   accountName: string;
 }
 
@@ -338,10 +355,11 @@ export function listBankSources(service: PlenifyService): BankSourceView[] {
   return Object.entries(store.getTable(Tables.sources)).map(([id, s]) => ({
     id,
     bankAccountId: String(s.bankAccountId ?? ""),
+    kind: String(s.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
     connectionId: String(s.connectionId ?? ""),
     name: String(s.name ?? ""),
     ibanMasked: String(s.ibanMasked ?? ""),
-    status: String(s.status ?? ""),
+    status: String(s.status ?? "") as SourceStatus,
     accountName: String(store.getCell(Tables.accounts, String(s.account), "name") ?? ""),
   }));
 }

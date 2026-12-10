@@ -10,7 +10,6 @@ import { normalizeText } from "../lib/categorize";
 import { StoredConnectionToken, tokenStore } from "../lib/tokenStore";
 import { plenifyService } from "@app/services";
 import {
-  AccountChoiceTarget,
   BankSourceView,
   connectionAwaitsChoice,
   listAccounts,
@@ -18,6 +17,7 @@ import {
 } from "@app/services/bankIngest";
 import ChooseAccounts from "../components/ChooseAccounts";
 import AccountChoiceEditor, { isCompleteChoice } from "../components/AccountChoiceEditor";
+import type { ReenabledBankSource } from "../lib/syncBanks";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import classes from "../bank.module.scss";
 
@@ -43,9 +43,9 @@ export default function BankConnectionsPage() {
   const [busy, setBusy] = useState<string>();
   const [pastedUrl, setPastedUrl] = useState("");
   const router = useRouter();
-  const { idle, bankSync, bankSyncing, bankAccountsChosen, bankSourceReenabled } = usePlenifyState();
+  const { idle, bankSync, bankAccountsChosen, bankSourceReenabled } = usePlenifyState();
   const [choosingFor, setChoosingFor] = useState<string>();
-  const [reenabling, setReenabling] = useState<{ sourceId: string; choice: AccountChoiceTarget }>();
+  const [reenabling, setReenabling] = useState<ReenabledBankSource>();
 
   useEffect(() => {
     tokenStore
@@ -132,9 +132,9 @@ export default function BankConnectionsPage() {
                         {s.status === "ignored" && reenabling?.sourceId !== s.id && (
                           <Button
                             size="small"
-                            disabled={bankSyncing}
+                            disabled={!idle}
                             onClick={() =>
-                              setReenabling({ sourceId: s.id, choice: { action: "create", name: s.name, kind: "Current" } })
+                              setReenabling({ sourceId: s.id, choice: { action: "create", name: s.name, kind: s.kind } })
                             }
                           >
                             Re-enable
@@ -149,13 +149,13 @@ export default function BankConnectionsPage() {
                               }
                               accounts={listAccounts(plenifyService)}
                               suggestedName={s.name}
-                              suggestedKind="Current"
+                              suggestedKind={s.kind}
                               allowIgnore={false}
                             />
                             <Button
                               size="small"
                               variant="contained"
-                              disabled={bankSyncing || !isCompleteChoice(reenabling.choice)}
+                              disabled={!idle || !isCompleteChoice(reenabling.choice)}
                               onClick={() => {
                                 bankSourceReenabled(reenabling);
                                 setReenabling(undefined);
@@ -170,12 +170,13 @@ export default function BankConnectionsPage() {
                         )}
                       </div>
                     ))}
-                  {idle && t.connection && connectionAwaitsChoice(plenifyService, t.connection) && (
+                  {t.connection &&
+                    (choosingFor === t.connectionId || (idle && connectionAwaitsChoice(plenifyService, t.connection))) && (
                     <div className={classes.warning}>
                       {choosingFor === t.connectionId ? (
                         <ChooseAccounts
                           connection={t.connection}
-                          busy={bankSyncing}
+                          busy={!idle}
                           onConfirm={(choices) => {
                             bankAccountsChosen({ connection: t.connection!, choices });
                             setChoosingFor(undefined);

@@ -1,12 +1,11 @@
 "use client";
 
 import { MenuItem, Select, TextField } from "@mui/material";
-import type { AccountChoiceTarget, AccountKind, AccountView } from "@app/services/bankIngest";
+import { ACCOUNT_KINDS } from "@app/services/bankIngest";
+import type { AccountChoiceTarget, AccountKind, AccountView, IgnoreChoice } from "@app/services/bankIngest";
 import classes from "../bank.module.scss";
 
-const ACCOUNT_KINDS: AccountKind[] = ["Current", "Savings", "Card", "Cash", "Investment"];
-
-export type EditableChoice = AccountChoiceTarget | { action: "ignore" };
+export type EditableChoice = AccountChoiceTarget | IgnoreChoice;
 
 interface Props {
   choice: EditableChoice;

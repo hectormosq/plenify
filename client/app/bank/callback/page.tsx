@@ -20,6 +20,7 @@ function Callback() {
   const [phase, setPhase] = useState<Phase>("completing");
   const [completed, setCompleted] = useState<CompletedBankConnection>();
   const started = useRef(false);
+  const [storeReady, setStoreReady] = useState(false);
   const sawSyncing = useRef(false);
 
   useEffect(() => {
@@ -51,6 +52,10 @@ function Callback() {
     }
   }, [phase, bankSyncing, bankSync, idle, router]);
 
+  useEffect(() => {
+    if (idle) setStoreReady(true);
+  }, [idle]);
+
   if (error) {
     return (
       <div className={`${classes.card} ${classes.empty}`}>
@@ -61,11 +66,12 @@ function Callback() {
       </div>
     );
   }
-  if (phase === "choosing" && completed && idle) {
+  if (phase === "choosing" && completed && storeReady) {
     return (
       <div className={classes.card}>
         <ChooseAccounts
           connection={completed.connection}
+          busy={!idle}
           onConfirm={(choices) => {
             setPhase("syncing");
             bankAccountsChosen({ connection: completed.connection, choices });

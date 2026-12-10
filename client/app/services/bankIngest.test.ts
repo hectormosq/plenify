@@ -58,7 +58,7 @@ const savings = {
 const defaultChoices = (service: PlenifyService, c: BankConnection): AccountChoice[] =>
   proposeAccounts(service, c).flatMap((p) => (p.choice ? [p.choice] : []));
 
-function applyConnection(service: PlenifyService, c: BankConnection, now: number) {
+function applyDefaultChoices(service: PlenifyService, c: BankConnection, now: number) {
   applyAccountChoices(service, c, defaultChoices(service, c), now);
 }
 
@@ -111,7 +111,7 @@ describe("Choose your accounts", () => {
     ]);
   });
 
-  it("creates one Account and one Bank Source per account chosen as new, with the chosen name and kind", () => {
+  it("creates one Account and one Source per account chosen as new, with the chosen name and kind", () => {
     const service = makeService();
 
     applyAccountChoices(
@@ -128,7 +128,7 @@ describe("Choose your accounts", () => {
 
   it("adds a returned account to an existing Account as a new Source", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     const [accountId] = Object.keys(tables(service).accounts);
     const replacement: BankConnection = {
       ...connection,
@@ -226,6 +226,7 @@ describe("Choose your accounts", () => {
     );
     const [accountId] = Object.keys(tables(service).accounts);
     const ignored = listBankSources(service).find((s) => s.status === "ignored")!;
+    expect(ignored.kind).toBe("Savings");
 
     reenableSource(service, ignored.id, { action: "addTo", accountId }, NOW);
 
@@ -238,7 +239,7 @@ describe("Choose your accounts", () => {
 
   it("lists the Accounts a returned account can be added to", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     const [accountId] = Object.keys(tables(service).accounts);
 
     expect(listAccounts(service)).toEqual([{ id: accountId, name: "Demo Bank A · Cuenta corriente", kind: "Current" }]);
@@ -246,7 +247,7 @@ describe("Choose your accounts", () => {
 
   it("an account whose match key equals an existing Source is linked to its Account and only shown", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     const [accountId] = Object.keys(tables(service).accounts);
     const reconnected: BankConnection = {
       ...connection,
@@ -273,7 +274,7 @@ describe("Choose your accounts", () => {
 
   it("an account already linked by its stable id keeps its Source and cursor", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     applySync(service, response([tx({ bookingDate: "2026-11-18" })]), NOW);
 
     expect(proposeAccounts(service, connection)[0].choice).toBeUndefined();
@@ -285,10 +286,10 @@ describe("Choose your accounts", () => {
     ]);
   });
 
-  it("creates one Account and one Bank Source per returned account with the defaults", () => {
+  it("creates one Account and one Source per returned account with the defaults", () => {
     const service = makeService();
 
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
 
     const { accounts, sources } = tables(service);
     expect(Object.values(accounts)).toEqual([
@@ -312,7 +313,7 @@ describe("Choose your accounts", () => {
 describe("applySync", () => {
   function connected() {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     return service;
   }
 
@@ -382,7 +383,7 @@ describe("applySync", () => {
 describe("Sync idempotency and user edits", () => {
   function connected() {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     return service;
   }
 
@@ -412,7 +413,7 @@ describe("Sync idempotency and user edits", () => {
 
   it("the same entry reference in another account is a different row", () => {
     const service = makeService();
-    applyConnection(
+    applyDefaultChoices(
       service,
       { ...connection, accounts: [...connection.accounts, { ...connection.accounts[0], id: "acc-2", matchKey: "hash-2", name: "Savings" }] },
       NOW
@@ -458,7 +459,7 @@ describe("Sync idempotency and user edits", () => {
 describe("Sync cursor and request", () => {
   it("asks for every active account of a stored token, with no cursor before the first Sync", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
 
     expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "tok-1" }])).toEqual({
       connections: [{ token: "tok-1", accounts: [{ id: "acc-1" }] }],
@@ -472,7 +473,7 @@ describe("Sync cursor and request", () => {
 
   it("the cursor advances to the latest booking date, but only on a complete response", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
 
     applySync(service, response([tx({ bookingDate: "2026-11-10" }), tx({ externalId: "e2", bookingDate: "2026-11-18" })]), NOW);
     expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
@@ -488,7 +489,7 @@ describe("Sync cursor and request", () => {
 
   it("pending rows neither create Transactions nor move the cursor", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
 
     applySync(service, response([tx({ status: "pending", bookingDate: "2026-11-25" })]), NOW);
 
@@ -518,7 +519,7 @@ describe("Preparing a Sync from the stored connections", () => {
 
   it("re-links a stored connection's accounts to Sources restored from a backup by match key", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     const restoredFromAnotherSession: BankConnection = {
       ...connection,
       id: "conn-2",
@@ -538,7 +539,7 @@ describe("Preparing a Sync from the stored connections", () => {
 
   it("keeps the existing Account and cursor of a connection that still has them", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     applySync(service, response([tx({ bookingDate: "2026-11-18" })]), NOW);
 
     const { request } = restoreSourcesAndBuildSyncRequest(service, [{ connectionId: "conn-1", token: "tok-1", connection }], NOW);
@@ -549,7 +550,7 @@ describe("Preparing a Sync from the stored connections", () => {
 
   it("leaves the store untouched when every Source is already there", () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     const before = service.exportDb();
     const later = jest.spyOn(Date, "now").mockReturnValue(NOW + 60_000);
 
@@ -557,6 +558,31 @@ describe("Preparing a Sync from the stored connections", () => {
 
     later.mockRestore();
     expect(service.exportDb()).toEqual(before);
+  });
+
+  it("a superseded connection sharing a match key leaves the Source with the newer connection", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    const newer: BankConnection = {
+      ...connection,
+      id: "conn-2",
+      accounts: [{ ...connection.accounts[0], id: "acc-new-session", connectionId: "conn-2" }],
+    };
+    applyAccountChoices(service, newer, [], NOW);
+    const stored = [
+      { connectionId: "conn-1", token: "tok-1", connection },
+      { connectionId: "conn-2", token: "tok-2", connection: newer },
+    ];
+    const before = service.exportDb();
+
+    const result = restoreSourcesAndBuildSyncRequest(service, stored, NOW);
+
+    expect(service.exportDb()).toEqual(before);
+    expect(result).toEqual({
+      request: { connections: [{ token: "tok-2", accounts: [{ id: "acc-new-session" }] }] },
+      connectionIdsWithoutAccounts: [],
+      connectionIdsAwaitingChoice: [],
+    });
   });
 
   it("a stored connection whose accounts are all ignored is neither requested nor reported", () => {
@@ -581,7 +607,7 @@ describe("Preparing a Sync from the stored connections", () => {
 describe("Drive backup", () => {
   it("carries the Accounts, Sources, Source records and bank Transactions", async () => {
     const service = makeService();
-    applyConnection(service, connection, NOW);
+    applyDefaultChoices(service, connection, NOW);
     applySync(service, response([tx()]), NOW);
 
     const restored = makeService();

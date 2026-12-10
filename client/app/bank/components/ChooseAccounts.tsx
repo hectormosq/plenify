@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@mui/material";
 import { plenifyService } from "@app/services";
-import { AccountChoice, listAccounts, proposeAccounts } from "@app/services/bankIngest";
+import { AccountChoice, DEFAULT_ACCOUNT_KIND, listAccounts, proposeAccounts } from "@app/services/bankIngest";
 import type { BankConnection } from "../lib/wire";
 import AccountChoiceEditor, { EditableChoice, isCompleteChoice } from "./AccountChoiceEditor";
 import classes from "../bank.module.scss";
@@ -23,7 +23,7 @@ export default function ChooseAccounts({ connection, onConfirm, busy }: Props) {
 
   const confirm = () =>
     onConfirm(Object.entries(choices).map(([bankAccountId, choice]) => ({ bankAccountId, ...choice })));
-  const complete = Object.values(choices).every(isCompleteChoice);
+  const everyChoiceComplete = Object.values(choices).every(isCompleteChoice);
 
   return (
     <div>
@@ -46,14 +46,14 @@ export default function ChooseAccounts({ connection, onConfirm, busy }: Props) {
                 onChange={(choice) => setChoices((current) => ({ ...current, [bankAccount.id]: choice }))}
                 accounts={accounts}
                 suggestedName={bankAccount.name}
-                suggestedKind={bankAccount.kind ?? "Current"}
+                suggestedKind={bankAccount.kind ?? DEFAULT_ACCOUNT_KIND}
                 allowIgnore
               />
             )}
           </div>
         </div>
       ))}
-      <Button variant="contained" onClick={confirm} disabled={busy || !complete} style={{ marginTop: 12 }}>
+      <Button variant="contained" onClick={confirm} disabled={busy || !everyChoiceComplete} style={{ marginTop: 12 }}>
         Continue
       </Button>
     </div>
