@@ -155,12 +155,9 @@ export class EnableBankingProvider implements BankProvider {
         all.push(...res.transactions);
         continuationKey = res.continuation_key;
       } catch (e) {
-        if (!all.length && !isRateLimit(e)) throw e;
-        throw new BankProviderError(
-          e instanceof Error ? e.message : "Fetching transactions failed",
-          isRateLimit(e) ? "rate_limited" : "other",
-          booked()
-        );
+        const kind = isRateLimit(e) ? "rate_limited" : "other";
+        if (!all.length && kind === "other") throw e;
+        throw new BankProviderError(e instanceof Error ? e.message : "Fetching transactions failed", kind, booked());
       }
       page++;
     } while (continuationKey && page < MAX_PAGES);

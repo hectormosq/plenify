@@ -278,6 +278,14 @@ export function createBankRouter(deps: BankRouterDeps): Router {
               account.id
             );
             accounts.push({ connectionId: connection.id, accountId: account.id, transactions, complete });
+            if (!complete) {
+              errors.push({
+                connectionId: connection.id,
+                accountId: account.id,
+                kind: "other",
+                message: "Only part of this account's history arrived; lower BANK_INITIAL_HISTORY_DAYS on the server and sync again",
+              });
+            }
           } catch (e) {
             const providerError = e instanceof BankProviderError ? e : undefined;
             if (providerError?.partial.length) {

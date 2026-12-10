@@ -51,18 +51,18 @@ export async function syncBanks(service: PlenifyService): Promise<BankSyncSummar
         message: `The Bank connection to ${t.institution} has accounts waiting for you to choose them`,
       })),
   ];
-  const summary = (created: number, notices: BankNotice[]): BankSyncSummary => {
+  const recordSyncAndSummarize = (created: number, notices: BankNotice[]): BankSyncSummary => {
     const syncedAt = Date.now();
     lastBankSync.write(syncedAt);
     return { syncedAt, created, connectionCount: tokens.length, notices };
   };
-  if (!request.connections.length) return summary(0, preparationNotices);
+  if (!request.connections.length) return recordSyncAndSummarize(0, preparationNotices);
   const response = await bankApi.sync(request);
   const responseNotices = response.errors.map((e) =>
     e.kind === "rate_limited" ? rateLimitedNotice(service, e) : e
   );
   const { created } = applySync(service, response);
-  return summary(created, [...preparationNotices, ...responseNotices]);
+  return recordSyncAndSummarize(created, [...preparationNotices, ...responseNotices]);
 }
 
 export interface CompletedBankConnection {

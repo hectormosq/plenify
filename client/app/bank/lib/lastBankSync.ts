@@ -1,5 +1,5 @@
 const KEY = "plenify.bank.lastSyncAt";
-export const SYNC_ON_OPEN_AFTER_MS = 60 * 60 * 1000;
+const SYNC_ON_OPEN_AFTER_MS = 60 * 60 * 1000;
 
 export const lastBankSync = {
   read(): number | undefined {

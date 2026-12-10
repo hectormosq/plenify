@@ -20,6 +20,8 @@ import { BankSyncSummary, syncBanks } from "../bank/lib/syncBanks";
 import { isBankSyncStale, lastBankSync } from "../bank/lib/lastBankSync";
 import { applyAccountChoices, reenableSource } from "../services/bankIngest";
 
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Sync failed");
+
 export const machine = setup({
   types: {
     context: {} as ControllerContext,
@@ -89,6 +91,9 @@ export const machine = setup({
       }
     ),
   },
+  guards: {
+    bankSyncRequestedAgain: ({ context }) => !!context.bankSyncAgain,
+  },
   actions: {
     applyAccountChoices: ({ event }) => {
       if (event.type === "BANK_ACCOUNTS_CHOSEN") {
@@ -105,16 +110,13 @@ export const machine = setup({
       bankDataVersion: ({ context }) => (context.bankDataVersion ?? 0) + 1,
     }),
     recordBankSyncFailure: assign({
-      bankSync: ({ context, event }) => {
-        const { error } = event as unknown as { error: unknown };
-        return {
-          syncedAt: Date.now(),
-          created: 0,
-          connectionCount: context.bankSync?.connectionCount ?? 0,
-          notices: [],
-          failure: error instanceof Error ? error.message : "Sync failed",
-        };
-      },
+      bankSync: ({ context, event }) => ({
+        syncedAt: Date.now(),
+        created: 0,
+        connectionCount: context.bankSync?.connectionCount ?? 0,
+        notices: [],
+        failure: errorMessage((event as unknown as { error: unknown }).error),
+      }),
       bankDataVersion: ({ context }) => (context.bankDataVersion ?? 0) + 1,
     }),
   },
@@ -127,6 +129,15 @@ export const machine = setup({
   states: {
     app: {
       initial: "initializing",
+      on: {
+        ADD_TRANSACTION: ".transaction.add",
+        DELETE_TRANSACTION: ".transaction.delete",
+        GET_TRANSACTION: ".transaction.get",
+        UPDATE_TRANSACTION: ".transaction.update",
+        RESET: ".reset",
+        RESET_CATEGORIES: ".resetCategories",
+        SET_ACTIVE_DATE: ".initialized.transactions",
+      },
       states: {
         initializing: {
           invoke: {
@@ -408,49 +419,16 @@ export const machine = setup({
           invoke: {
             src: "syncBanks",
             onDone: [
-              {
-                guard: ({ context }) => !!context.bankSyncAgain,
-                target: "syncing",
-                reenter: true,
-                actions: ["recordBankSync"],
-              },
+              { guard: "bankSyncRequestedAgain", target: "syncing", reenter: true, actions: ["recordBankSync"] },
               { target: "idle", actions: ["recordBankSync"] },
             ],
             onError: [
-              {
-                guard: ({ context }) => !!context.bankSyncAgain,
-                target: "syncing",
-                reenter: true,
-                actions: ["recordBankSyncFailure"],
-              },
+              { guard: "bankSyncRequestedAgain", target: "syncing", reenter: true, actions: ["recordBankSyncFailure"] },
               { target: "idle", actions: ["recordBankSyncFailure"] },
             ],
           },
         },
       },
-    },
-  },
-  on: {
-    ADD_TRANSACTION: {
-      target: ".app.transaction.add",
-    },
-    DELETE_TRANSACTION: {
-      target: ".app.transaction.delete",
-    },
-    GET_TRANSACTION: {
-      target: ".app.transaction.get",
-    },
-    UPDATE_TRANSACTION: {
-      target: "#plenify.app.transaction.update",
-    },
-    RESET: {
-      target: ".app.reset",
-    },
-    RESET_CATEGORIES: {
-      target: ".app.resetCategories",
-    },
-    SET_ACTIVE_DATE: {
-      target: "#plenify.app.initialized.transactions",
     },
   },
 });

@@ -29,11 +29,8 @@ export default function BankSyncIndicator() {
   if (!connectionCount && !bankSyncing) return null;
 
   const noticeCount = (bankSync?.notices.length ?? 0) + (bankSync?.failure ? 1 : 0);
-  const label = bankSyncing
-    ? "Syncing bank data…"
-    : lastSyncAt
-      ? `Bank data synced ${dayjs(lastSyncAt).fromNow()}`
-      : "Bank data not synced yet";
+  const shortLabel = bankSyncing ? "Syncing…" : lastSyncAt ? dayjs(lastSyncAt).fromNow() : "Not synced";
+  const label = bankSyncing || !lastSyncAt ? `Bank data: ${shortLabel}` : `Bank data synced ${shortLabel}`;
 
   return (
     <Tooltip title={noticeCount ? `${label} · ${noticeCount} notice${noticeCount > 1 ? "s" : ""}` : label}>
@@ -45,7 +42,7 @@ export default function BankSyncIndicator() {
         <Badge badgeContent={noticeCount} color="warning">
           {bankSyncing ? <CircularProgress size={18} color="inherit" /> : <SyncIcon fontSize="small" />}
         </Badge>
-        <span>{bankSyncing ? "Syncing…" : lastSyncAt ? dayjs(lastSyncAt).fromNow() : "Not synced"}</span>
+        <span>{shortLabel}</span>
       </Link>
     </Tooltip>
   );

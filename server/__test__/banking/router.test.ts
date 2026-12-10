@@ -265,10 +265,10 @@ describe("bank router: sync", () => {
 
   it("classifies a provider rate limit as rate_limited while the other accounts still update", async () => {
     const provider = new MockProvider();
-    const fetch = provider.fetchTransactions.bind(provider);
+    const realFetch = provider.fetchTransactions.bind(provider);
     provider.fetchTransactions = async (accountId, ...rest) => {
       if (accountId.endsWith("-savings")) throw new BankProviderError("Too many requests", "rate_limited");
-      return fetch(accountId, ...rest);
+      return realFetch(accountId, ...rest);
     };
     const app = makeApp({ provider });
     const { token, connection } = await connect(app);
@@ -284,9 +284,9 @@ describe("bank router: sync", () => {
 
   it("returns what arrived before a failure, flagged as incomplete", async () => {
     const provider = new MockProvider();
-    const fetch = provider.fetchTransactions.bind(provider);
+    const realFetch = provider.fetchTransactions.bind(provider);
     provider.fetchTransactions = async (...args) => {
-      const { transactions } = await fetch(...args);
+      const { transactions } = await realFetch(...args);
       throw new BankProviderError("Too many requests", "rate_limited", transactions.slice(0, 2));
     };
     const app = makeApp({ provider });
@@ -301,17 +301,19 @@ describe("bank router: sync", () => {
     expect(res.body.data.errors).toEqual([expect.objectContaining({ kind: "rate_limited" })]);
   });
 
-  it("passes on the provider's completeness flag", async () => {
+  it("passes on the provider's completeness flag, with a notice that history was cut off", async () => {
     const provider = new MockProvider();
-    const fetch = provider.fetchTransactions.bind(provider);
-    provider.fetchTransactions = async (...args) => ({ ...(await fetch(...args)), complete: false });
+    const realFetch = provider.fetchTransactions.bind(provider);
+    provider.fetchTransactions = async (...args) => ({ ...(await realFetch(...args)), complete: false });
     const app = makeApp({ provider });
     const { token, connection } = await connect(app);
 
     const res = await sync(app, request1(token, connection.accounts[0].id));
 
     expect(res.body.data.accounts[0].complete).toBe(false);
-    expect(res.body.data.errors).toEqual([]);
+    expect(res.body.data.errors).toEqual([
+      expect.objectContaining({ accountId: connection.accounts[0].id, kind: "other", message: expect.stringMatching(/history/) }),
+    ]);
   });
 
   it("reports a failing account without failing the others", async () => {
