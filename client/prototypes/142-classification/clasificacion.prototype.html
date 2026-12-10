@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>PROTOTIPO · Clasificación de Transacciones (ticket #142)</title>
+<style>
+  :root { --acc: #5319e7; --mut: #666; --bg: #fafafa; --line: #e3e3e3; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 0; background: var(--bg); color: #222; }
+  header { padding: 20px 28px 8px; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .mut { color: var(--mut); }
+  .warn { color: #b3261e; }
+  .ok { color: #1b7a3a; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 28px 28px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .full { grid-column: 1 / -1; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; padding: 6px 11px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  button.on, button:hover { border-color: var(--acc); color: var(--acc); }
+  button.primary { background: var(--acc); color: #fff; border-color: var(--acc); }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--mut); font-size: 12px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip { display: inline-block; padding: 1px 7px; border-radius: 10px; background: #efe9fd; color: var(--acc); font-size: 12px; margin: 1px 2px 1px 0; }
+  .chip.g { background: #e8f3ec; color: #1b7a3a; }
+  .chip.act { background: #fff3e0; color: #a35a00; }
+  .link { color: var(--acc); cursor: pointer; text-decoration: underline; }
+  .tree div { padding: 2px 0; }
+  .lvl1 { padding-left: 18px !important; }
+  .lvl2 { padding-left: 36px !important; }
+  .changed { background: #fff6d6; }
+  .tabs button { border-radius: 6px 6px 0 0; }
+  .walk { border-top: 2px solid var(--acc); padding-top: 10px; margin-top: -1px; }
+  .note { background: #f4f0ff; border-left: 3px solid var(--acc); padding: 8px 10px; margin: 8px 0; }
+  .log div { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>PROTOTIPO desechable · ¿Cómo se clasifica una Transacción?</h1>
+  <div class="mut">Pregunta (ticket «How Transactions are classified», #142): ¿cómo se clasifica una Transacción para poder leer el <b>grupo 50/30/20</b>, <b>para qué</b> fue el dinero y la <b>actividad</b> de la que salió, sin añadir un paso al categorizar? Compara los cuatro modelos con los mismos casos de prueba, en diciembre y en noviembre.</div>
+</header>
+
+<main>
+  <section class="full">
+    <h2>Modelo</h2>
+    <div class="bar" id="models"></div>
+    <div class="note" id="modelDesc"></div>
+  </section>
+
+  <section class="full">
+    <div class="bar tabs" id="tabs"></div>
+    <div class="walk" id="walk"></div>
+  </section>
+
+  <section class="full">
+    <h2>Pantalla de categorización: cómo se guarda cada caso de prueba</h2>
+    <div class="bar" style="margin-bottom:8px">Mes: <span id="months"></span></div>
+    <div id="cat"></div>
+  </section>
+
+  <section>
+    <h2>Vista general: grupo 50/30/20 → niveles</h2>
+    <div id="overview" class="tree"></div>
+  </section>
+
+  <section>
+    <h2>Totales por Categoría, uno al lado del otro</h2>
+    <div id="totals"></div>
+  </section>
+
+  <section>
+    <h2>Detalle (pivotado)</h2>
+    <div id="pivot" class="mut">Pulsa una Categoría o actividad en los totales.</div>
+  </section>
+
+  <section>
+    <h2>Acciones libres</h2>
+    <div class="bar">
+      <button id="actGroup">Beisbol pasa de Caprichos a Personal (desde diciembre)</button>
+      <button id="actReset">Reiniciar</button>
+    </div>
+    <div class="log" id="log" style="margin-top:10px"></div>
+  </section>
+</main>
+
+<script>
+const Clasificacion = (() => {
+  const transacciones = [
+    { id: 't1', mes: '2026-12', desc: 'Escuela de Beisbol, cuota', importe: 100 },
+    { id: 't2', mes: '2026-12', desc: 'Guante (tienda de beisbol)', importe: 25 },
+    { id: 't3', mes: '2026-12', desc: 'Cervezas después del partido', importe: 25 },
+    { id: 't4', mes: '2026-12', desc: 'Cena con la familia', importe: 125 },
+    { id: 't5', mes: '2026-12', desc: 'Restaurante con amigos', importe: 150 },
+    { id: 't6', mes: '2026-12', desc: 'Supermercado', importe: 200 },
+    { id: 'n1', mes: '2026-11', desc: 'Escuela de Beisbol, cuota', importe: 100 },
+    { id: 'n2', mes: '2026-11', desc: 'Cervezas después del partido', importe: 20 },
+    { id: 'n3', mes: '2026-11', desc: 'Restaurante con amigos', importe: 60 },
+  ];
+
+  const MODELOS = {
+    a: { nombre: '(a) Ruta ordenada, el grupo es la primera Categoría (hoy)',
+         desc: 'Cada Transacción guarda una lista ordenada de Categorías; la primera es el grupo (Personal / Caprichos). No hay árbol: «Beisbol» puede aparecer bajo cualquier grupo.' },
+    b: { nombre: '(b) Árbol cuyas raíces son los grupos',
+         desc: 'Cada Categoría tiene un único padre; la Transacción apunta a un nodo. «Restaurantes» bajo Beisbol es otro nodo distinto de «Restaurantes» bajo Caprichos.' },
+    c: { nombre: '(c) Grupo como campo + ruta de Categorías',
+         desc: 'La ruta ya no lleva el grupo. El grupo es un campo de la Transacción, rellenado con el grupo por defecto de la primera Categoría de la ruta, y se puede cambiar.' },
+    d: { nombre: '(d) Dos dimensiones: Categoría (qué) + actividad (por qué) + grupo',
+         desc: 'Una Categoría (qué: Restaurantes, Ropa) y una actividad opcional (por qué: Beisbol, Familia). El grupo sale de la actividad si hay, si no de la Categoría. El árbol es solo una vista que se puede pivotar.' },
+  };
+
+  function estadoInicial() {
+    return {
+      a: {
+        rutas: {
+          t1: ['Caprichos', 'Beisbol'], t2: ['Caprichos', 'Beisbol', 'Ropa'], t3: ['Caprichos', 'Beisbol', 'Restaurantes'],
+          t4: ['Caprichos', 'Familia', 'Restaurantes'], t5: ['Caprichos', 'Restaurantes'], t6: ['Personal', 'Supermercado'],
+          n1: ['Caprichos', 'Beisbol'], n2: ['Caprichos', 'Beisbol', 'Restaurantes'], n3: ['Caprichos', 'Restaurantes'],
+        },
+      },
+      b: {
+        nodos: {
+          personal: { nombre: 'Personal', padre: null }, caprichos: { nombre: 'Caprichos', padre: null },
+          beisbol: { nombre: 'Beisbol', padre: 'caprichos' }, beisbolRopa: { nombre: 'Ropa', padre: 'beisbol' },
+          beisbolRest: { nombre: 'Restaurantes', padre: 'beisbol' }, familia: { nombre: 'Familia', padre: 'caprichos' },
+          familiaRest: { nombre: 'Restaurantes', padre: 'familia' }, rest: { nombre: 'Restaurantes', padre: 'caprichos' },
+          super: { nombre: 'Supermercado', padre: 'personal' },
+        },
+        nodoDe: { t1: 'beisbol', t2: 'beisbolRopa', t3: 'beisbolRest', t4: 'familiaRest', t5: 'rest', t6: 'super', n1: 'beisbol', n2: 'beisbolRest', n3: 'rest' },
+      },
+      c: {
+        grupoPorDefecto: { Beisbol: 'Caprichos', Familia: 'Caprichos', Restaurantes: 'Caprichos', Supermercado: 'Personal' },
+        tx: {
+          t1: { grupo: 'Caprichos', ruta: ['Beisbol'] }, t2: { grupo: 'Caprichos', ruta: ['Beisbol', 'Ropa'] },
+          t3: { grupo: 'Caprichos', ruta: ['Beisbol', 'Restaurantes'] }, t4: { grupo: 'Caprichos', ruta: ['Familia', 'Restaurantes'] },
+          t5: { grupo: 'Caprichos', ruta: ['Restaurantes'] }, t6: { grupo: 'Personal', ruta: ['Supermercado'] },
+          n1: { grupo: 'Caprichos', ruta: ['Beisbol'] }, n2: { grupo: 'Caprichos', ruta: ['Beisbol', 'Restaurantes'] },
+          n3: { grupo: 'Caprichos', ruta: ['Restaurantes'] },
+        },
+      },
+      d: {
+        grupoPorDefecto: { Beisbol: 'Caprichos', Familia: 'Caprichos', Restaurantes: 'Caprichos', Ropa: 'Caprichos', Supermercado: 'Personal', Cuotas: 'Caprichos' },
+        tx: {
+          t1: { grupo: 'Caprichos', categoria: 'Cuotas', actividad: 'Beisbol' }, t2: { grupo: 'Caprichos', categoria: 'Ropa', actividad: 'Beisbol' },
+          t3: { grupo: 'Caprichos', categoria: 'Restaurantes', actividad: 'Beisbol' }, t4: { grupo: 'Caprichos', categoria: 'Restaurantes', actividad: 'Familia' },
+          t5: { grupo: 'Caprichos', categoria: 'Restaurantes', actividad: null }, t6: { grupo: 'Personal', categoria: 'Supermercado', actividad: null },
+          n1: { grupo: 'Caprichos', categoria: 'Cuotas', actividad: 'Beisbol' }, n2: { grupo: 'Caprichos', categoria: 'Restaurantes', actividad: 'Beisbol' },
+          n3: { grupo: 'Caprichos', categoria: 'Restaurantes', actividad: null },
+        },
+      },
+    };
+  }
+
+  function rutaNodo(b, id) {
+    const ruta = [];
+    for (let n = id; n; n = b.nodos[n].padre) ruta.unshift(b.nodos[n].nombre);
+    return ruta;
+  }
+
+  function lectura(estado, modelo, tx) {
+    if (modelo === 'a') {
+      const r = estado.a.rutas[tx.id];
+      return { grupo: r[0], niveles: r.slice(1), etiquetas: r.slice(1).map(n => ({ n, tipo: 'cat' })), elecciones: r.length, nota: 'elige grupo + ' + (r.length - 1) + ' Categoría(s)' };
+    }
+    if (modelo === 'b') {
+      const r = rutaNodo(estado.b, estado.b.nodoDe[tx.id]);
+      return { grupo: r[0], niveles: r.slice(1), etiquetas: [{ n: r.slice(1).join(' › '), tipo: 'cat' }], elecciones: 1, nota: 'elige 1 nodo del árbol' };
+    }
+    if (modelo === 'c') {
+      const t = estado.c.tx[tx.id];
+      return { grupo: t.grupo, niveles: t.ruta, etiquetas: t.ruta.map(n => ({ n, tipo: 'cat' })), elecciones: t.ruta.length, nota: t.ruta.length + ' Categoría(s), grupo automático' };
+    }
+    const t = estado.d.tx[tx.id];
+    const niveles = t.actividad ? [t.actividad, t.categoria] : [t.categoria];
+    const etiquetas = [{ n: t.categoria, tipo: 'cat' }].concat(t.actividad ? [{ n: t.actividad, tipo: 'act' }] : []);
+    return { grupo: t.grupo, niveles, etiquetas, elecciones: t.actividad ? 2 : 1, nota: t.actividad ? 'Categoría + actividad, grupo automático' : 'Categoría, grupo automático' };
+  }
+
+  function delMes(mes) { return transacciones.filter(t => t.mes === mes); }
+
+  function vistaGeneral(estado, modelo, mes) {
+    const arbol = {};
+    for (const tx of delMes(mes)) {
+      const l = lectura(estado, modelo, tx);
+      const g = (arbol[l.grupo] ??= { total: 0, hijos: {} });
+      g.total += tx.importe;
+      const n1 = l.niveles[0] ?? '(directo)';
+      const h1 = (g.hijos[n1] ??= { total: 0, hijos: {} });
+      h1.total += tx.importe;
+      const n2 = l.niveles.length > 1 ? l.niveles.slice(1).join(' › ') : (l.niveles.length ? n1 + ' (directo)' : null);
+      if (n2) h1.hijos[n2] = (h1.hijos[n2] ?? 0) + tx.importe;
+    }
+    return arbol;
+  }
+
+  function claveTotales(modelo, l) {
+    if (modelo === 'b') return [{ n: l.niveles.join(' › '), tipo: 'cat' }, ...l.niveles.slice(0, -1).map((_, i) => ({ n: l.niveles.slice(0, i + 1).join(' › '), tipo: 'cat' }))];
+    return l.etiquetas.concat(modelo === 'a' || modelo === 'c' ? [] : []);
+  }
+
+  function totales(estado, modelo, mes) {
+    const filas = {};
+    let gastoMes = 0;
+    for (const tx of delMes(mes)) {
+      gastoMes += tx.importe;
+      const l = lectura(estado, modelo, tx);
+      const vistas = new Set();
+      for (const e of claveTotales(modelo, l)) {
+        if (vistas.has(e.n)) continue;
+        vistas.add(e.n);
+        const f = (filas[e.n] ??= { nombre: e.n, tipo: e.tipo, total: 0 });
+        f.total += tx.importe;
+      }
+    }
+    const lista = Object.values(filas).sort((x, y) => (x.tipo === y.tipo ? y.total - x.total : x.tipo === 'cat' ? -1 : 1));
+    const sumaCat = lista.filter(f => f.tipo === 'cat').reduce((s, f) => s + f.total, 0);
+    return { lista, gastoMes, sumaCat };
+  }
+
+  function pivote(estado, modelo, mes, nombre) {
+    const partes = {};
+    let total = 0;
+    const porNombre = modelo === 'b' && !nombre.includes(' › ');
+    for (const tx of delMes(mes)) {
+      const l = lectura(estado, modelo, tx);
+      let contexto = null;
+      if (modelo === 'b') {
+        const ruta = l.niveles.join(' › ');
+        if (porNombre ? l.niveles.at(-1) === nombre : ruta === nombre || ruta.startsWith(nombre + ' › ')) {
+          contexto = porNombre ? (l.niveles.slice(0, -1).join(' › ') || 'directo') : (ruta === nombre ? 'directo' : ruta.slice(nombre.length + 3));
+        }
+      } else if (modelo === 'd') {
+        const t = estado.d.tx[tx.id];
+        if (t.categoria === nombre) contexto = t.actividad ?? 'sin actividad';
+        if (t.actividad === nombre) contexto = t.categoria;
+      } else if (l.niveles.includes(nombre)) {
+        const otros = l.niveles.filter(n => n !== nombre);
+        contexto = otros.join(' › ') || 'directo';
+      }
+      if (contexto === null) continue;
+      total += tx.importe;
+      partes[contexto] = (partes[contexto] ?? 0) + tx.importe;
+    }
+    return { total, partes, porNombre };
+  }
+
+  function cambiarGrupoBeisbol(estado, modelo) {
+    const s = structuredClone(estado);
+    if (modelo === 'a') return { estado: s, efecto: 'No hay «grupo de Beisbol»: el grupo vive en cada Transacción. Nada cambia; las nuevas se eligen a mano con Personal primero. Para cambiar el pasado hay que editar cada Transacción.' };
+    if (modelo === 'b') {
+      s.b.nodos.beisbol.padre = 'personal';
+      return { estado: s, efecto: 'Se mueve el nodo Beisbol bajo Personal: «mover una Categoría bajo otra» existe y reescribe TODOS los meses, también noviembre.' };
+    }
+    if (modelo === 'c') {
+      s.c.grupoPorDefecto.Beisbol = 'Personal';
+      return { estado: s, efecto: 'Cambia solo el grupo por defecto de Beisbol: las Transacciones guardadas conservan su grupo; noviembre no cambia, las nuevas salen en Personal.' };
+    }
+    s.d.grupoPorDefecto.Beisbol = 'Personal';
+    return { estado: s, efecto: 'Cambia solo el grupo por defecto de la actividad Beisbol: las Transacciones guardadas conservan su grupo; noviembre no cambia.' };
+  }
+
+  return { MODELOS, transacciones, estadoInicial, lectura, vistaGeneral, totales, pivote, cambiarGrupoBeisbol, delMes };
+})();
+
+const ui = { modelo: 'a', mes: '2026-12', estado: Clasificacion.estadoInicial(), seleccion: null, log: [], cambiados: new Set(), tab: 0 };
+const eur = n => n.toLocaleString('es-ES') + ' €';
+const MESES = { '2026-12': 'Diciembre', '2026-11': 'Noviembre' };
+
+function renderModelos() {
+  document.getElementById('models').innerHTML = Object.entries(Clasificacion.MODELOS)
+    .map(([k, m]) => `<button class="${k === ui.modelo ? 'on' : ''}" data-m="${k}">${m.nombre}</button>`).join('');
+  document.getElementById('modelDesc').textContent = Clasificacion.MODELOS[ui.modelo].desc;
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { ui.modelo = b.dataset.m; ui.seleccion = null; ui.cambiados.clear(); render(); });
+  document.getElementById('months').innerHTML = Object.entries(MESES)
+    .map(([k, n]) => `<button class="${k === ui.mes ? 'on' : ''}" data-mes="${k}">${n}</button>`).join(' ');
+  document.querySelectorAll('[data-mes]').forEach(b => b.onclick = () => { ui.mes = b.dataset.mes; render(); });
+}
+
+function chip(e) { return `<span class="chip ${e.tipo === 'act' ? 'act' : ''}">${e.n}</span>`; }
+
+function renderCategorizacion() {
+  const filas = Clasificacion.delMes(ui.mes).map(tx => {
+    const l = Clasificacion.lectura(ui.estado, ui.modelo, tx);
+    return `<tr><td>${tx.desc}</td><td class="num">${eur(tx.importe)}</td><td><span class="chip g">${l.grupo}</span></td><td>${l.etiquetas.map(chip).join('')}</td><td class="num">${l.elecciones}</td><td class="mut">${l.nota}</td></tr>`;
+  }).join('');
+  document.getElementById('cat').innerHTML = `<table><tr><th>Transacción</th><th class="num">Importe</th><th>Grupo</th><th>Categorías <span class="chip act">actividad</span></th><th class="num">Elecciones</th><th>Al categorizar</th></tr>${filas}</table>`;
+}
+
+function renderVistaGeneral() {
+  const arbol = Clasificacion.vistaGeneral(ui.estado, ui.modelo, ui.mes);
+  let html = '';
+  for (const [g, nodo] of Object.entries(arbol)) {
+    const cambio = ui.cambiados.has(g) ? 'changed' : '';
+    html += `<div class="${cambio}"><b>${g}</b> <span class="num">${eur(nodo.total)}</span></div>`;
+    for (const [n1, h] of Object.entries(nodo.hijos)) {
+      html += `<div class="lvl1 ${cambio}">${n1} — ${eur(h.total)}</div>`;
+      for (const [n2, v] of Object.entries(h.hijos)) html += `<div class="lvl2 mut ${cambio}">${n2} — ${eur(v)}</div>`;
+    }
+  }
+  document.getElementById('overview').innerHTML = html;
+}
+
+function renderTotales() {
+  const { lista, gastoMes, sumaCat } = Clasificacion.totales(ui.estado, ui.modelo, ui.mes);
+  const filas = lista.map(f => `<tr><td><span class="link" data-sel="${f.nombre}">${f.nombre}</span> ${f.tipo === 'act' ? '<span class="chip act">actividad</span>' : ''}</td><td class="num">${eur(f.total)}</td></tr>`).join('');
+  const cuadra = sumaCat === gastoMes;
+  document.getElementById('totals').innerHTML = `<table>${filas}</table>
+    <p>Gasto del mes: <b>${eur(gastoMes)}</b> · Suma de las filas de Categoría: <b>${eur(sumaCat)}</b>
+    <span class="${cuadra ? 'ok' : 'warn'}">${cuadra ? '✔ suman el gasto del mes' : '✖ se solapan: no suman el gasto del mes'}</span></p>`;
+  document.querySelectorAll('[data-sel]').forEach(s => s.onclick = () => { ui.seleccion = s.dataset.sel; render(); });
+}
+
+function renderPivote() {
+  const el = document.getElementById('pivot');
+  if (!ui.seleccion) { el.className = 'mut'; el.textContent = 'Pulsa una Categoría o actividad en los totales.'; return; }
+  const p = Clasificacion.pivote(ui.estado, ui.modelo, ui.mes, ui.seleccion);
+  el.className = '';
+  const desglose = Object.entries(p.partes).map(([k, v]) => `${eur(v)} ${k}`).join(' + ');
+  el.innerHTML = `<p><b>${ui.seleccion}</b>: Total ${eur(p.total)} = ${desglose || '—'}</p>` +
+    (p.porNombre ? '<p class="warn">En el árbol hay varios nodos «' + ui.seleccion + '»: este total suma por nombre, no por Categoría.</p>' : '');
+}
+
+function renderLog() {
+  document.getElementById('log').innerHTML = ui.log.map(l => `<div>${l}</div>`).join('') || '<span class="mut">Sin acciones todavía.</span>';
+}
+
+function cambiarGrupo() {
+  const antes = Clasificacion.vistaGeneral(ui.estado, ui.modelo, '2026-11');
+  const r = Clasificacion.cambiarGrupoBeisbol(ui.estado, ui.modelo);
+  ui.estado = r.estado;
+  const despues = Clasificacion.vistaGeneral(ui.estado, ui.modelo, '2026-11');
+  const resumen = a => Object.entries(a).map(([g, n]) => `${g} ${eur(n.total)}`).join(', ');
+  const cambio = resumen(antes) !== resumen(despues);
+  ui.cambiados = cambio ? new Set(Object.keys(despues)) : new Set();
+  ui.log.unshift(`<b>${Clasificacion.MODELOS[ui.modelo].nombre}</b>: ${r.efecto}<br><span class="${cambio ? 'warn' : 'ok'}">Noviembre antes: ${resumen(antes)} → después: ${resumen(despues)}</span>`);
+  render();
+}
+
+function reiniciar() { ui.estado = Clasificacion.estadoInicial(); ui.seleccion = null; ui.cambiados.clear(); ui.log = []; render(); }
+
+const RECORRIDOS = [
+  { titulo: '1. Cuota de la escuela de Beisbol', texto: 'Un pago que es solo actividad, sin un «qué» evidente. Fíjate en cuántas elecciones hace falta y si el modelo (d) obliga a inventar una Categoría («Cuotas»).',
+    pasos: [['Modelo (a)', () => { ui.modelo = 'a'; }], ['Modelo (c)', () => { ui.modelo = 'c'; }], ['Modelo (d)', () => { ui.modelo = 'd'; }]] },
+  { titulo: '2. Total Restaurantes este mes', texto: '«¿Cuánto gasté en Restaurantes?» Debería dar 300 = 150 directo + 125 Familia + 25 Beisbol. Mira el árbol (b): tres nodos con el mismo nombre.',
+    pasos: [['Modelo (a) → Restaurantes', () => { ui.modelo = 'a'; ui.seleccion = 'Restaurantes'; }], ['Modelo (b) → Restaurantes', () => { ui.modelo = 'b'; ui.seleccion = 'Restaurantes'; }], ['Modelo (d) → Restaurantes', () => { ui.modelo = 'd'; ui.seleccion = 'Restaurantes'; }], ['Modelo (d) → Beisbol (pivote al revés)', () => { ui.modelo = 'd'; ui.seleccion = 'Beisbol'; }]] },
+  { titulo: '3. Totales uno al lado del otro', texto: 'Regla del dueño para la ruta: el total de una Categoría incluye toda Transacción que la lleve a cualquier nivel (Beisbol 150 = 100 + 25 Ropa + 25 Restaurantes). Compara si las filas suman el gasto del mes.',
+    pasos: [['Modelo (a)', () => { ui.modelo = 'a'; ui.seleccion = 'Beisbol'; }], ['Modelo (c)', () => { ui.modelo = 'c'; ui.seleccion = 'Beisbol'; }], ['Modelo (d)', () => { ui.modelo = 'd'; ui.seleccion = 'Beisbol'; }]] },
+  { titulo: '4. Beisbol cambia de grupo', texto: 'Desde diciembre Beisbol cuenta como Personal. ¿Cambian los totales de noviembre? ¿Existe «mover una Categoría bajo otra»? Pasa a noviembre y aplica la acción en cada modelo.',
+    pasos: [['Reiniciar, noviembre', () => { reiniciar(); ui.mes = '2026-11'; }], ['(a) aplicar', () => { ui.modelo = 'a'; cambiarGrupo(); }], ['(b) aplicar', () => { ui.modelo = 'b'; cambiarGrupo(); }], ['(c) aplicar', () => { ui.modelo = 'c'; cambiarGrupo(); }], ['(d) aplicar', () => { ui.modelo = 'd'; cambiarGrupo(); }]] },
+];
+
+function renderRecorridos() {
+  document.getElementById('tabs').innerHTML = RECORRIDOS.map((r, i) => `<button class="${i === ui.tab ? 'on' : ''}" data-tab="${i}">${r.titulo}</button>`).join('');
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ui.tab = +b.dataset.tab; reiniciar(); });
+  const r = RECORRIDOS[ui.tab];
+  document.getElementById('walk').innerHTML = `<p>${r.texto}</p><div class="bar">${r.pasos.map((p, i) => `<button class="primary" data-paso="${i}">${i + 1}. ${p[0]}</button>`).join('')}</div>`;
+  document.querySelectorAll('[data-paso]').forEach(b => b.onclick = () => { r.pasos[+b.dataset.paso][1](); render(); });
+}
+
+function render() { renderModelos(); renderRecorridos(); renderCategorizacion(); renderVistaGeneral(); renderTotales(); renderPivote(); renderLog(); }
+document.getElementById('actGroup').onclick = cambiarGrupo;
+document.getElementById('actReset').onclick = reiniciar;
+render();
+</script>
+</body>
+</html>

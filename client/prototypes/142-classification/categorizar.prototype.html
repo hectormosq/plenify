@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>PROTOTIPO · Categorizar Transacción a Transacción (ticket #142)</title>
+<style>
+  :root { --acc: #5319e7; --mut: #6b6b6b; --line: #e4e4e4; --nuevo: #fff4d6; --nuevoBorde: #f0b429; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #222; }
+  .app { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .proto { font-size: 12px; color: var(--mut); margin-bottom: 12px; }
+  h1 { font-size: 18px; margin: 4px 0 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+  .card.pendiente { background: var(--nuevo); border-color: var(--nuevoBorde); }
+  .card .desc { font-weight: 600; }
+  .card .sub { font-size: 13px; color: var(--mut); margin-top: 2px; }
+  .imp { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .imp.in { color: #1b7a3a; }
+  .excl { text-decoration: line-through; color: var(--mut); }
+  .back { border: 0; background: none; color: var(--acc); font: inherit; padding: 0; cursor: pointer; margin-bottom: 10px; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+  .big { font-size: 22px; font-weight: 700; }
+  .lbl { font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
+  .ruta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; min-height: 36px; }
+  .chip { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 16px; background: #efe9fd; color: var(--acc); cursor: grab; user-select: none; border: 1px solid transparent; }
+  .chip.grupo { background: #e8f3ec; color: #1b7a3a; cursor: pointer; }
+  .chip.auto::after { content: ' · auto'; font-size: 11px; opacity: .7; }
+  .chip.hueco { background: #fff; border: 1px dashed var(--acc); cursor: pointer; }
+  .chip.mas { background: #fff; border: 1px dashed #bbb; color: var(--mut); cursor: pointer; }
+  .chip.dragging { opacity: .4; }
+  .sep { color: #aaa; padding: 0 3px; }
+  .gap { width: 6px; height: 30px; border-radius: 3px; }
+  .arrastrando .gap { width: 14px; background: #ece6fd; }
+  .gap.over, .chip.over { outline: 2px solid var(--acc); }
+  .sug { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sug button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  .sug button:hover { border-color: var(--acc); color: var(--acc); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .acciones button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  .acciones button.on { border-color: var(--acc); background: var(--acc); color: #fff; }
+  .menu { position: absolute; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); width: 230px; max-height: 300px; overflow: auto; z-index: 10; }
+  .menu input { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; font: inherit; outline: none; }
+  .menu div { padding: 7px 10px; cursor: pointer; }
+  .menu div:hover { background: #f3effe; }
+  .menu .quitar { color: #b3261e; border-top: 1px solid var(--line); }
+  .menu .mut { color: var(--mut); cursor: default; font-size: 12px; }
+  .fila { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .estado { font-size: 12px; color: var(--mut); background: #fafafa; border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; }
+  .hint { font-size: 12px; color: var(--mut); margin-top: 6px; }
+  .nav { display: flex; justify-content: space-between; margin-top: 4px; }
+  .nav button { font: inherit; border: 0; background: none; color: var(--acc); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+const Ruta = (() => {
+  const HUECO = null;
+
+  function mover(ruta, desde, antesDe) {
+    const r = ruta.slice();
+    const [c] = r.splice(desde, 1);
+    r.splice(antesDe > desde ? antesDe - 1 : antesDe, 0, c);
+    return r;
+  }
+
+  function soltarEnMas(ruta, desde) {
+    const r = ruta.slice();
+    const [c] = r.splice(desde, 1);
+    r.splice(desde, 0, HUECO);
+    return r.concat(c);
+  }
+
+  function rellenar(ruta, i, categoria) {
+    const r = ruta.slice();
+    if (i >= r.length) r.push(categoria); else r[i] = categoria;
+    return r;
+  }
+
+  function quitar(ruta, i) { return ruta.filter((_, j) => j !== i); }
+
+  function limpia(ruta) { return ruta.filter(c => c !== HUECO); }
+
+  function grupo(tx, grupoPorDefecto) {
+    if (tx.grupoElegido) return { grupo: tx.grupoElegido, auto: false, origen: 'elegido a mano' };
+    if (tx.grupoSugerido) return { grupo: tx.grupoSugerido, auto: true, origen: 'sugerido por el historial del comercio' };
+    const primera = limpia(tx.ruta)[0];
+    return { grupo: primera ? grupoPorDefecto[primera] ?? null : null, auto: true, origen: primera ? 'por defecto de ' + primera : '—' };
+  }
+
+  return { HUECO, mover, soltarEnMas, rellenar, quitar, limpia, grupo };
+})();
+
+const GRUPOS = ['Personal (50)', 'Caprichos (30)', 'Ahorro (20)'];
+const CATEGORIAS = ['Beisbol', 'Restaurantes', 'Ropa', 'Familia', 'Supermercado', 'Ocio', 'Viajes', 'Compras', 'Tecnologia', 'Coche', 'Combustible', 'Parking', 'Servicios', 'Piso', 'Reparaciones', 'Regalos', 'Farmacia'];
+const GRUPO_POR_DEFECTO = { Beisbol: 'Caprichos (30)', Restaurantes: 'Caprichos (30)', Ropa: 'Caprichos (30)', Familia: 'Personal (50)', Supermercado: 'Personal (50)', Ocio: 'Caprichos (30)', Viajes: 'Caprichos (30)', Compras: 'Caprichos (30)', Tecnologia: 'Caprichos (30)', Coche: 'Personal (50)', Combustible: 'Personal (50)', Parking: 'Personal (50)', Servicios: 'Personal (50)', Piso: 'Personal (50)', Reparaciones: 'Personal (50)', Regalos: 'Caprichos (30)', Farmacia: 'Personal (50)' };
+
+const estado = {
+  abierta: null,
+  menu: null,
+  arrastre: null,
+  tx: [
+    { id: 1, fecha: '10 dic', desc: 'CERVECERIA EL DIAMANTE', importe: -25, cuenta: 'Cuenta corriente', ruta: [], grupoElegido: null, tipo: 'Gasto', excluida: false, pendiente: true,
+      sugerencias: [{ grupo: 'Caprichos (30)', ruta: ['Beisbol', 'Restaurantes'] }, { grupo: 'Personal (50)', ruta: ['Restaurantes'] }] },
+    { id: 2, fecha: '9 dic', desc: 'BEISBOLPLAY SHOP', importe: -25, cuenta: 'Tarjeta', ruta: [], grupoElegido: null, tipo: 'Gasto', excluida: false, pendiente: true,
+      sugerencias: [{ grupo: 'Caprichos (30)', ruta: ['Beisbol', 'Ropa'] }, { grupo: 'Caprichos (30)', ruta: ['Beisbol'] }] },
+    { id: 3, fecha: '8 dic', desc: 'ESCUELA BEISBOL MADRID', importe: -100, cuenta: 'Cuenta corriente', ruta: [], grupoElegido: null, tipo: 'Gasto', excluida: false, pendiente: true,
+      sugerencias: [{ grupo: 'Personal (50)', ruta: ['Beisbol'] }] },
+    { id: 4, fecha: '7 dic', desc: 'BIZUM DE ANA', importe: 40, cuenta: 'Cuenta corriente', ruta: [], grupoElegido: null, tipo: 'Gasto', excluida: false, pendiente: true,
+      sugerencias: [{ grupo: 'Caprichos (30)', ruta: ['Familia', 'Restaurantes'] }] },
+    { id: 5, fecha: '6 dic', desc: 'RESTAURANTE CASA PACO', importe: -125, cuenta: 'Cuenta corriente', ruta: ['Familia', 'Restaurantes'], grupoElegido: 'Caprichos (30)', tipo: 'Gasto', excluida: false, pendiente: false, sugerencias: [] },
+    { id: 6, fecha: '5 dic', desc: 'LIDL 1234', importe: -62.4, cuenta: 'Tarjeta', ruta: ['Supermercado'], grupoElegido: null, tipo: 'Gasto', excluida: false, pendiente: false, sugerencias: [] },
+    { id: 7, fecha: '4 dic', desc: 'TRASPASO A AHORRO', importe: -300, cuenta: 'Cuenta corriente', ruta: [], grupoElegido: null, tipo: 'Transferencia', excluida: false, pendiente: false, sugerencias: [] },
+  ],
+};
+
+const eur = n => (n > 0 ? '+' : '') + n.toLocaleString('es-ES', { minimumFractionDigits: 2 }) + ' €';
+const tx = () => estado.tx.find(t => t.id === estado.abierta);
+const app = document.getElementById('app');
+
+function textoRuta(t) {
+  const r = Ruta.limpia(t.ruta);
+  if (t.tipo === 'Transferencia') return 'Transferencia';
+  if (!r.length) return 'Sin categorizar · pulsa para revisar';
+  const g = Ruta.grupo(t, GRUPO_POR_DEFECTO).grupo;
+  return (g ? g.replace(/ \(\d+\)/, '') + ' · ' : '') + r.join(' › ');
+}
+
+function renderLista() {
+  const pendientes = estado.tx.filter(t => t.pendiente).length;
+  app.innerHTML = `<div class="proto">PROTOTIPO desechable · ticket «How Transactions are classified» (#142). Los datos viven en memoria.</div>
+    <h1>Movimientos</h1>
+    <div class="hint" style="margin:-6px 0 10px">${pendientes ? pendientes + ' nuevos del banco por revisar (en amarillo)' : 'Todo revisado'}</div>
+    ${estado.tx.map(t => `<div class="card ${t.pendiente ? 'pendiente' : ''}" data-id="${t.id}">
+      <div><div class="desc ${t.excluida ? 'excl' : ''}">${t.desc}</div><div class="sub">${t.fecha} · ${t.cuenta}</div><div class="sub">${textoRuta(t)}${t.excluida ? ' · excluida' : ''}</div></div>
+      <div class="imp ${t.importe > 0 ? 'in' : ''} ${t.excluida ? 'excl' : ''}">${eur(t.importe)}</div></div>`).join('')}`;
+  app.querySelectorAll('.card').forEach(c => c.onclick = () => { estado.abierta = +c.dataset.id; render(); });
+}
+
+function chipsRuta(t) {
+  let html = '<span class="gap" data-gap="0"></span>';
+  t.ruta.forEach((c, i) => {
+    html += c === Ruta.HUECO
+      ? `<span class="chip hueco" data-slot="${i}">¿qué Categoría?</span>`
+      : `<span class="chip" draggable="true" data-i="${i}">${c}</span>`;
+    html += `<span class="gap" data-gap="${i + 1}"></span><span class="sep">›</span>`;
+  });
+  html += `<span class="chip mas" data-slot="${t.ruta.length}">+</span>`;
+  return html;
+}
+
+function renderDetalle() {
+  const t = tx();
+  const g = Ruta.grupo(t, GRUPO_POR_DEFECTO);
+  const idx = estado.tx.indexOf(t);
+  app.innerHTML = `<div class="proto">PROTOTIPO desechable · ticket #142</div>
+    <button class="back" id="back">‹ Movimientos</button>
+    <div class="panel">
+      <div class="sub">${t.fecha} · ${t.cuenta}</div>
+      <div class="desc" style="font-weight:600;margin:4px 0">${t.desc}</div>
+      <div class="big ${t.importe > 0 ? 'imp in' : ''}">${eur(t.importe)}</div>
+
+      ${t.tipo === 'Transferencia' ? '' : `
+      <div class="fila">
+        <div><div class="lbl">Grupo</div><div class="ruta"><span class="chip grupo ${g.auto ? 'auto' : ''}" id="grupo">${g.grupo ?? 'Sin grupo'}</span></div></div>
+        <div style="flex:1"><div class="lbl">Categorías</div>
+      <div class="ruta" id="ruta">${chipsRuta(t)}</div></div>
+      </div>
+      <div class="hint">Pulsa una Categoría para cambiarla o quitarla. Arrástrala para reordenar; suéltala sobre <b>+</b> para dejar un hueco delante y elegir la Categoría intermedia.</div>
+
+      ${t.sugerencias.length ? `<div class="lbl">Sugerencias (lo que usaste antes para este comercio)</div>
+      <div class="sug">${t.sugerencias.map((s, i) => `<button data-sug="${i}">${s.grupo.replace(/ \(\d+\)/, '')} · ${s.ruta.join(' › ')}</button>`).join('')}</div>` : ''}`}
+
+      <div class="lbl">Tipo</div>
+      <div class="acciones">
+        ${['Gasto', 'Ingreso', 'Transferencia'].map(k => `<button data-tipo="${k}" class="${t.tipo === k ? 'on' : ''}">${k}</button>`).join('')}
+        <button id="excluir" class="${t.excluida ? 'on' : ''}">${t.excluida ? 'Excluida de los totales' : 'Excluir de los totales'}</button>
+      </div>
+    </div>
+    <div class="nav"><button id="prev" ${idx === 0 ? 'disabled' : ''}>‹ Anterior</button><button id="next">${t.pendiente ? 'Listo, siguiente pendiente ›' : 'Siguiente ›'}</button></div>
+    <div class="lbl">Lo que se guarda</div>
+    <div class="estado">grupo: ${g.grupo ?? '—'} (${g.origen}) · ruta: [${Ruta.limpia(t.ruta).join(', ')}] · tipo: ${t.tipo} · excluida: ${t.excluida ? 'sí' : 'no'}</div>`;
+  conectarDetalle(t);
+}
+
+function abrirMenu(ancla, opciones, alElegir, conBusqueda) {
+  cerrarMenu();
+  const r = ancla.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.className = 'menu';
+  m.style.left = r.left + window.scrollX + 'px';
+  m.style.top = r.bottom + window.scrollY + 4 + 'px';
+  const pintar = filtro => {
+    m.querySelectorAll('div').forEach(d => d.remove());
+    opciones.filter(o => o.fija || !filtro || o.texto.toLowerCase().includes(filtro.toLowerCase())).forEach(o => {
+      const d = document.createElement('div');
+      d.textContent = o.texto;
+      if (o.clase) d.className = o.clase;
+      if (!o.mut) d.onclick = e => { e.stopPropagation(); cerrarMenu(); alElegir(o.valor); };
+      m.appendChild(d);
+    });
+  };
+  if (conBusqueda) {
+    const i = document.createElement('input');
+    i.placeholder = 'Buscar o crear…';
+    i.oninput = () => pintar(i.value);
+    m.appendChild(i);
+    setTimeout(() => i.focus());
+  }
+  pintar('');
+  m.onclick = e => e.stopPropagation();
+  document.body.appendChild(m);
+  estado.menu = m;
+}
+
+function cerrarMenu() { estado.menu?.remove(); estado.menu = null; }
+document.addEventListener('click', cerrarMenu);
+
+function marcarRevisada(t) { t.pendiente = false; }
+
+function conectarDetalle(t) {
+  document.getElementById('back').onclick = () => { estado.abierta = null; render(); };
+  document.getElementById('prev').onclick = () => { const i = estado.tx.indexOf(t); if (i > 0) { estado.abierta = estado.tx[i - 1].id; render(); } };
+  document.getElementById('next').onclick = () => {
+    marcarRevisada(t);
+    const siguiente = estado.tx.find(x => x.pendiente) ?? estado.tx[estado.tx.indexOf(t) + 1];
+    estado.abierta = siguiente ? siguiente.id : null;
+    render();
+  };
+  document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { t.tipo = b.dataset.tipo; render(); });
+  document.getElementById('excluir').onclick = () => { t.excluida = !t.excluida; render(); };
+  if (t.tipo === 'Transferencia') return;
+
+  document.getElementById('grupo').onclick = e => {
+    e.stopPropagation();
+    const primera = Ruta.limpia(t.ruta)[0];
+    abrirMenu(e.currentTarget, [
+      { texto: 'Automático' + (primera ? ` (${GRUPO_POR_DEFECTO[primera] ?? 'sin grupo'}, por ${primera})` : ''), valor: null },
+      ...GRUPOS.map(g => ({ texto: g, valor: g })),
+    ], v => { t.grupoElegido = v; render(); });
+  };
+
+  document.querySelectorAll('.chip[data-i]').forEach(ch => ch.onclick = e => {
+    e.stopPropagation();
+    const i = +ch.dataset.i;
+    abrirMenu(ch, [
+      ...CATEGORIAS.filter(c => !t.ruta.includes(c)).map(c => ({ texto: c, valor: c })),
+      { texto: 'Quitar ' + t.ruta[i], valor: '__quitar', clase: 'quitar', fija: true },
+    ], v => { t.ruta = v === '__quitar' ? Ruta.quitar(t.ruta, i) : Ruta.rellenar(t.ruta, i, v); render(); }, true);
+  });
+
+  document.querySelectorAll('.chip[data-slot]').forEach(ch => ch.onclick = e => {
+    e.stopPropagation();
+    const i = +ch.dataset.slot;
+    const esHueco = t.ruta[i] === Ruta.HUECO && i < t.ruta.length;
+    abrirMenu(ch, [
+      ...CATEGORIAS.filter(c => !t.ruta.includes(c)).map(c => ({ texto: c, valor: c })),
+      ...(esHueco ? [{ texto: 'Quitar hueco', valor: '__quitar', clase: 'quitar', fija: true }] : []),
+    ], v => { t.ruta = v === '__quitar' ? Ruta.quitar(t.ruta, i) : Ruta.rellenar(t.ruta, i, v); render(); }, true);
+  });
+
+  document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const sg = t.sugerencias[+b.dataset.sug]; t.ruta = sg.ruta.slice(); t.grupoSugerido = sg.grupo; t.grupoElegido = null; render(); });
+
+  const ruta = document.getElementById('ruta');
+  ruta.querySelectorAll('.chip[draggable]').forEach(ch => {
+    ch.ondragstart = e => { estado.arrastre = +ch.dataset.i; ch.classList.add('dragging'); ruta.classList.add('arrastrando'); e.dataTransfer.effectAllowed = 'move'; };
+    ch.ondragend = () => { estado.arrastre = null; ruta.classList.remove('arrastrando'); };
+  });
+  const destino = (el, alSoltar) => {
+    el.ondragover = e => { if (estado.arrastre === null) return; e.preventDefault(); el.classList.add('over'); };
+    el.ondragleave = () => el.classList.remove('over');
+    el.ondrop = e => { e.preventDefault(); const d = estado.arrastre; estado.arrastre = null; alSoltar(d); render(); };
+  };
+  ruta.querySelectorAll('[data-gap]').forEach(g => destino(g, d => { t.ruta = Ruta.mover(t.ruta, d, +g.dataset.gap); }));
+  ruta.querySelectorAll('.chip[data-i]').forEach(ch => destino(ch, d => { t.ruta = Ruta.mover(t.ruta, d, +ch.dataset.i); }));
+  destino(ruta.querySelector('.chip.mas'), d => { t.ruta = Ruta.soltarEnMas(t.ruta, d); });
+}
+
+function render() { cerrarMenu(); estado.abierta === null ? renderLista() : renderDetalle(); }
+render();
+</script>
+</body>
+</html>
