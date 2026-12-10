@@ -5,6 +5,8 @@ export interface BankInstitution {
   maxConsentSeconds?: number;
 }
 
+export type BankAccountKind = "Current" | "Card" | "Savings";
+
 export interface BankConnectionAccount {
   id: string;
   connectionId: string;
@@ -13,6 +15,7 @@ export interface BankConnectionAccount {
   ibanMasked?: string;
   currency: string;
   institution: string;
+  kind?: BankAccountKind;
 }
 
 export interface BankConnection {

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { BankAccount, NormalizedTransaction } from "../../types.js";
+import { BankAccount, BankAccountKind, NormalizedTransaction } from "../../types.js";
 
 /** Subset of the Enable Banking payloads we rely on. */
 export interface EbAmount {
@@ -31,7 +31,14 @@ export interface EbAccount {
   account_id?: { iban?: string | null } | null;
   /** Same for the same account across sessions (uids are per session). */
   identification_hash?: string | null;
+  cash_account_type?: string | null;
 }
+
+const KIND_BY_CASH_ACCOUNT_TYPE: Record<string, BankAccountKind> = {
+  CACC: "Current",
+  SVGS: "Savings",
+  CARD: "Card",
+};
 
 export function maskIban(iban?: string | null): string | undefined {
   if (!iban) return undefined;
@@ -50,6 +57,7 @@ export function mapAccount(
     currency: account.currency || "EUR",
     institution,
     matchKey: account.identification_hash || undefined,
+    kind: KIND_BY_CASH_ACCOUNT_TYPE[account.cash_account_type ?? ""] ?? "Current",
   };
 }
 

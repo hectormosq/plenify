@@ -9,7 +9,15 @@ import { BankInstitution } from "../lib/wire";
 import { normalizeText } from "../lib/categorize";
 import { StoredConnectionToken, tokenStore } from "../lib/tokenStore";
 import { plenifyService } from "@app/services";
-import { BankSourceView, listBankSources } from "@app/services/bankIngest";
+import {
+  AccountChoiceTarget,
+  BankSourceView,
+  connectionAwaitsChoice,
+  listAccounts,
+  listBankSources,
+} from "@app/services/bankIngest";
+import ChooseAccounts from "../components/ChooseAccounts";
+import AccountChoiceEditor, { isCompleteChoice } from "../components/AccountChoiceEditor";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import classes from "../bank.module.scss";
 
@@ -35,7 +43,9 @@ export default function BankConnectionsPage() {
   const [busy, setBusy] = useState<string>();
   const [pastedUrl, setPastedUrl] = useState("");
   const router = useRouter();
-  const { idle, bankSync } = usePlenifyState();
+  const { idle, bankSync, bankSyncing, bankAccountsChosen, bankSourceReenabled } = usePlenifyState();
+  const [choosingFor, setChoosingFor] = useState<string>();
+  const [reenabling, setReenabling] = useState<{ sourceId: string; choice: AccountChoiceTarget }>();
 
   useEffect(() => {
     tokenStore
@@ -118,9 +128,69 @@ export default function BankConnectionsPage() {
                     .filter((s) => s.connectionId === t.connectionId)
                     .map((s) => (
                       <div key={s.id} className={classes.subtext}>
-                        {s.accountName} {s.ibanMasked}
+                        {s.status === "ignored" ? `${s.name} ${s.ibanMasked} · Ignored` : `${s.accountName} ${s.ibanMasked}`}
+                        {s.status === "ignored" && reenabling?.sourceId !== s.id && (
+                          <Button
+                            size="small"
+                            disabled={bankSyncing}
+                            onClick={() =>
+                              setReenabling({ sourceId: s.id, choice: { action: "create", name: s.name, kind: "Current" } })
+                            }
+                          >
+                            Re-enable
+                          </Button>
+                        )}
+                        {reenabling?.sourceId === s.id && (
+                          <div>
+                            <AccountChoiceEditor
+                              choice={reenabling.choice}
+                              onChange={(choice) =>
+                                choice.action !== "ignore" && setReenabling({ sourceId: s.id, choice })
+                              }
+                              accounts={listAccounts(plenifyService)}
+                              suggestedName={s.name}
+                              suggestedKind="Current"
+                              allowIgnore={false}
+                            />
+                            <Button
+                              size="small"
+                              variant="contained"
+                              disabled={bankSyncing || !isCompleteChoice(reenabling.choice)}
+                              onClick={() => {
+                                bankSourceReenabled(reenabling);
+                                setReenabling(undefined);
+                              }}
+                            >
+                              Re-enable and sync
+                            </Button>
+                            <Button size="small" onClick={() => setReenabling(undefined)}>
+                              Cancel
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     ))}
+                  {idle && t.connection && connectionAwaitsChoice(plenifyService, t.connection) && (
+                    <div className={classes.warning}>
+                      {choosingFor === t.connectionId ? (
+                        <ChooseAccounts
+                          connection={t.connection}
+                          busy={bankSyncing}
+                          onConfirm={(choices) => {
+                            bankAccountsChosen({ connection: t.connection!, choices });
+                            setChoosingFor(undefined);
+                          }}
+                        />
+                      ) : (
+                        <>
+                          Some accounts of this connection are waiting for you to choose them.{" "}
+                          <Button size="small" onClick={() => setChoosingFor(t.connectionId)}>
+                            Choose your accounts
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  )}
                   <div className={daysLeft < 7 ? classes.negative : classes.subtext}>
                     {daysLeft < 0
                       ? "Access expired"

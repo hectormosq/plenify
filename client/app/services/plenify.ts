@@ -78,6 +78,7 @@ const tablesSchema = {
     institution: { type: "string" },
     name: { type: "string" },
     ibanMasked: { type: "string" },
+    currency: { type: "string" },
     status: { type: "string" },
     cursor: { type: "string" },
     lastSyncTs: { type: "number" },

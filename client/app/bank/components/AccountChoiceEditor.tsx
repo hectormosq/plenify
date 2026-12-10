@@ -1,0 +1,91 @@
+"use client";
+
+import { MenuItem, Select, TextField } from "@mui/material";
+import type { AccountChoiceTarget, AccountKind, AccountView } from "@app/services/bankIngest";
+import classes from "../bank.module.scss";
+
+const ACCOUNT_KINDS: AccountKind[] = ["Current", "Savings", "Card", "Cash", "Investment"];
+
+export type EditableChoice = AccountChoiceTarget | { action: "ignore" };
+
+interface Props {
+  choice: EditableChoice;
+  onChange: (choice: EditableChoice) => void;
+  accounts: AccountView[];
+  suggestedName: string;
+  suggestedKind: AccountKind;
+  allowIgnore: boolean;
+}
+
+export default function AccountChoiceEditor({
+  choice,
+  onChange,
+  accounts,
+  suggestedName,
+  suggestedKind,
+  allowIgnore,
+}: Props) {
+  const changeAction = (action: EditableChoice["action"]) => {
+    if (action === "create") onChange({ action, name: suggestedName, kind: suggestedKind });
+    else if (action === "addTo") onChange({ action, accountId: accounts[0]?.id ?? "" });
+    else onChange({ action: "ignore" });
+  };
+
+  return (
+    <div className={classes.filters}>
+      <Select
+        size="small"
+        value={choice.action}
+        onChange={(e) => changeAction(e.target.value as EditableChoice["action"])}
+        inputProps={{ "aria-label": "What to do with this account" }}
+      >
+        <MenuItem value="create">New Account</MenuItem>
+        <MenuItem value="addTo" disabled={!accounts.length}>
+          Add to an existing Account
+        </MenuItem>
+        {allowIgnore && <MenuItem value="ignore">Ignore</MenuItem>}
+      </Select>
+      {choice.action === "create" && (
+        <>
+          <TextField
+            size="small"
+            label="Account name"
+            value={choice.name}
+            onChange={(e) => onChange({ ...choice, name: e.target.value })}
+          />
+          <Select
+            size="small"
+            value={choice.kind}
+            onChange={(e) => onChange({ ...choice, kind: e.target.value as AccountKind })}
+            inputProps={{ "aria-label": "Account kind" }}
+          >
+            {ACCOUNT_KINDS.map((kind) => (
+              <MenuItem key={kind} value={kind}>
+                {kind}
+              </MenuItem>
+            ))}
+          </Select>
+        </>
+      )}
+      {choice.action === "addTo" && (
+        <Select
+          size="small"
+          value={choice.accountId}
+          onChange={(e) => onChange({ action: "addTo", accountId: e.target.value })}
+          inputProps={{ "aria-label": "Existing Account" }}
+        >
+          {accounts.map((account) => (
+            <MenuItem key={account.id} value={account.id}>
+              {account.name}
+            </MenuItem>
+          ))}
+        </Select>
+      )}
+    </div>
+  );
+}
+
+export const isCompleteChoice = (choice: EditableChoice) =>
+  choice.action === "ignore" ||
+  (choice.action === "create" && choice.name.trim() !== "") ||
+  (choice.action === "addTo" && choice.accountId !== "");

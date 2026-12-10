@@ -9,7 +9,7 @@ import {
 } from "../models/transaction";
 import { Categories } from "../models/categories";
 import { ActiveDateEvent } from "../machines";
-import type { CompletedBankConnection } from "../bank/lib/syncBanks";
+import type { ChosenBankAccounts, ReenabledBankSource } from "../bank/lib/syncBanks";
 
 export const usePlenifyState = () => {
   const actor = usePlenifyContext();
@@ -65,9 +65,16 @@ export const usePlenifyState = () => {
     actor.send({ type: "SYNC_BANKS" });
   }, [actor]);
 
-  const bankConnected = useCallback(
-    (completed: CompletedBankConnection) => {
-      actor.send({ type: "BANK_CONNECTED", ...completed });
+  const bankAccountsChosen = useCallback(
+    (chosen: ChosenBankAccounts) => {
+      actor.send({ type: "BANK_ACCOUNTS_CHOSEN", ...chosen });
+    },
+    [actor]
+  );
+
+  const bankSourceReenabled = useCallback(
+    (reenabled: ReenabledBankSource) => {
+      actor.send({ type: "BANK_SOURCE_REENABLED", ...reenabled });
     },
     [actor]
   );
@@ -181,6 +188,7 @@ export const usePlenifyState = () => {
     bankSyncing,
     bankSync,
     syncBanks,
-    bankConnected,
+    bankAccountsChosen,
+    bankSourceReenabled,
   };
 };

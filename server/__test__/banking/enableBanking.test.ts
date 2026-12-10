@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { signEnableBankingJwt } from "../../src/banking/providers/enableBanking/jwt";
-import { mapTransactions, maskIban } from "../../src/banking/providers/enableBanking/mapper";
+import { mapAccount, mapTransactions, maskIban } from "../../src/banking/providers/enableBanking/mapper";
 import { EnableBankingProvider, MAX_PAGES } from "../../src/banking/providers/enableBanking/EnableBankingProvider";
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
@@ -39,6 +39,16 @@ describe("mapper", () => {
   it("masks IBANs", () => {
     expect(maskIban("ES91 2100 0418 4502 0005 1332")).toBe("•••• 1332");
     expect(maskIban(undefined)).toBeUndefined();
+  });
+
+  it("suggests an account kind from the cash account type", () => {
+    const kindOf = (cash_account_type?: string) =>
+      mapAccount({ uid: "u", cash_account_type } as Parameters<typeof mapAccount>[0], "Bank").kind;
+    expect(kindOf("CACC")).toBe("Current");
+    expect(kindOf("SVGS")).toBe("Savings");
+    expect(kindOf("CARD")).toBe("Card");
+    expect(kindOf("OTHR")).toBe("Current");
+    expect(kindOf(undefined)).toBe("Current");
   });
 
   it("signs amounts, builds descriptions and falls back to hashed ids", () => {

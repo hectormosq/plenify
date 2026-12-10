@@ -16,7 +16,7 @@ import {
   UtilsType,
 } from "../models/transaction";
 import dayjs from "dayjs";
-import { connectAndSync, syncBanks } from "../bank/lib/syncBanks";
+import { chooseAccountsAndSync, reenableSourceAndSync, syncBanks } from "../bank/lib/syncBanks";
 
 export const machine = setup({
   types: {
@@ -76,11 +76,11 @@ export const machine = setup({
         return plenifyService.updateTransaction(transaction);
       }
     ),
-    syncBanks: fromPromise(async ({ input }: { input: ControllerEvent }) =>
-      input.type === "BANK_CONNECTED"
-        ? connectAndSync(plenifyService, input)
-        : syncBanks(plenifyService)
-    ),
+    syncBanks: fromPromise(async ({ input }: { input: ControllerEvent }) => {
+      if (input.type === "BANK_ACCOUNTS_CHOSEN") return chooseAccountsAndSync(plenifyService, input);
+      if (input.type === "BANK_SOURCE_REENABLED") return reenableSourceAndSync(plenifyService, input);
+      return syncBanks(plenifyService);
+    }),
     deleteTransaction: fromPromise(
       async ({
         input: { transactionId },
@@ -325,7 +325,8 @@ export const machine = setup({
     loaded: {
       on: {
         SYNC_BANKS: "syncingBanks",
-        BANK_CONNECTED: "syncingBanks",
+        BANK_ACCOUNTS_CHOSEN: "syncingBanks",
+        BANK_SOURCE_REENABLED: "syncingBanks",
       },
     },
 
