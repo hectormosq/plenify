@@ -85,7 +85,7 @@ An Account kept with its history but no longer offered for new Transactions.
 _Avoid_: Deleted account, closed account
 
 **Net worth**:
-What the user has minus what they owe: the balances of all Accounts in the home currency (Cards count as debt), leaving out Archived accounts the user marked as outside net worth and Accounts with no Stated balance.
+What the user has minus what they owe, one figure per currency the user holds and never converted: the balances of all Accounts in that currency (Cards count as debt), leaving out Archived accounts the user marked as outside net worth and Accounts with no Stated balance.
 _Avoid_: Total balance, patrimonio (in English text)
 
 **Split**:
