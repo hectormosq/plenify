@@ -5,12 +5,16 @@ The Plenify app: records a person's money movements, groups them by category, an
 ## Language
 
 **Transaction**:
-A single movement of money, with a date, amount, description and categories. Its direction (money in or out) comes from the bank or file; its kind (Income, Expense or Transfer) says what the movement means and defaults from the direction.
+A single movement of money, with a date, amount, description, a Group and Categories. Its direction (money in or out) comes from the bank or file; its kind (Income, Expense or Transfer) says what the movement means and defaults from the direction.
 _Avoid_: Movement, movimiento, operation
 
+**Group**:
+The 50/30/20 share a Transaction counts towards. Each Transaction has its own, filled in from the merchant's past Transactions or the first Category and changeable by hand; it keeps that Group when the defaults change later.
+_Avoid_: Budget bucket, using a Category as the group
+
 **Category**:
-A label in a hierarchy (budget bucket → life context → expense type) that says what a Transaction was for.
-_Avoid_: Tag (in user-facing language)
+A label saying what a Transaction was for or which activity it came from. A Transaction carries an ordered list of them (Beisbol › Restaurantes); Categories don't form a tree, and the same Category can appear at any position on different Transactions.
+_Avoid_: Tag (in user-facing language), subcategory
 
 **Seed categories**:
 The starter list of Categories Plenify gives every user, who then renames, adds and archives their own.
