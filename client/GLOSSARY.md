@@ -12,6 +12,18 @@ _Avoid_: Movement, movimiento, operation
 A label in a hierarchy (budget bucket → life context → expense type) that says what a Transaction was for.
 _Avoid_: Tag (in user-facing language)
 
+**Seed categories**:
+The starter list of Categories Plenify gives every user, who then renames, adds and archives their own.
+_Avoid_: Default categories, system categories
+
+**Default category**:
+The Category a Transaction falls into when it has no other; shown to the user as uncategorized, and it can't be renamed, archived or deleted.
+_Avoid_: Other, misc
+
+**Archived category**:
+A Category no longer offered when categorizing, kept on past Transactions and in their totals.
+_Avoid_: Deleted category
+
 **Account**:
 A place where the user holds money, named by the user, that has a balance and that every Transaction belongs to. Several sources can feed one Account over time (a bank account, a newer bank account that replaced it, uploaded files), so its history survives a change of account number. Its kind is Current, Savings, Card, Cash or Investment; a Card's balance is money owed. Every account, card, pocket or vault a bank reports is its own Account; Accounts from the same bank are shown grouped, never nested.
 _Avoid_: Bank (a bank can hold several Accounts), bank account (for the Account itself; that is one of its sources), subaccount
