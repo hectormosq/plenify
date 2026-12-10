@@ -3,7 +3,23 @@ import {
   Institution,
   NormalizedTransaction,
   StartAuthResult,
+  SyncErrorKind,
 } from "../types.js";
+
+export interface FetchedTransactions {
+  transactions: NormalizedTransaction[];
+  complete: boolean;
+}
+
+export class BankProviderError extends Error {
+  constructor(
+    message: string,
+    public kind: Extract<SyncErrorKind, "rate_limited" | "needs_renewal" | "other">,
+    public partial: NormalizedTransaction[] = []
+  ) {
+    super(message);
+  }
+}
 
 /**
  * Adapter interface every bank data provider implements.
@@ -40,7 +56,7 @@ export interface BankProvider {
     dateFrom: string,
     psu?: PsuHeaders,
     localAccountId?: string
-  ): Promise<NormalizedTransaction[]>;
+  ): Promise<FetchedTransactions>;
 
   /** Revokes the consent at the provider. Should not throw if already gone. */
   revoke(sessionId: string): Promise<void>;

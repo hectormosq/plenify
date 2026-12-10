@@ -348,6 +348,7 @@ export interface BankSourceView {
   ibanMasked: string;
   status: SourceStatus;
   accountName: string;
+  lastSyncTs?: number;
 }
 
 export function listBankSources(service: PlenifyService): BankSourceView[] {
@@ -360,6 +361,7 @@ export function listBankSources(service: PlenifyService): BankSourceView[] {
     name: String(s.name ?? ""),
     ibanMasked: String(s.ibanMasked ?? ""),
     status: String(s.status ?? "") as SourceStatus,
+    ...(s.lastSyncTs ? { lastSyncTs: Number(s.lastSyncTs) } : {}),
     accountName: String(store.getCell(Tables.accounts, String(s.account), "name") ?? ""),
   }));
 }

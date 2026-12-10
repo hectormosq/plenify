@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { Router, Request, Response, NextFunction } from "express";
-import { BankProvider } from "./providers/BankProvider.js";
+import { BankProvider, BankProviderError } from "./providers/BankProvider.js";
 import { requireBankApiKey, requireOwner, ownerOf } from "./auth.js";
 import { open, seal, sign, verify, readCookie } from "./token.js";
 import {
@@ -271,18 +271,27 @@ export function createBankRouter(deps: BankRouterDeps): Router {
           if (!account) continue;
           try {
             const dateFrom = computeDateFrom(since, now(), deps.initialHistoryDays);
-            const transactions = await provider.fetchTransactions(
+            const { transactions, complete } = await provider.fetchTransactions(
               account.providerAccountId ?? account.id,
               dateFrom,
               psu,
               account.id
             );
-            accounts.push({ connectionId: connection.id, accountId: account.id, transactions, complete: true });
+            accounts.push({ connectionId: connection.id, accountId: account.id, transactions, complete });
           } catch (e) {
+            const providerError = e instanceof BankProviderError ? e : undefined;
+            if (providerError?.partial.length) {
+              accounts.push({
+                connectionId: connection.id,
+                accountId: account.id,
+                transactions: providerError.partial,
+                complete: false,
+              });
+            }
             errors.push({
               connectionId: connection.id,
               accountId: account.id,
-              kind: "other",
+              kind: providerError?.kind ?? "other",
               message: e instanceof Error ? e.message : "Sync failed",
             });
           }

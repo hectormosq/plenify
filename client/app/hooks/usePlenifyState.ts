@@ -15,15 +15,15 @@ export const usePlenifyState = () => {
   const actor = usePlenifyContext();
 
   const activeFromDate = useSelector(actor, (state) =>
-    state.matches("loaded") ? (state.context.activeFromDate as string) : ""
+    state.matches({ app: "loaded" }) ? (state.context.activeFromDate as string) : ""
   );
 
   const activeToDate = useSelector(actor, (state) =>
-    state.matches("loaded") ? (state.context.activeToDate as string) : ""
+    state.matches({ app: "loaded" }) ? (state.context.activeToDate as string) : ""
   );
 
   const transactions = useSelector(actor, (state) =>
-    state.matches("loaded")
+    state.matches({ app: "loaded" })
       ? (state.context.transactions as TransactionByType)
       : {
           [TransactionType.INCOME]: [] as Transaction[],
@@ -33,32 +33,31 @@ export const usePlenifyState = () => {
   );
 
   const categories = useSelector(actor, (state) =>
-    state.matches("loaded") || state.matches({transaction: "loaded"}) || state.matches({transaction: { delete: "confirm" }})
+    state.matches({ app: "loaded" }) || state.matches({ app: { transaction: "loaded" } }) || state.matches({ app: { transaction: { delete: "confirm" } } })
       ? (state.context.categories as Categories)
       : ({} as Categories)
   );
 
   const idle = useSelector(actor, (state) => {
-    return state.matches("loaded") ? true : false;
+    return state.matches({ app: "loaded" }) ? true : false;
   });
 
   const loading = useSelector(actor, (state) => {
-    return !state.matches("loaded") && !state.matches({transaction: "loaded"}) && !state.matches({transaction: { delete: "confirm" }}) ? true : false;
+    return !state.matches({ app: "loaded" }) && !state.matches({ app: { transaction: "loaded" } }) && !state.matches({ app: { transaction: { delete: "confirm" } } }) ? true : false;
   });
 
   const currentTransaction = useSelector(actor, (state) => {
-    return state.matches({transaction: "loaded"}) || state.matches({transaction: { delete: "confirm" }})
+    return state.matches({ app: { transaction: "loaded" } }) || state.matches({ app: { transaction: { delete: "confirm" } } })
       ? (state.context.currentTransaction as Transaction)
       : undefined;
   });
 
   const deleteConfirmation = useSelector(actor, (state) => {
-    return state.matches({transaction: { delete: "confirm" }
-})
+    return state.matches({ app: { transaction: { delete: "confirm" } } })
   });
 
 
-  const bankSyncing = useSelector(actor, (state) => state.matches("syncingBanks"));
+  const bankSyncing = useSelector(actor, (state) => state.matches({ bankSync: "syncing" }));
   const bankSync = useSelector(actor, (state) => state.context.bankSync);
 
   const syncBanks = useCallback(() => {
