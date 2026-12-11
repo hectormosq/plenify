@@ -30,6 +30,15 @@ describe("readPrivateKeyPem", () => {
     expect(readPrivateKeyPem({ ENABLE_BANKING_PRIVATE_KEY_PATH: keyFile })).toBe(privateKey);
   });
 
+  it("has no key, and warns instead of failing, when the file path points nowhere", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    expect(readPrivateKeyPem({ ENABLE_BANKING_PRIVATE_KEY_PATH: path.join(os.tmpdir(), "no-such-key.pem") })).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("ENABLE_BANKING_PRIVATE_KEY_PATH"));
+
+    warn.mockRestore();
+  });
+
   it("has no key when neither is set", () => {
     expect(readPrivateKeyPem({})).toBeUndefined();
   });

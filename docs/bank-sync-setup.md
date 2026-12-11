@@ -59,6 +59,9 @@ and run the client with `next dev --experimental-https`.
 
 Plenify has two Vercel projects: the **client** (Next.js) and the **server**
 (Express, `server/vercel.json`). Set every variable below for **Production only**.
+Preview may get its own `BANK_API_KEY` and `BANK_TOKEN_KEY` with different values
+([Preview deployments](#preview-deployments)), but never the Enable Banking key or
+`REAL_BANK_USERS`.
 
 The three secrets, as **Sensitive** variables:
 
@@ -168,6 +171,7 @@ This uses the bank's daily request allowance and the data of your real profile a
 | You see Demo banks on Production | Your `sub` is not in `REAL_BANK_USERS`, or `ENABLE_BANKING_APP_ID` / `ENABLE_BANKING_PRIVATE_KEY_B64` is missing: the server log warns about the latter at start. |
 | "Bank provider request failed" right away | Usually a malformed key: re-encode the `.pem` with `base64 -w0` and set it again. |
 | `REDIRECT_URI_NOT_ALLOWED` | `BANK_REDIRECT_URL` must equal a URL registered in the application exactly. |
+| "This connection can't be used here; connect the bank again" | The connection was made with the real bank, but the server now gives you the mock: your `sub` left `REAL_BANK_USERS`, or `ENABLE_BANKING_APP_ID` / the key went missing. Restore them and redeploy; connect again only if `BANK_TOKEN_KEY` was rotated. |
 | "… returned no accounts" | Link the accounts in the Control Panel ([step 1](#1-link-your-accounts-in-the-enable-banking-control-panel)), then connect again. |
 | "The bank allows no more requests today" | Banks limit fetches per account and day; the next Sync after the limit resets catches up. |
 | "Only part of this account's history arrived" | Some banks only give 90 days without re-authentication; keep `BANK_INITIAL_HISTORY_DAYS` at 90 or lower. |

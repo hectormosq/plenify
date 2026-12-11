@@ -42,7 +42,9 @@ export function readPrivateKeyPem(env: Record<string, string | undefined>): stri
     return Buffer.from(env.ENABLE_BANKING_PRIVATE_KEY_B64.replace(/\s/g, ""), "base64").toString("utf8");
   }
   if (env.ENABLE_BANKING_PRIVATE_KEY_PATH) {
-    return fs.readFileSync(path.resolve(process.cwd(), env.ENABLE_BANKING_PRIVATE_KEY_PATH), "utf8");
+    const keyPath = path.resolve(process.cwd(), env.ENABLE_BANKING_PRIVATE_KEY_PATH);
+    if (fs.existsSync(keyPath)) return fs.readFileSync(keyPath, "utf8");
+    console.warn(`[bank] ENABLE_BANKING_PRIVATE_KEY_PATH points to ${keyPath}, which does not exist; the real provider is off`);
   }
   return undefined;
 }
