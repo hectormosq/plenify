@@ -6,16 +6,9 @@ const PENDING_COOKIE = "plenify_bank_pending";
 const API_URL =
   process.env.BANK_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3200";
 
-/**
- * Every request through this proxy comes from the signed-in user's browser, so
- * the user is present: forward their details for the bank's PSU headers.
- */
 function psuHeaders(req: NextRequest): Record<string, string> {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-    req.headers.get("x-real-ip") ||
-    "127.0.0.1";
-  const out: Record<string, string> = { "x-plenify-psu-ip-address": ip };
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim();
+  const out: Record<string, string> = ip ? { "x-plenify-psu-ip-address": ip } : {};
   for (const h of ["user-agent", "accept", "accept-language", "accept-encoding", "referer"]) {
     const v = req.headers.get(h);
     if (v) out[`x-plenify-psu-${h}`] = v;

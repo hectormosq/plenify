@@ -25,7 +25,7 @@ app.use(categoriesRoutes);
 if (bankingEnabled()) {
   app.use(bankRouter());
 } else {
-  console.log("[bank] disabled (BANK_PROVIDER not set)");
+  console.log("[bank] disabled (BANK_API_KEY not set)");
 }
 
 app.listen(port, () => {

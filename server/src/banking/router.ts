@@ -29,7 +29,9 @@ interface PendingAuth {
 }
 
 export interface BankRouterDeps {
-  provider: BankProvider;
+  mockProvider: BankProvider;
+  realProvider?: BankProvider;
+  realBankUsers: readonly string[];
   apiKey?: string;
   tokenKey?: string;
   redirectUrl: string;
@@ -59,12 +61,6 @@ export function computeDateFrom(
   return isoDate(new Date(now.getTime() - initialHistoryDays * DAY_MS));
 }
 
-/**
- * The Next.js proxy forwards the signed-in user's browser details as
- * `x-plenify-psu-*` headers when the user triggered the request. They become the
- * provider's PSU headers ("user is present"), which lifts the banks' limit on
- * background fetches. Without them the fetch counts as unattended.
- */
 const PSU_HEADERS: Record<string, string> = {
   "x-plenify-psu-ip-address": "Psu-Ip-Address",
   "x-plenify-psu-user-agent": "Psu-User-Agent",
@@ -74,13 +70,13 @@ const PSU_HEADERS: Record<string, string> = {
   "x-plenify-psu-referer": "Psu-Referer",
 };
 
-export function psuFromRequest(req: Request): Record<string, string> | undefined {
+function psuFromRequest(req: Request): Record<string, string> | undefined {
   const psu: Record<string, string> = {};
   for (const [incoming, outgoing] of Object.entries(PSU_HEADERS)) {
     const v = req.header(incoming);
     if (v) psu[outgoing] = v;
   }
-  return psu["Psu-Ip-Address"] && psu["Psu-User-Agent"] ? psu : undefined;
+  return Object.keys(psu).length ? psu : undefined;
 }
 
 /**
@@ -126,8 +122,21 @@ function redirectUrlFor(req: Request, provider: BankProvider, configured: string
   return configured;
 }
 
+const DAY_SECONDS = 86400;
+const CONSENT_MARGIN_SECONDS = 60;
+
+const isConsentDays = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0;
+
+export function consentSecondsFor(institution: Institution, consentDays?: number): number {
+  const bankMaximum = institution.maxConsentSeconds ?? DEFAULT_CONSENT_SECONDS;
+  return consentDays === undefined ? bankMaximum : Math.min(consentDays * DAY_SECONDS, bankMaximum);
+}
+
 export function createBankRouter(deps: BankRouterDeps): Router {
-  const { provider } = deps;
+  const realBankUsers = new Set(deps.realBankUsers);
+  const providerFor = (owner: string) =>
+    deps.realProvider && realBankUsers.has(owner) ? deps.realProvider : deps.mockProvider;
   const now = deps.now ?? (() => new Date());
   const router = Router();
 
@@ -143,7 +152,9 @@ export function createBankRouter(deps: BankRouterDeps): Router {
 
   router.get(
     "/bank/institutions",
+    requireOwner,
     wrap(async (req, res) => {
+      const provider = providerFor(ownerOf(req));
       const country = String(req.query.country ?? "").toUpperCase();
       if (!/^[A-Z]{2}$/.test(country)) {
         res.status(400).json({ error: "country (ISO 3166-1 alpha-2) is required" });
@@ -163,6 +174,12 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         res.status(400).json({ error: "institution.name and institution.country are required" });
         return;
       }
+      const consentDays: unknown = req.body?.consentDays;
+      if (consentDays !== undefined && consentDays !== null && !isConsentDays(consentDays)) {
+        res.status(400).json({ error: "consentDays must be a positive whole number" });
+        return;
+      }
+      const provider = providerFor(ownerOf(req));
       const institution = (await provider.listInstitutions(country)).find(
         (i) => i.name === name
       );
@@ -170,12 +187,8 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         res.status(404).json({ error: "Unknown institution" });
         return;
       }
-      const consentSeconds = Math.min(
-        institution.maxConsentSeconds ?? DEFAULT_CONSENT_SECONDS,
-        DEFAULT_CONSENT_SECONDS
-      );
-      // Leave a small margin so the bank never rejects it as too long.
-      const validUntil = new Date(now().getTime() + consentSeconds * 1000 - 60 * 1000);
+      const consentSeconds = consentSecondsFor(institution, consentDays ?? undefined);
+      const validUntil = new Date(now().getTime() + (consentSeconds - CONSENT_MARGIN_SECONDS) * 1000);
       const state = crypto.randomUUID();
       const pending: PendingAuth = {
         state,
@@ -210,6 +223,7 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         return;
       }
       const owner = ownerOf(req);
+      const provider = providerFor(owner);
       const pending = verify<PendingAuth>(readCookie(req.header("cookie"), PENDING_COOKIE), tokenKey());
       if (
         !pending ||
@@ -243,6 +257,7 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     requireOwner,
     wrap(async (req, res) => {
       const owner = ownerOf(req);
+      const provider = providerFor(owner);
       const requested: unknown[] = Array.isArray(req.body?.connections) ? req.body.connections : [];
       const accounts: AccountSyncResult[] = [];
       const errors: SyncError[] = [];
@@ -254,7 +269,7 @@ export function createBankRouter(deps: BankRouterDeps): Router {
           accounts?: SyncAccountRequest[];
         };
         const connection = open<Connection>(token, tokenKey());
-        if (!connection || connection.owner !== owner) {
+        if (!connection || connection.owner !== owner || connection.provider !== provider.id) {
           errors.push({ kind: "invalid_token", message: "This connection can't be used here; connect the bank again" });
           continue;
         }

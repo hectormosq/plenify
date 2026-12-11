@@ -8,9 +8,10 @@ import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import { bankApi } from "../lib/api";
 import { CompletedBankConnection, saveConnectionToken } from "../lib/syncBanks";
 import ChooseAccounts from "../components/ChooseAccounts";
+import { CONTROL_PANEL_LINKING_GUIDE, needsControlPanelLinking } from "../lib/controlPanelLinking";
 import classes from "../bank.module.scss";
 
-type Phase = "completing" | "choosing" | "syncing";
+type Phase = "completing" | "choosing" | "syncing" | "unlinked";
 
 function Callback() {
   const params = useSearchParams();
@@ -36,6 +37,11 @@ function Callback() {
     bankApi
       .completeConnection(code, state)
       .then(async (result) => {
+        if (needsControlPanelLinking(result.connection)) {
+          setCompleted(result);
+          setPhase("unlinked");
+          return;
+        }
         await saveConnectionToken(result);
         setCompleted(result);
         setPhase("choosing");
@@ -62,6 +68,25 @@ function Callback() {
         <p className={classes.negative}>Connection failed: {error}</p>
         <p>
           <Link href="/bank/connections">Back to connections</Link>
+        </p>
+      </div>
+    );
+  }
+  if (phase === "unlinked" && completed) {
+    return (
+      <div className={`${classes.card} ${classes.empty}`}>
+        <p className={classes.negative}>{completed.connection.institution.name} returned no accounts.</p>
+        <p>
+          Enable Banking only shares accounts you have linked in its Control Panel first. Link this
+          bank&apos;s accounts there, then connect it again.
+        </p>
+        <p>
+          <a href={CONTROL_PANEL_LINKING_GUIDE} target="_blank" rel="noreferrer">
+            How to link accounts in the Control Panel
+          </a>
+        </p>
+        <p>
+          <Link href="/bank/connections">Connect again</Link>
         </p>
       </div>
     );

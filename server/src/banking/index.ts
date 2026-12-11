@@ -4,35 +4,32 @@ import { BankProvider } from "./providers/BankProvider.js";
 import { MockProvider } from "./providers/mock/MockProvider.js";
 import { EnableBankingProvider } from "./providers/enableBanking/EnableBankingProvider.js";
 
-function createProvider(): BankProvider {
-  const config = getBankingConfig();
-  if (config.provider === "enablebanking") {
-    const { applicationId, privateKeyPath, baseUrl } = config.enableBanking;
-    if (!applicationId || !privateKeyPath) {
-      throw new Error(
-        "BANK_PROVIDER=enablebanking needs ENABLE_BANKING_APP_ID and ENABLE_BANKING_PRIVATE_KEY_PATH"
-      );
-    }
-    return new EnableBankingProvider(applicationId, privateKeyPath, baseUrl);
-  }
-  return new MockProvider();
+function createRealProvider(): BankProvider | undefined {
+  const { applicationId, privateKeyPem, baseUrl } = getBankingConfig().enableBanking;
+  if (!applicationId || !privateKeyPem) return undefined;
+  return new EnableBankingProvider(applicationId, privateKeyPem, baseUrl);
 }
 
-/** Bank sync is only mounted when BANK_PROVIDER is set (server/.env), so deployments without it are unaffected. */
-export const bankingEnabled = () => Boolean(process.env.BANK_PROVIDER);
+export const bankingEnabled = () => Boolean(process.env.BANK_API_KEY);
 
 export function bankRouter() {
   const config = getBankingConfig();
-  const provider = createProvider();
-  if (!config.apiKey) {
-    console.warn("[bank] BANK_API_KEY is not set — /bank routes will reject every request");
-  }
+  const realProvider = createRealProvider();
   if (!config.tokenKey) {
     console.warn("[bank] BANK_TOKEN_KEY is not set — /bank routes will answer 503");
   }
-  console.log(`[bank] provider: ${provider.id}`);
+  if (config.realBankUsers.length && !realProvider) {
+    console.warn(
+      "[bank] REAL_BANK_USERS is set but ENABLE_BANKING_APP_ID or the private key is missing — everyone gets the mock"
+    );
+  }
+  console.log(
+    `[bank] real provider: ${realProvider ? `enablebanking for ${config.realBankUsers.length} user(s)` : "off"}; everyone else: mock`
+  );
   return createBankRouter({
-    provider,
+    mockProvider: new MockProvider(),
+    realProvider,
+    realBankUsers: config.realBankUsers,
     apiKey: config.apiKey,
     tokenKey: config.tokenKey,
     redirectUrl: config.redirectUrl,

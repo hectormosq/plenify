@@ -1,7 +1,4 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { signEnableBankingJwt } from "../../src/banking/providers/enableBanking/jwt";
 import { mapAccount, mapTransactions, maskIban } from "../../src/banking/providers/enableBanking/mapper";
 import { BankProviderError } from "../../src/banking/providers/BankProvider";
@@ -90,8 +87,6 @@ describe("mapper", () => {
 });
 
 describe("EnableBankingProvider", () => {
-  const keyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "eb-")), "key.pem");
-  fs.writeFileSync(keyFile, privateKey);
 
   it("follows continuation keys and keeps only booked transactions", async () => {
     const pages = [
@@ -115,7 +110,7 @@ describe("EnableBankingProvider", () => {
       return new Response(JSON.stringify(pages.shift()), { status: 200 });
     }) as unknown as typeof fetch;
 
-    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+    const provider = new EnableBankingProvider("app", privateKey, "https://eb.test", fakeFetch);
     const { transactions: txs, complete } = await provider.fetchTransactions("uid-1", "2026-10-01");
     expect(txs.map((t) => t.externalId)).toEqual(["1"]);
     expect(complete).toBe(true);
@@ -134,7 +129,7 @@ describe("EnableBankingProvider", () => {
         }),
         { status: 200 }
       )) as unknown as typeof fetch;
-    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+    const provider = new EnableBankingProvider("app", privateKey, "https://eb.test", fakeFetch);
     const {
       transactions: [viaOld],
     } = await provider.fetchTransactions("old-uid", "2026-10-01");
@@ -152,7 +147,7 @@ describe("EnableBankingProvider", () => {
       calls++;
       return new Response(JSON.stringify({ transactions: [], continuation_key: "more" }), { status: 200 });
     }) as unknown as typeof fetch;
-    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", endless);
+    const provider = new EnableBankingProvider("app", privateKey, "https://eb.test", endless);
     await expect(provider.fetchTransactions("uid-1", "2026-10-01")).resolves.toMatchObject({ complete: false });
     expect(calls).toBe(MAX_PAGES);
   });
@@ -171,7 +166,7 @@ describe("EnableBankingProvider", () => {
       new Response(JSON.stringify({ error: "ASPSP_RATE_LIMIT_EXCEEDED" }), { status: 429 }),
     ];
     const fakeFetch = (async () => responses.shift()) as unknown as typeof fetch;
-    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+    const provider = new EnableBankingProvider("app", privateKey, "https://eb.test", fakeFetch);
 
     const error = await provider.fetchTransactions("uid-1", "2026-10-01").catch((e) => e);
 
@@ -191,11 +186,11 @@ describe("EnableBankingProvider", () => {
   it("keeps the HTTP status when an error body is not JSON", async () => {
     const fakeFetch = (async () =>
       new Response("<html>Bad gateway</html>", { status: 502 })) as unknown as typeof fetch;
-    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+    const provider = new EnableBankingProvider("app", privateKey, "https://eb.test", fakeFetch);
     await expect(provider.fetchTransactions("uid-1", "2026-10-01")).rejects.toMatchObject({ status: 502 });
 
     const gone = (async () => new Response("Not Found", { status: 404 })) as unknown as typeof fetch;
-    await expect(new EnableBankingProvider("app", keyFile, "https://eb.test", gone).revoke("s")).resolves.toBeUndefined();
+    await expect(new EnableBankingProvider("app", privateKey, "https://eb.test", gone).revoke("s")).resolves.toBeUndefined();
   });
 
   it("sends PSU headers only when the user is present", async () => {
@@ -204,7 +199,7 @@ describe("EnableBankingProvider", () => {
       seen.push(init.headers as Record<string, string>);
       return new Response(JSON.stringify({ transactions: [], continuation_key: null }), { status: 200 });
     }) as unknown as typeof fetch;
-    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+    const provider = new EnableBankingProvider("app", privateKey, "https://eb.test", fakeFetch);
 
     await provider.fetchTransactions("uid-1", "2026-10-01");
     await provider.fetchTransactions("uid-1", "2026-10-01", {

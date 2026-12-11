@@ -1,21 +1,53 @@
 import express from "express";
 import request from "supertest";
-import type { Request } from "express";
-import { createBankRouter, computeDateFrom, carryOverAccountIds, psuFromRequest } from "../../src/banking/router";
+import { createBankRouter, computeDateFrom, carryOverAccountIds } from "../../src/banking/router";
 import { MockProvider } from "../../src/banking/providers/mock/MockProvider";
-import { BankProviderError } from "../../src/banking/providers/BankProvider";
+import { BankProvider, BankProviderError, PsuHeaders } from "../../src/banking/providers/BankProvider";
 
 const KEY = "test-key";
 const TOKEN_KEY = "token-key-for-tests";
 const NOW = new Date("2026-11-21T10:00:00Z");
 const OWNER = "google-sub-1";
+const REAL_OWNER = "google-sub-real";
 
-function makeApp({ provider = new MockProvider(), tokenKey = TOKEN_KEY, now = () => NOW } = {}) {
+type StartAuthParams = Parameters<BankProvider["startAuth"]>[0];
+
+function fakeRealBank(maxConsentSeconds = 90 * 86400) {
+  const bank = new MockProvider();
+  const startedAuths: StartAuthParams[] = [];
+  const psuSent: (PsuHeaders | undefined)[] = [];
+  const provider: BankProvider = {
+    id: "enablebanking",
+    listInstitutions: async (country) =>
+      (await bank.listInstitutions(country)).map((i) => ({ ...i, maxConsentSeconds })),
+    startAuth: async (params) => {
+      startedAuths.push(params);
+      return bank.startAuth(params);
+    },
+    completeAuth: (code) => bank.completeAuth(code),
+    fetchTransactions: (accountId, dateFrom, psu, localAccountId) => {
+      psuSent.push(psu);
+      return bank.fetchTransactions(accountId, dateFrom, psu, localAccountId);
+    },
+    revoke: (sessionId) => bank.revoke(sessionId),
+  };
+  return { provider, startedAuths, psuSent };
+}
+
+function makeApp({
+  provider = new MockProvider() as BankProvider,
+  realProvider = undefined as BankProvider | undefined,
+  realBankUsers = [REAL_OWNER],
+  tokenKey = TOKEN_KEY,
+  now = () => NOW,
+} = {}) {
   const app = express();
   app.use(express.json());
   app.use(
     createBankRouter({
-      provider,
+      mockProvider: provider,
+      realProvider,
+      realBankUsers,
       apiKey: KEY,
       tokenKey,
       redirectUrl: "https://configured.example/bank/callback",
@@ -32,10 +64,10 @@ const as = (r: request.Test, owner = OWNER) =>
 const pendingCookie = (res: request.Response) =>
   ([] as string[]).concat(res.headers["set-cookie"] ?? []).find((c) => c.startsWith("plenify_bank_pending="));
 
-async function start(app: express.Express, owner = OWNER) {
+async function start(app: express.Express, owner = OWNER, consentDays?: number) {
   const res = await as(request(app).post("/bank/connections"), owner)
     .set("x-plenify-origin", "http://localhost:3000")
-    .send({ institution: { name: "Demo Bank A", country: "XX" } });
+    .send({ institution: { name: "Demo Bank A", country: "XX" }, consentDays });
   const url = new URL(res.body.data.url);
   return {
     res,
@@ -85,7 +117,8 @@ describe("bank router: access", () => {
     const app = express();
     app.use(
       createBankRouter({
-        provider: new MockProvider(),
+        mockProvider: new MockProvider(),
+        realBankUsers: [],
         tokenKey: TOKEN_KEY,
         redirectUrl: "http://x",
         initialHistoryDays: 30,
@@ -101,6 +134,85 @@ describe("bank router: access", () => {
       .set("x-plenify-bank-key", KEY)
       .send({ institution: { name: "Demo Bank A", country: "XX" } });
     expect(res.status).toBe(401);
+  });
+});
+
+describe("bank router: provider selection", () => {
+  const providerFor = async (app: express.Express, owner: string) =>
+    (await as(request(app).get("/bank/institutions?country=XX"), owner)).body.data.provider;
+
+  it("gives an owner listed in REAL_BANK_USERS the real provider", async () => {
+    const app = makeApp({ realProvider: fakeRealBank().provider });
+    expect(await providerFor(app, REAL_OWNER)).toBe("enablebanking");
+  });
+
+  it("gives any other signed-in owner the mock", async () => {
+    const app = makeApp({ realProvider: fakeRealBank().provider });
+    expect(await providerFor(app, OWNER)).toBe("mock");
+  });
+
+  it("gives everyone the mock when the real provider's credentials are not set", async () => {
+    expect(await providerFor(makeApp(), REAL_OWNER)).toBe("mock");
+  });
+
+  it("requires an owner to list institutions", async () => {
+    const res = await request(makeApp()).get("/bank/institutions?country=XX").set("x-plenify-bank-key", KEY);
+    expect(res.status).toBe(401);
+  });
+
+  it("sends a listed owner's bank login to the configured redirect URL", async () => {
+    const realBank = fakeRealBank();
+    await start(makeApp({ realProvider: realBank.provider }), REAL_OWNER);
+    expect(realBank.startedAuths[0].redirectUrl).toBe("https://configured.example/bank/callback");
+  });
+
+  it("refuses to sync a real connection once its owner is no longer listed", async () => {
+    const realProvider = fakeRealBank().provider;
+    const { token, connection } = await connect(makeApp({ realProvider }), REAL_OWNER);
+    const res = await sync(
+      makeApp({ realProvider, realBankUsers: [] }),
+      { connections: [{ token, accounts: [{ id: connection.accounts[0].id }] }] },
+      REAL_OWNER
+    );
+    expect(res.body.data.accounts).toEqual([]);
+    expect(res.body.data.errors).toEqual([expect.objectContaining({ kind: "invalid_token" })]);
+  });
+});
+
+describe("bank router: consent duration", () => {
+  const DAY = 86400 * 1000;
+  const consentDaysSent = async (consentDays?: number) => {
+    const realBank = fakeRealBank(90 * 86400);
+    const res = (await start(makeApp({ realProvider: realBank.provider }), REAL_OWNER, consentDays)).res;
+    expect(res.status).toBe(200);
+    return (realBank.startedAuths[0].validUntil.getTime() - NOW.getTime()) / DAY;
+  };
+
+  it("defaults to the bank's maximum, without ever exceeding it", async () => {
+    const days = await consentDaysSent();
+    expect(days).toBeLessThanOrEqual(90);
+    expect(days).toBeGreaterThan(89.99);
+  });
+
+  it("honours a shorter choice", async () => {
+    const days = await consentDaysSent(30);
+    expect(days).toBeLessThanOrEqual(30);
+    expect(days).toBeGreaterThan(29.99);
+  });
+
+  it("caps a longer choice at the bank's maximum", async () => {
+    expect(await consentDaysSent(400)).toBeLessThanOrEqual(90);
+  });
+
+  it("refuses a duration that is not a positive whole number of days", async () => {
+    const app = makeApp({ realProvider: fakeRealBank().provider });
+    for (const consentDays of [0, -5, 2.5, "30"]) {
+      const res = await as(request(app).post("/bank/connections"), REAL_OWNER).send({
+        institution: { name: "Demo Bank A", country: "XX" },
+        consentDays,
+      });
+      expect(res.status).toBe(400);
+    }
   });
 });
 
@@ -255,7 +367,7 @@ describe("bank router: sync", () => {
 
   it("reports an expired consent as needing renewal instead of calling the bank", async () => {
     const { token, connection } = await connect(makeApp());
-    const later = new Date(NOW.getTime() + 200 * 86400 * 1000);
+    const later = new Date(NOW.getTime() + 5 * 365 * 86400 * 1000);
     const res = await sync(makeApp({ now: () => later }), request1(token, connection.accounts[0].id));
     expect(res.body.data.accounts).toEqual([]);
     expect(res.body.data.errors).toEqual([
@@ -331,21 +443,31 @@ describe("bank router: sync", () => {
   });
 });
 
-describe("psuFromRequest", () => {
-  const req = (h: Record<string, string>) => ({ header: (n: string) => h[n] }) as unknown as Request;
+describe("bank router: PSU headers", () => {
+  const syncAsRealOwner = async (headers: Record<string, string>) => {
+    const realBank = fakeRealBank();
+    const app = makeApp({ realProvider: realBank.provider });
+    const { token, connection } = await connect(app, REAL_OWNER);
+    let r = as(request(app).post("/bank/sync"), REAL_OWNER);
+    for (const [name, value] of Object.entries(headers)) r = r.set(name, value);
+    await r.send({ connections: [{ token, accounts: [{ id: connection.accounts[0].id }] }] });
+    return realBank.psuSent;
+  };
 
-  it("maps the proxy's headers to PSU headers when the user is present", () => {
+  it("sends the user's PSU headers on every fetch", async () => {
     expect(
-      psuFromRequest(req({
+      await syncAsRealOwner({
         "x-plenify-psu-ip-address": "203.0.113.7",
         "x-plenify-psu-user-agent": "Mozilla/5.0",
         "x-plenify-psu-accept-language": "en",
-      }))
-    ).toEqual({ "Psu-Ip-Address": "203.0.113.7", "Psu-User-Agent": "Mozilla/5.0", "Psu-Accept-Language": "en" });
+      })
+    ).toEqual([{ "Psu-Ip-Address": "203.0.113.7", "Psu-User-Agent": "Mozilla/5.0", "Psu-Accept-Language": "en" }]);
   });
 
-  it("treats the fetch as unattended without IP and user agent", () => {
-    expect(psuFromRequest(req({ "x-plenify-psu-user-agent": "Mozilla/5.0" }))).toBeUndefined();
+  it("leaves the IP header out when the IP is unknown, and still sends the others", async () => {
+    expect(await syncAsRealOwner({ "x-plenify-psu-user-agent": "Mozilla/5.0" })).toEqual([
+      { "Psu-User-Agent": "Mozilla/5.0" },
+    ]);
   });
 });
 

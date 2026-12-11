@@ -12,8 +12,6 @@ export default [
   "app/admin/upload/model/reviewQueue.ts",
   "app/admin/upload/model/uploadDraft.ts",
   "app/admin/upload/page.tsx",
-  "app/api/bank/*/route.ts",
-  "app/bank/callback/page.tsx",
   "app/bank/connections/page.tsx",
   "app/bank/layout.tsx",
   "app/bank/lib/categorize.ts",
