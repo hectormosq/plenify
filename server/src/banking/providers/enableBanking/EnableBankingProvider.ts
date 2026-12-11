@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { BankProvider, PsuHeaders } from "../BankProvider.js";
+import { BankProvider, BankProviderError, FetchedTransactions, PsuHeaders } from "../BankProvider.js";
 import {
   CompletedAuth,
   Institution,
@@ -22,6 +22,10 @@ export class EnableBankingError extends Error {
     super(message);
   }
 }
+
+const isRateLimit = (e: unknown) =>
+  e instanceof EnableBankingError &&
+  (e.status === 429 || JSON.stringify(e.body ?? "").includes("RATE_LIMIT"));
 
 export class EnableBankingProvider implements BankProvider {
   readonly id = "enablebanking";
@@ -130,37 +134,35 @@ export class EnableBankingProvider implements BankProvider {
     dateFrom: string,
     psu?: PsuHeaders,
     localAccountId = accountId
-  ): Promise<NormalizedTransaction[]> {
+  ): Promise<FetchedTransactions> {
     const all: EbTransaction[] = [];
+    const booked = () => mapTransactions(localAccountId, all).filter((t) => t.status === "booked");
     let continuationKey: string | null | undefined;
     let page = 0;
     do {
       const params = new URLSearchParams({ date_from: dateFrom });
       if (continuationKey) params.set("continuation_key", continuationKey);
-      const res = await this.request<{
-        transactions: EbTransaction[];
-        continuation_key?: string | null;
-      }>(
-        "GET",
-        `/accounts/${encodeURIComponent(accountId)}/transactions?${params}`,
-        undefined,
-        psu
-      );
-      all.push(...res.transactions);
-      continuationKey = res.continuation_key;
+      try {
+        const res = await this.request<{
+          transactions: EbTransaction[];
+          continuation_key?: string | null;
+        }>(
+          "GET",
+          `/accounts/${encodeURIComponent(accountId)}/transactions?${params}`,
+          undefined,
+          psu
+        );
+        all.push(...res.transactions);
+        continuationKey = res.continuation_key;
+      } catch (e) {
+        const kind = isRateLimit(e) ? "rate_limited" : "other";
+        if (!all.length && kind === "other") throw e;
+        throw new BankProviderError(e instanceof Error ? e.message : "Fetching transactions failed", kind, booked());
+      }
       page++;
     } while (continuationKey && page < MAX_PAGES);
 
-    // Returning a partial list would advance the browser's cursor past the
-    // pages never fetched, so fail this account loudly instead.
-    if (continuationKey) {
-      throw new EnableBankingError(
-        `Stopped after ${MAX_PAGES} pages of transactions; lower BANK_INITIAL_HISTORY_DAYS and sync again`,
-        0
-      );
-    }
-
-    return mapTransactions(localAccountId, all).filter((t) => t.status === "booked");
+    return { transactions: booked(), complete: !continuationKey };
   }
 
   async revoke(sessionId: string): Promise<void> {

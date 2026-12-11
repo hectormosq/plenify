@@ -30,6 +30,7 @@ import {
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { plenifyService } from "../../services";
 import { signIn, signOut, useSession } from "next-auth/react";
+import BankSyncIndicator from "../../bank/components/BankSyncIndicator";
 
 const darkTheme = createTheme({
   palette: {
@@ -130,6 +131,9 @@ export default function Header() {
       >
         <MenuIcon />
       </IconButton>
+      <Box sx={{ display: { sm: "none" } }}>
+        <BankSyncIndicator />
+      </Box>
 
       <Box
         sx={{
@@ -165,6 +169,7 @@ export default function Header() {
           </ul>
         </nav>
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <BankSyncIndicator />
           {/* Settings Menu */}
           <IconButton
             onClick={handleSettingsMenuClick}

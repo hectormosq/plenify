@@ -30,14 +30,14 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <SessionProvider>
-          <Header />
-          <main>
-            <PlenifyContext.Provider value={actor}>
+          <PlenifyContext.Provider value={actor}>
+            <Header />
+            <main>
               <LocalizationProvider dateAdapter={AdapterDayjs}>
                 {children}
               </LocalizationProvider>
-            </PlenifyContext.Provider>
-          </main>
+            </main>
+          </PlenifyContext.Provider>
         </SessionProvider>
         <SpeedInsights />
       </body>

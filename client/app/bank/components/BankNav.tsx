@@ -17,7 +17,7 @@ const LINKS = [
 
 export default function BankNav() {
   const pathname = usePathname();
-  const { syncBanks, bankSyncing, bankSync, idle } = usePlenifyState();
+  const { syncBanks, bankSyncing, bankSync } = usePlenifyState();
 
   return (
     <div className={classes.navWrapper}>
@@ -41,7 +41,6 @@ export default function BankNav() {
         <Button
           variant="outlined"
           size="small"
-          disabled={!idle || bankSyncing}
           onClick={syncBanks}
           startIcon={bankSyncing ? <CircularProgress size={14} /> : <RefreshIcon />}
         >
@@ -53,9 +52,9 @@ export default function BankNav() {
           {bankSync.failure}
         </div>
       )}
-      {bankSync && bankSync.errors.length > 0 && (
+      {bankSync && bankSync.notices.length > 0 && (
         <div className={classes.warning} role="status">
-          {bankSync.errors.map((e, i) => (
+          {bankSync.notices.map((e, i) => (
             <div key={`${e.connectionId}-${e.accountId}-${i}`}>
               {e.message} (<Link href="/bank/connections">connections</Link>)
             </div>

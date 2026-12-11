@@ -46,11 +46,11 @@ function Callback() {
   useEffect(() => {
     if (phase !== "syncing") return;
     if (bankSyncing) sawSyncing.current = true;
-    else if (sawSyncing.current && idle) {
+    else if (sawSyncing.current) {
       if (bankSync?.failure) setError(bankSync.failure);
       else router.replace("/transaction-list");
     }
-  }, [phase, bankSyncing, bankSync, idle, router]);
+  }, [phase, bankSyncing, bankSync, router]);
 
   useEffect(() => {
     if (idle) setStoreReady(true);
@@ -71,7 +71,6 @@ function Callback() {
       <div className={classes.card}>
         <ChooseAccounts
           connection={completed.connection}
-          busy={!idle}
           onConfirm={(choices) => {
             setPhase("syncing");
             bankAccountsChosen({ connection: completed.connection, choices });

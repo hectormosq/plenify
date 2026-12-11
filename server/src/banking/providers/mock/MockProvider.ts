@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { BankProvider } from "../BankProvider.js";
+import { BankProvider, FetchedTransactions } from "../BankProvider.js";
 import {
   BankAccountKind,
   CompletedAuth,
@@ -97,7 +97,7 @@ export class MockProvider implements BankProvider {
     dateFrom: string,
     _psu?: unknown,
     localAccountId = accountId
-  ): Promise<NormalizedTransaction[]> {
+  ): Promise<FetchedTransactions> {
     const out: NormalizedTransaction[] = [];
     const start = new Date(`${dateFrom}T00:00:00Z`);
     const today = new Date();
@@ -129,7 +129,7 @@ export class MockProvider implements BankProvider {
         });
       });
     }
-    return out;
+    return { transactions: out, complete: true };
   }
 
   async revoke(_sessionId?: string): Promise<void> {}

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { signEnableBankingJwt } from "../../src/banking/providers/enableBanking/jwt";
 import { mapAccount, mapTransactions, maskIban } from "../../src/banking/providers/enableBanking/mapper";
+import { BankProviderError } from "../../src/banking/providers/BankProvider";
 import { EnableBankingProvider, MAX_PAGES } from "../../src/banking/providers/enableBanking/EnableBankingProvider";
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
@@ -115,8 +116,9 @@ describe("EnableBankingProvider", () => {
     }) as unknown as typeof fetch;
 
     const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
-    const txs = await provider.fetchTransactions("uid-1", "2026-10-01");
+    const { transactions: txs, complete } = await provider.fetchTransactions("uid-1", "2026-10-01");
     expect(txs.map((t) => t.externalId)).toEqual(["1"]);
+    expect(complete).toBe(true);
     expect(urls[0]).toBe("https://eb.test/accounts/uid-1/transactions?date_from=2026-10-01");
     expect(urls[1]).toContain("continuation_key=next");
   });
@@ -133,22 +135,49 @@ describe("EnableBankingProvider", () => {
         { status: 200 }
       )) as unknown as typeof fetch;
     const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
-    const [viaOld] = await provider.fetchTransactions("old-uid", "2026-10-01");
-    const [viaNew] = await provider.fetchTransactions("new-uid", "2026-10-01", undefined, "old-uid");
+    const {
+      transactions: [viaOld],
+    } = await provider.fetchTransactions("old-uid", "2026-10-01");
+    const {
+      transactions: [viaNew],
+    } = await provider.fetchTransactions("new-uid", "2026-10-01", undefined, "old-uid");
     expect(viaNew.accountId).toBe("old-uid");
     // Hash-based ids stay identical, so a reconnect doesn't duplicate rows.
     expect(viaNew.externalId).toBe(viaOld.externalId);
   });
 
-  it("fails instead of returning a partial history when pages never end", async () => {
+  it("flags the history as incomplete when pages never end", async () => {
     let calls = 0;
     const endless = (async () => {
       calls++;
       return new Response(JSON.stringify({ transactions: [], continuation_key: "more" }), { status: 200 });
     }) as unknown as typeof fetch;
     const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", endless);
-    await expect(provider.fetchTransactions("uid-1", "2026-10-01")).rejects.toThrow(/Stopped after/);
+    await expect(provider.fetchTransactions("uid-1", "2026-10-01")).resolves.toMatchObject({ complete: false });
     expect(calls).toBe(MAX_PAGES);
+  });
+
+  it("classifies a 429 as rate_limited and keeps the pages that arrived before it", async () => {
+    const responses = [
+      new Response(
+        JSON.stringify({
+          transactions: [
+            { entry_reference: "1", transaction_amount: { amount: "10", currency: "EUR" }, credit_debit_indicator: "DBIT", status: "BOOK", booking_date: "2026-11-01" },
+          ],
+          continuation_key: "next",
+        }),
+        { status: 200 }
+      ),
+      new Response(JSON.stringify({ error: "ASPSP_RATE_LIMIT_EXCEEDED" }), { status: 429 }),
+    ];
+    const fakeFetch = (async () => responses.shift()) as unknown as typeof fetch;
+    const provider = new EnableBankingProvider("app", keyFile, "https://eb.test", fakeFetch);
+
+    const error = await provider.fetchTransactions("uid-1", "2026-10-01").catch((e) => e);
+
+    expect(error).toBeInstanceOf(BankProviderError);
+    expect(error).toMatchObject({ kind: "rate_limited" });
+    expect(error.partial.map((t: { externalId: string }) => t.externalId)).toEqual(["1"]);
   });
 
   it("never uses transaction_id as the dedupe key", () => {

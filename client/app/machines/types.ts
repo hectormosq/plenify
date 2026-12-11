@@ -10,6 +10,9 @@ export interface WithDefaultControllerState {
   activeToDate?: string;
   selectedTransactionId?: string;
   bankSync?: BankSyncSummary;
+  bankSyncAgain?: boolean;
+  bankDataVersion?: number;
+  shownBankDataVersion?: number;
 }
 
 export interface WithCategories {
@@ -100,5 +103,6 @@ export type ControllerEvent =
   | {
       type: "SYNC_BANKS";
     }
+  | { type: "STORE_READY" }
   | ({ type: "BANK_ACCOUNTS_CHOSEN" } & ChosenBankAccounts)
   | ({ type: "BANK_SOURCE_REENABLED" } & ReenabledBankSource);

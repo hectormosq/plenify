@@ -487,6 +487,38 @@ describe("Sync cursor and request", () => {
     expect(novemberTransactions(service)).toHaveLength(3);
   });
 
+  it("keeps what arrived for every account when one of them comes back incomplete", () => {
+    const service = makeService();
+    applyDefaultChoices(service, { ...connection, accounts: [...connection.accounts, savings] }, NOW);
+
+    applySync(
+      service,
+      {
+        syncedAt: new Date(NOW).toISOString(),
+        accounts: [
+          { connectionId: "conn-1", accountId: "acc-1", transactions: [tx({ bookingDate: "2026-11-12" })], complete: true },
+          {
+            connectionId: "conn-1",
+            accountId: "acc-2",
+            transactions: [tx({ externalId: "s1", accountId: "acc-2", bookingDate: "2026-11-14" })],
+            complete: false,
+          },
+        ],
+        errors: [{ connectionId: "conn-1", accountId: "acc-2", kind: "rate_limited", message: "Too many requests" }],
+      },
+      NOW
+    );
+
+    expect(novemberTransactions(service).map((t) => t.account).sort()).toEqual([
+      "Demo Bank A · Cuenta corriente",
+      "Demo Bank A · Vault",
+    ]);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
+      { id: "acc-1", since: "2026-11-12" },
+      { id: "acc-2" },
+    ]);
+  });
+
   it("pending rows neither create Transactions nor move the cursor", () => {
     const service = makeService();
     applyDefaultChoices(service, connection, NOW);
