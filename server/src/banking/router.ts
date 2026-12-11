@@ -13,10 +13,11 @@ import {
   SyncError,
 } from "./types.js";
 
-const DAY_MS = 86400 * 1000;
+const DAY_SECONDS = 86400;
+const DAY_MS = DAY_SECONDS * 1000;
 /** Re-fetch this many days before the last known booking to catch late entries. */
 export const OVERLAP_DAYS = 7;
-const DEFAULT_CONSENT_SECONDS = 180 * 86400;
+const DEFAULT_CONSENT_SECONDS = 180 * DAY_SECONDS;
 
 export const PENDING_COOKIE = "plenify_bank_pending";
 const PENDING_TTL_SECONDS = 30 * 60;
@@ -24,6 +25,7 @@ const PENDING_TTL_SECONDS = 30 * 60;
 interface PendingAuth {
   state: string;
   owner: string;
+  provider: string;
   institution: Pick<Institution, "name" | "country">;
   expires: number;
 }
@@ -122,13 +124,18 @@ function redirectUrlFor(req: Request, provider: BankProvider, configured: string
   return configured;
 }
 
-const DAY_SECONDS = 86400;
 const CONSENT_MARGIN_SECONDS = 60;
 
-const isConsentDays = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value > 0;
+type ParsedConsentDays = { valid: true; days?: number } | { valid: false };
 
-export function consentSecondsFor(institution: Institution, consentDays?: number): number {
+const parseConsentDays = (value: unknown): ParsedConsentDays => {
+  if (value === undefined || value === null) return { valid: true };
+  return typeof value === "number" && Number.isInteger(value) && value > 0
+    ? { valid: true, days: value }
+    : { valid: false };
+};
+
+function consentSecondsFor(institution: Institution, consentDays?: number): number {
   const bankMaximum = institution.maxConsentSeconds ?? DEFAULT_CONSENT_SECONDS;
   return consentDays === undefined ? bankMaximum : Math.min(consentDays * DAY_SECONDS, bankMaximum);
 }
@@ -174,8 +181,8 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         res.status(400).json({ error: "institution.name and institution.country are required" });
         return;
       }
-      const consentDays: unknown = req.body?.consentDays;
-      if (consentDays !== undefined && consentDays !== null && !isConsentDays(consentDays)) {
+      const consentDays = parseConsentDays(req.body?.consentDays);
+      if (!consentDays.valid) {
         res.status(400).json({ error: "consentDays must be a positive whole number" });
         return;
       }
@@ -187,12 +194,13 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         res.status(404).json({ error: "Unknown institution" });
         return;
       }
-      const consentSeconds = consentSecondsFor(institution, consentDays ?? undefined);
+      const consentSeconds = consentSecondsFor(institution, consentDays.days);
       const validUntil = new Date(now().getTime() + (consentSeconds - CONSENT_MARGIN_SECONDS) * 1000);
       const state = crypto.randomUUID();
       const pending: PendingAuth = {
         state,
         owner: ownerOf(req),
+        provider: provider.id,
         institution: { name, country },
         expires: now().getTime() + PENDING_TTL_SECONDS * 1000,
       };
@@ -229,6 +237,7 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         !pending ||
         pending.state !== state ||
         pending.owner !== owner ||
+        pending.provider !== provider.id ||
         pending.expires < now().getTime()
       ) {
         res.status(400).json({ error: "Unknown or expired authorization state" });

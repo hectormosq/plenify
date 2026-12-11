@@ -166,6 +166,15 @@ describe("bank router: provider selection", () => {
     expect(realBank.startedAuths[0].redirectUrl).toBe("https://configured.example/bank/callback");
   });
 
+  it("refuses to finish a connection with a provider other than the one that started it", async () => {
+    const realProvider = fakeRealBank().provider;
+    const { cookie, code, state } = await start(makeApp({ realProvider }), REAL_OWNER);
+    const res = await as(request(makeApp({ realProvider, realBankUsers: [] })).post("/bank/connections/complete"), REAL_OWNER)
+      .set("Cookie", cookie)
+      .send({ code, state });
+    expect(res.status).toBe(400);
+  });
+
   it("refuses to sync a real connection once its owner is no longer listed", async () => {
     const realProvider = fakeRealBank().provider;
     const { token, connection } = await connect(makeApp({ realProvider }), REAL_OWNER);

@@ -11,7 +11,7 @@ import ChooseAccounts from "../components/ChooseAccounts";
 import { CONTROL_PANEL_LINKING_GUIDE, needsControlPanelLinking } from "../lib/controlPanelLinking";
 import classes from "../bank.module.scss";
 
-type Phase = "completing" | "choosing" | "syncing" | "unlinked";
+type Phase = "completing" | "choosing" | "syncing" | "noAccounts";
 
 function Callback() {
   const params = useSearchParams();
@@ -39,7 +39,7 @@ function Callback() {
       .then(async (result) => {
         if (needsControlPanelLinking(result.connection)) {
           setCompleted(result);
-          setPhase("unlinked");
+          setPhase("noAccounts");
           return;
         }
         await saveConnectionToken(result);
@@ -72,7 +72,7 @@ function Callback() {
       </div>
     );
   }
-  if (phase === "unlinked" && completed) {
+  if (phase === "noAccounts" && completed) {
     return (
       <div className={`${classes.card} ${classes.empty}`}>
         <p className={classes.negative}>{completed.connection.institution.name} returned no accounts.</p>

@@ -107,7 +107,9 @@ Preview never gets the Enable Banking credentials or `REAL_BANK_USERS`, so every
 there is on the mock. To try bank sync on a Preview, give Preview its **own**
 `BANK_API_KEY` and `BANK_TOKEN_KEY` (different values from Production, so a Preview
 token is useless in Production), plus `BANK_ENABLED=true` and `BANK_API_URL` on the
-client. The mock sends the browser back to whatever origin started the connection,
+client. Each Preview deployment has its own URL, so point `BANK_API_URL` at the server's
+stable branch alias (shown under *Domains* on the server's Preview deployment) for that
+branch, using the branch-specific variable option. The mock sends the browser back to whatever origin started the connection,
 so no redirect URL is needed.
 
 ## 4. Connect your bank on Production
@@ -169,4 +171,4 @@ This uses the bank's daily request allowance and the data of your real profile a
 | "… returned no accounts" | Link the accounts in the Control Panel ([step 1](#1-link-your-accounts-in-the-enable-banking-control-panel)), then connect again. |
 | "The bank allows no more requests today" | Banks limit fetches per account and day; the next Sync after the limit resets catches up. |
 | "Only part of this account's history arrived" | Some banks only give 90 days without re-authentication; keep `BANK_INITIAL_HISTORY_DAYS` at 90 or lower. |
-| A connection shows "Access expired" | Connect the bank again; consent lasts at most what the bank allows. |
+| A connection shows "Access expired" | Connect the bank again; access lasts at most what the bank allows. |
