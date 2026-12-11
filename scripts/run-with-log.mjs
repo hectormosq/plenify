@@ -9,7 +9,7 @@ const quoteIfSpaced = (arg) => (/\s/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"`
 const command = process.argv.slice(2).map(quoteIfSpaced).join(" ");
 const today = new Date().toISOString().slice(0, 10);
 mkdirSync(LOG_DIR, { recursive: true });
-const logPath = path.join(LOG_DIR, `dev-${today}.log`);
+const logPath = path.join(LOG_DIR, `${process.env.DEV_LOG_NAME ?? "dev"}-${today}.log`);
 const log = createWriteStream(logPath, { flags: "a" });
 log.write(`\n===== ${new Date().toISOString()} ${command}\n`);
 console.log(`Logging to ${logPath}`);

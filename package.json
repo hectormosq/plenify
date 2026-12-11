@@ -24,6 +24,7 @@
     "dev:client:macos": "cd client && npm i && export NEXT_PUBLIC_API_URL=http://localhost:3200 && npm run dev",
     "dev:client:windows": "cd client && npm i && set \"NEXT_PUBLIC_API_URL=http://localhost:3200\" && npm run dev",
     "dev:server": "cd server && npm i && npm run dev",
+    "dev:sandbox": "node scripts/dev-sandbox.mjs",
     "start": "concurrently -n \"client,server\" -c \"bgMagenta,bgCyan\" \"npm run start:client\" \"npm run start:server\"",
     "start:client": "cd client && npm i && npm run start",
     "start:server": "cd server && npm i && npm run start"

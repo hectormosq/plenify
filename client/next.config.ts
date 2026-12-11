@@ -8,6 +8,7 @@ const apiUrl = () =>
   LOCAL_API_URL;
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   async redirects() {
     return [
       {

@@ -4,7 +4,7 @@ import accountRoutes from "./routes/admin.js";
 import categoriesRoutes from "./routes/categories.js";
 import { bankingEnabled, bankRouter } from "./banking/index.js";
 
-const port = 3200;
+const port = Number(process.env.PORT ?? 3200);
 
 const app = express();
 
