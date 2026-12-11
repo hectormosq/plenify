@@ -105,15 +105,17 @@ export const machine = setup({
         reenableSource(plenifyService, event.sourceId, event.choice);
       }
     },
+    restoreLastBankSync: assign({
+      bankSync: ({ context }) => context.bankSync ?? lastBankSync.read(),
+    }),
     recordBankSync: assign({
       bankSync: ({ event }) => (event as unknown as { output: BankSyncSummary }).output,
       bankDataVersion: ({ context }) => (context.bankDataVersion ?? 0) + 1,
     }),
     recordBankSyncFailure: assign({
-      bankSync: ({ context, event }) => ({
+      bankSync: ({ event }) => ({
         syncedAt: Date.now(),
         created: 0,
-        connectionCount: context.bankSync?.connectionCount ?? 0,
         notices: [],
         failure: errorMessage((event as unknown as { error: unknown }).error),
       }),
@@ -397,8 +399,12 @@ export const machine = setup({
         waitingForStore: {
           on: {
             STORE_READY: [
-              { guard: () => isBankSyncStale(lastBankSync.read()), target: "syncing" },
-              { target: "idle" },
+              {
+                guard: () => isBankSyncStale(lastBankSync.read()?.syncedAt),
+                target: "syncing",
+                actions: "restoreLastBankSync",
+              },
+              { target: "idle", actions: "restoreLastBankSync" },
             ],
           },
         },

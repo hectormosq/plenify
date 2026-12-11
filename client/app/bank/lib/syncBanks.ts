@@ -17,7 +17,6 @@ export type BankNotice = BankSyncError;
 export interface BankSyncSummary {
   syncedAt: number;
   created: number;
-  connectionCount: number;
   notices: BankNotice[];
   failure?: string;
 }
@@ -52,9 +51,9 @@ export async function syncBanks(service: PlenifyService): Promise<BankSyncSummar
       })),
   ];
   const recordSyncAndSummarize = (created: number, notices: BankNotice[]): BankSyncSummary => {
-    const syncedAt = Date.now();
-    lastBankSync.write(syncedAt);
-    return { syncedAt, created, connectionCount: tokens.length, notices };
+    const summary = { syncedAt: Date.now(), created, notices };
+    lastBankSync.write(summary);
+    return summary;
   };
   if (!request.connections.length) return recordSyncAndSummarize(0, preparationNotices);
   const response = await bankApi.sync(request);

@@ -1,14 +1,26 @@
-const KEY = "plenify.bank.lastSyncAt";
+import type { BankSyncSummary } from "./syncBanks";
+
+const KEY = "plenify.bank.lastSync";
 const SYNC_ON_OPEN_AFTER_MS = 60 * 60 * 1000;
 
+const isSummary = (value: unknown): value is BankSyncSummary =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as BankSyncSummary).syncedAt === "number" &&
+  Array.isArray((value as BankSyncSummary).notices);
+
 export const lastBankSync = {
-  read(): number | undefined {
+  read(): BankSyncSummary | undefined {
     if (typeof localStorage === "undefined") return undefined;
-    const value = Number(localStorage.getItem(KEY));
-    return Number.isFinite(value) && value > 0 ? value : undefined;
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+      return isSummary(value) ? value : undefined;
+    } catch {
+      return undefined;
+    }
   },
-  write(syncedAt: number) {
-    if (typeof localStorage !== "undefined") localStorage.setItem(KEY, String(syncedAt));
+  write(summary: BankSyncSummary) {
+    if (typeof localStorage !== "undefined") localStorage.setItem(KEY, JSON.stringify(summary));
   },
 };
 

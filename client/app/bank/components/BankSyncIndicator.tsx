@@ -8,25 +8,23 @@ import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import { tokenStore } from "../lib/tokenStore";
-import { lastBankSync } from "../lib/lastBankSync";
 
 dayjs.extend(relativeTime);
 
 export default function BankSyncIndicator() {
   const { bankSyncing, bankSync } = usePlenifyState();
-  const [storedConnectionCount, setStoredConnectionCount] = useState(0);
-  const [lastSyncAt, setLastSyncAt] = useState<number>();
+  const [connectionCount, setConnectionCount] = useState(0);
 
   useEffect(() => {
     tokenStore
       .list()
-      .then((tokens) => setStoredConnectionCount(tokens.length))
-      .catch(() => setStoredConnectionCount(0));
-    setLastSyncAt(bankSync?.syncedAt ?? lastBankSync.read());
-  }, [bankSync]);
+      .then((tokens) => setConnectionCount(tokens.length))
+      .catch(() => setConnectionCount(0));
+  }, [bankSync, bankSyncing]);
 
-  const connectionCount = bankSync?.connectionCount ?? storedConnectionCount;
   if (!connectionCount && !bankSyncing) return null;
+
+  const lastSyncAt = bankSync?.syncedAt;
 
   const noticeCount = (bankSync?.notices.length ?? 0) + (bankSync?.failure ? 1 : 0);
   const shortLabel = bankSyncing ? "Syncing…" : lastSyncAt ? dayjs(lastSyncAt).fromNow() : "Not synced";
