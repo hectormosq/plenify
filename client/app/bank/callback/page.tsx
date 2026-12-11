@@ -6,20 +6,21 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Loader from "@app/components/loader";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import { bankApi } from "../lib/api";
-import { CompletedBankConnection } from "../lib/syncBanks";
+import { CompletedBankConnection, saveConnectionToken } from "../lib/syncBanks";
+import ChooseAccounts from "../components/ChooseAccounts";
 import classes from "../bank.module.scss";
 
-type Phase = "completing" | "saving" | "syncing";
+type Phase = "completing" | "choosing" | "syncing";
 
-/** The bank redirects here after login with ?code=…&state=… (or ?error=…). */
 function Callback() {
   const params = useSearchParams();
   const router = useRouter();
-  const { idle, bankSyncing, bankSync, bankConnected } = usePlenifyState();
+  const { idle, bankSyncing, bankSync, bankAccountsChosen } = usePlenifyState();
   const [error, setError] = useState<string>();
   const [phase, setPhase] = useState<Phase>("completing");
   const [completed, setCompleted] = useState<CompletedBankConnection>();
   const started = useRef(false);
+  const [storeReady, setStoreReady] = useState(false);
   const sawSyncing = useRef(false);
 
   useEffect(() => {
@@ -34,18 +35,13 @@ function Callback() {
     }
     bankApi
       .completeConnection(code, state)
-      .then((result) => {
+      .then(async (result) => {
+        await saveConnectionToken(result);
         setCompleted(result);
-        setPhase("saving");
+        setPhase("choosing");
       })
       .catch((e) => setError(e.message));
   }, [params]);
-
-  useEffect(() => {
-    if (phase !== "saving" || !completed || !idle) return;
-    setPhase("syncing");
-    bankConnected(completed);
-  }, [phase, completed, idle, bankConnected]);
 
   useEffect(() => {
     if (phase !== "syncing") return;
@@ -55,6 +51,10 @@ function Callback() {
       else router.replace("/transaction-list");
     }
   }, [phase, bankSyncing, bankSync, idle, router]);
+
+  useEffect(() => {
+    if (idle) setStoreReady(true);
+  }, [idle]);
 
   if (error) {
     return (
@@ -66,11 +66,29 @@ function Callback() {
       </div>
     );
   }
+  if (phase === "choosing" && completed && storeReady) {
+    return (
+      <div className={classes.card}>
+        <ChooseAccounts
+          connection={completed.connection}
+          busy={!idle}
+          onConfirm={(choices) => {
+            setPhase("syncing");
+            bankAccountsChosen({ connection: completed.connection, choices });
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <div className={`${classes.card} ${classes.empty}`}>
       <Loader />
       <p>
-        {phase === "completing" ? "Finishing the bank connection…" : "Bank connected. Downloading transactions…"}
+        {phase === "completing"
+          ? "Finishing the bank connection…"
+          : phase === "choosing"
+            ? "Bank connected. Loading your Accounts…"
+            : "Bank connected. Downloading transactions…"}
       </p>
     </div>
   );

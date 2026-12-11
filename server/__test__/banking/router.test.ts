@@ -153,6 +153,17 @@ describe("bank router: connecting", () => {
     expect(res.status).toBe(400);
   });
 
+  it("the callback proposes every returned account with a suggested kind", async () => {
+    const app = makeApp();
+    const { cookie, code, state } = await start(app);
+    const res = await as(request(app).post("/bank/connections/complete"))
+      .set("Cookie", cookie)
+      .send({ code, state });
+
+    const kinds = res.body.data.connection.accounts.map((a: { kind: string }) => a.kind);
+    expect(kinds).toEqual(["Current", "Savings", "Card"]);
+  });
+
   it("the callback returns a token and the public connection, with match keys but no session", async () => {
     const app = makeApp();
     const { cookie, code, state } = await start(app);

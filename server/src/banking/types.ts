@@ -13,6 +13,8 @@ export interface Institution {
   maxConsentSeconds?: number;
 }
 
+export type BankAccountKind = "Current" | "Card" | "Savings";
+
 export interface BankAccount {
   /**
    * Stable account id: the browser keys transactions and its sync cursor on it.
@@ -31,6 +33,7 @@ export interface BankAccount {
   ibanMasked?: string;
   currency: string;
   institution: string;
+  kind?: BankAccountKind;
 }
 
 export type TransactionStatus = "booked" | "pending";

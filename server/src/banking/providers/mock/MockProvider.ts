@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { BankProvider } from "../BankProvider.js";
 import {
+  BankAccountKind,
   CompletedAuth,
   Institution,
   NormalizedTransaction,
@@ -33,7 +34,18 @@ const TEMPLATES: Template[] = [
   { description: "RESTAURANTE LA PLAZA", counterparty: "Restaurante La Plaza", amount: [-20, -60], weekday: 5 },
   { description: "PARKING CENTRO", counterparty: "Parking Centro", amount: [-3, -9], days: [7, 14, 21] },
   { description: "TRANSFERENCIA BIZUM AMIGO", counterparty: "Amigo Demo", amount: [10, 30], days: [15] },
+  { description: "TRASPASO A AHORRO", counterparty: "Demo Bank", amount: [200, 200], days: [2] },
 ];
+
+const MOCK_ACCOUNTS: { suffix: string; label: string; kind: BankAccountKind; templates: number[] }[] = [
+  { suffix: "current", label: "Cuenta corriente", kind: "Current", templates: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { suffix: "savings", label: "Savings vault", kind: "Savings", templates: [10] },
+  { suffix: "card", label: "Card", kind: "Card", templates: [4, 7] },
+];
+
+function templatesFor(accountId: string): number[] {
+  return MOCK_ACCOUNTS.find(({ suffix }) => accountId.endsWith(`-${suffix}`))?.templates ?? MOCK_ACCOUNTS[0].templates;
+}
 
 function seeded(seed: string) {
   let i = 0;
@@ -68,16 +80,15 @@ export class MockProvider implements BankProvider {
     return {
       sessionId: `mock-session-${slug}-${Date.now()}`,
       validUntil,
-      accounts: [
-        {
-          id: `mock-${slug}-current`,
-          matchKey: `mock-hash-${slug}-current`,
-          name: `${institution} · Cuenta corriente`,
-          ibanMasked: "•••• 0001",
-          currency: "EUR",
-          institution,
-        },
-      ],
+      accounts: MOCK_ACCOUNTS.map(({ suffix, label, kind }, i) => ({
+        id: `mock-${slug}-${suffix}`,
+        matchKey: `mock-hash-${slug}-${suffix}`,
+        name: `${institution} · ${label}`,
+        ibanMasked: `•••• 000${i + 1}`,
+        currency: "EUR",
+        institution,
+        kind,
+      })),
     };
   }
 
@@ -96,7 +107,9 @@ export class MockProvider implements BankProvider {
       d.setUTCDate(d.getUTCDate() + 1)
     ) {
       const date = d.toISOString().slice(0, 10);
+      const wanted = templatesFor(accountId);
       TEMPLATES.forEach((t, idx) => {
+        if (!wanted.includes(idx)) return;
         const hit = t.days
           ? t.days.includes(d.getUTCDate())
           : d.getUTCDay() === t.weekday;
