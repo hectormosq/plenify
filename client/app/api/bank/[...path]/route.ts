@@ -23,6 +23,9 @@ function psuHeaders(req: NextRequest): Record<string, string> {
   return out;
 }
 
+const sandboxOwner = () =>
+  process.env.NODE_ENV === "development" ? process.env.BANK_SANDBOX_OWNER : undefined;
+
 async function proxy(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
@@ -31,7 +34,7 @@ async function proxy(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const jwt = await getToken({ req });
-  const owner = jwt?.sub;
+  const owner = jwt?.sub ?? sandboxOwner();
   if (!owner) {
     return NextResponse.json({ error: "Sign in with Google to use bank sync" }, { status: 401 });
   }
@@ -68,7 +71,7 @@ async function proxy(
     return new NextResponse(await res.text(), { status: res.status, headers });
   } catch {
     return NextResponse.json(
-      { error: "Cannot reach the Plenify server (is it running on port 3200?)" },
+      { error: `Cannot reach the Plenify server at ${API_URL}` },
       { status: 502 }
     );
   }

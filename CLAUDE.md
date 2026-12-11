@@ -6,6 +6,7 @@ Monorepo: `client/` (Next.js app, all user data in the browser's IndexedDB via T
 
 ```bash
 npm run dev:windows        # client :3000 + server :3200; output also in artifacts/dev-logs/dev-YYYY-MM-DD.log
+npm run dev:sandbox        # client :3001 + server :3201 with the mock bank and its own IndexedDB; safe for agents, runs beside dev:windows
 npm run test:client        # npm run test runs the client only
 npm run test:server
 npm run typecheck          # client; ignores stale .next/types
