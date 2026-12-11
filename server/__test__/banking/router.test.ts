@@ -374,9 +374,18 @@ describe("bank router: sync", () => {
     expect(res.body.data.errors).toEqual([expect.objectContaining({ kind: "invalid_token" })]);
   });
 
+  it("a Demo bank connection lasts the access duration that was asked for", async () => {
+    const app = makeApp();
+    const { cookie, code, state } = await start(app, OWNER, 30);
+    const res = await as(request(app).post("/bank/connections/complete")).set("Cookie", cookie).send({ code, state });
+    const days = (Date.parse(res.body.data.connection.validUntil) - NOW.getTime()) / (86400 * 1000);
+    expect(days).toBeLessThanOrEqual(30);
+    expect(days).toBeGreaterThan(29.99);
+  });
+
   it("reports an expired consent as needing renewal instead of calling the bank", async () => {
     const { token, connection } = await connect(makeApp());
-    const later = new Date(NOW.getTime() + 5 * 365 * 86400 * 1000);
+    const later = new Date(NOW.getTime() + 200 * 86400 * 1000);
     const res = await sync(makeApp({ now: () => later }), request1(token, connection.accounts[0].id));
     expect(res.body.data.accounts).toEqual([]);
     expect(res.body.data.errors).toEqual([

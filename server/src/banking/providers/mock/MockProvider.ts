@@ -66,17 +66,18 @@ export class MockProvider implements BankProvider {
     institution,
     redirectUrl,
     state,
+    validUntil,
   }: Parameters<BankProvider["startAuth"]>[0]): Promise<StartAuthResult> {
     const url = new URL(redirectUrl);
-    url.searchParams.set("code", `mock:${institution.name}`);
+    url.searchParams.set("code", `mock:${validUntil.toISOString()}|${institution.name}`);
     url.searchParams.set("state", state);
     return { url: url.toString() };
   }
 
   async completeAuth(code: string): Promise<CompletedAuth> {
-    const institution = code.replace(/^mock:/, "") || "Demo Bank";
+    const [validUntil, institutionName] = code.replace(/^mock:/, "").split("|");
+    const institution = institutionName || "Demo Bank";
     const slug = institution.toLowerCase().replace(/\W+/g, "-");
-    const validUntil = new Date(Date.now() + 180 * 86400 * 1000).toISOString();
     return {
       sessionId: `mock-session-${slug}-${Date.now()}`,
       validUntil,
