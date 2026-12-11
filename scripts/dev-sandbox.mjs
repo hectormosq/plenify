@@ -6,7 +6,7 @@ const clientOrigin = `http://localhost:${CLIENT_PORT}`;
 const serverUrl = `http://localhost:${SERVER_PORT}`;
 
 const sandboxEnv = {
-  BANK_PROVIDER: "mock",
+  REAL_BANK_USERS: "",
   BANK_SANDBOX_OWNER: "sandbox-user",
   BANK_ENABLED: "true",
   BANK_REDIRECT_URL: `${clientOrigin}/bank/callback`,
