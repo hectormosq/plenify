@@ -721,6 +721,24 @@ describe("Renew", () => {
     });
   });
 
+  it("without the previous token, an account the renewal no longer reports joins the renewed connection as no longer reported", () => {
+    const service = makeService();
+    applyDefaultChoices(service, withSavings, NOW);
+    const renewedWithoutSavings: BankConnection = {
+      ...connection,
+      id: "conn-here",
+      accounts: [{ ...connection.accounts[0], id: "acc-here", connectionId: "conn-here" }],
+    };
+
+    applyAccountChoices(service, renewedWithoutSavings, [], NOW);
+
+    expect(listBankSources(service).map((s) => [s.bankAccountId, s.connectionId, s.status])).toEqual([
+      ["acc-here", "conn-here", "active"],
+      ["acc-2", "conn-here", "unreported"],
+    ]);
+    expect(sourcesNotConnectedHere(service, ["conn-here"])).toEqual([]);
+  });
+
   it("a new account at renewal is proposed for a choice while the known ones stay linked", () => {
     const service = makeService();
     applyDefaultChoices(service, connection, NOW);

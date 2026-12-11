@@ -554,9 +554,9 @@ function sessionScopedBank() {
   return { provider, revoked };
 }
 
-async function renew(app: express.Express, previousToken: string, owner = OWNER) {
-  const { cookie, code, state } = await start(app, owner);
-  const res = await as(request(app).post("/bank/connections/complete"), owner)
+async function renew(app: express.Express, previousToken: string) {
+  const { cookie, code, state } = await start(app);
+  const res = await as(request(app).post("/bank/connections/complete"))
     .set("Cookie", cookie)
     .send({ code, state, previousToken });
   return res.body.data as {
@@ -582,6 +582,19 @@ describe("bank router: renew", () => {
     });
     expect(res.body.data.errors).toEqual([]);
     expect(res.body.data.accounts[0].accountId).toBe(first.connection.accounts[0].id);
+  });
+
+  it("keeps the old session when the renewed login returns no accounts", async () => {
+    const { provider, revoked } = sessionScopedBank();
+    const completeAuth = provider.completeAuth;
+    const app = makeApp({ provider });
+    const first = await connect(app);
+    provider.completeAuth = async (code) => ({ ...(await completeAuth(code)), accounts: [] });
+
+    const renewed = await renew(app, first.token);
+
+    expect(renewed.connection.accounts).toEqual([]);
+    expect(revoked).toEqual([]);
   });
 
   it("treats a previous token it can't use as a new connection and revokes nothing", async () => {

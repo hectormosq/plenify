@@ -38,10 +38,8 @@ function Callback() {
       setError(bankError ?? "The bank did not return an authorization code.");
       return;
     }
-    const renewing = pendingRenewal.take();
     tokenStore
-      .list()
-      .then((tokens) => tokens.find((t) => t.connectionId === renewing)?.token)
+      .tokenFor(pendingRenewal.take())
       .then((previousToken) => bankApi.completeConnection(code, state, previousToken))
       .then(async (result) => {
         if (needsControlPanelLinking(result.connection)) {

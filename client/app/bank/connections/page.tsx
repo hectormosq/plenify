@@ -90,7 +90,7 @@ export default function BankConnectionsPage() {
 
   const q = normalizeText(filter);
   const visible = institutions.filter((i) => !q || normalizeText(i.name).includes(q));
-  const renewableHere = (name: string) => institutions.find((i) => i.name === name);
+  const institutionToRenew = (name: string) => institutions.find((i) => i.name === name);
   const notConnectedHere = idle
     ? sourcesNotConnectedHere(
         plenifyService,
@@ -216,11 +216,11 @@ export default function BankConnectionsPage() {
               ))}
               <div className={classes.subtext}>
                 Not connected on this device: its Transactions are here, but they are not synced.
-                {renewableHere(group.institution) && (
+                {institutionToRenew(group.institution) && (
                   <Button
                     size="small"
                     disabled={!!busy}
-                    onClick={() => connect(renewableHere(group.institution)!)}
+                    onClick={() => connect(institutionToRenew(group.institution)!)}
                   >
                     {busy === group.institution ? "Redirecting…" : "Renew"}
                   </Button>

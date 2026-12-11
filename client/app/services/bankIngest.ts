@@ -76,6 +76,7 @@ export function applyAccountChoices(
   const store = service.store;
   store.transaction(() => {
     let changed = false;
+    const connectionIdsTakenOver = new Set([connection.id]);
     for (const bankAccount of connection.accounts) {
       const linkedSourceId = findLinkedSource(service, bankAccount);
       if (linkedSourceId) {
@@ -88,6 +89,7 @@ export function applyAccountChoices(
             source.connectionId !== connection.id ||
             source.status === "unreported")
         ) {
+          connectionIdsTakenOver.add(String(source.connectionId));
           store.setPartialRow(Tables.sources, linkedSourceId, {
             bankAccountId: bankAccount.id,
             connectionId: connection.id,
@@ -111,8 +113,12 @@ export function applyAccountChoices(
     }
     const reported = new Set(connection.accounts.map((a) => a.id));
     for (const [sourceId, source] of Object.entries(store.getTable(Tables.sources))) {
-      if (source.connectionId === connection.id && source.status === "active" && !reported.has(String(source.bankAccountId))) {
-        store.setCell(Tables.sources, sourceId, "status", "unreported");
+      if (
+        connectionIdsTakenOver.has(String(source.connectionId)) &&
+        source.status === "active" &&
+        !reported.has(String(source.bankAccountId))
+      ) {
+        store.setPartialRow(Tables.sources, sourceId, { connectionId: connection.id, status: "unreported" });
         changed = true;
       }
     }
