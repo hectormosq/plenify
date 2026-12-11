@@ -16,10 +16,8 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-export type ProviderName = "enablebanking" | "mock";
-
 export interface BankingConfig {
-  provider: ProviderName;
+  realBankUsers: string[];
   /** Shared secret the Next.js proxy sends; requests without it are rejected. */
   apiKey?: string;
   tokenKey?: string;
@@ -28,15 +26,32 @@ export interface BankingConfig {
   initialHistoryDays: number;
   enableBanking: {
     applicationId?: string;
-    privateKeyPath?: string;
+    privateKeyPem?: string;
     baseUrl: string;
   };
 }
 
+export const parseRealBankUsers = (value: string | undefined): string[] =>
+  (value ?? "")
+    .split(",")
+    .map((sub) => sub.trim())
+    .filter(Boolean);
+
+export function readPrivateKeyPem(env: Record<string, string | undefined>): string | undefined {
+  if (env.ENABLE_BANKING_PRIVATE_KEY_B64) {
+    return Buffer.from(env.ENABLE_BANKING_PRIVATE_KEY_B64.replace(/\s/g, ""), "base64").toString("utf8");
+  }
+  if (env.ENABLE_BANKING_PRIVATE_KEY_PATH) {
+    const keyPath = path.resolve(process.cwd(), env.ENABLE_BANKING_PRIVATE_KEY_PATH);
+    if (fs.existsSync(keyPath)) return fs.readFileSync(keyPath, "utf8");
+    console.warn(`[bank] ENABLE_BANKING_PRIVATE_KEY_PATH points to ${keyPath}, which does not exist; the real provider is off`);
+  }
+  return undefined;
+}
+
 export function getBankingConfig(): BankingConfig {
-  const provider = (process.env.BANK_PROVIDER ?? "mock") as ProviderName;
   return {
-    provider,
+    realBankUsers: parseRealBankUsers(process.env.REAL_BANK_USERS),
     apiKey: process.env.BANK_API_KEY,
     tokenKey: process.env.BANK_TOKEN_KEY,
     redirectUrl:
@@ -44,7 +59,7 @@ export function getBankingConfig(): BankingConfig {
     initialHistoryDays: Number(process.env.BANK_INITIAL_HISTORY_DAYS ?? 90),
     enableBanking: {
       applicationId: process.env.ENABLE_BANKING_APP_ID,
-      privateKeyPath: process.env.ENABLE_BANKING_PRIVATE_KEY_PATH,
+      privateKeyPem: readPrivateKeyPem(process.env),
       baseUrl:
         process.env.ENABLE_BANKING_BASE_URL ?? "https://api.enablebanking.com",
     },

@@ -1,154 +1,178 @@
-# Bank sync (MVP) — Enable Banking setup
+# Bank sync — Enable Banking setup
 
-The `/bank` section pulls transactions automatically from your banks through
+Bank sync pulls Transactions from your banks through
 [Enable Banking](https://enablebanking.com) (free "restricted" mode: personal,
-non-commercial use, only accounts you link yourself). It is fully separate from
-the existing manual/CSV data.
+non-commercial use, only accounts you link yourself).
 
-Out of the box the server runs in **demo mode** (`BANK_PROVIDER=mock`) with fake
-banks, so you can try the UI first. Follow the steps below to switch to your
-real accounts.
+The server picks the bank provider per signed-in user:
 
-## 1. Create the Enable Banking application
+- an owner listed in `REAL_BANK_USERS` gets **Enable Banking**, when its credentials are set;
+- everyone else, and everyone when the credentials are missing, gets the **mock**
+  (Demo banks with Sample data).
 
-1. Sign up / log in at https://enablebanking.com and open the **Control Panel → Applications**.
+So only the Production deployment talks to real banks. Preview deployments and
+`localhost` run on the mock unless you deliberately set them up (see
+[Testing the real provider on localhost](#testing-the-real-provider-on-localhost)).
+
+```
+Browser /bank ──► Next.js /api/bank/* (Google sub as owner, adds BANK_API_KEY and the PSU headers)
+                    └─► Express /bank/* (picks the provider for the owner, signs RS256 JWT) ──► Enable Banking API
+```
+
+Each connection is an AES-256-GCM token sealed under `BANK_TOKEN_KEY`, kept by the
+browser in IndexedDB `plenify-bank-tokens` (outside the Drive backup). The server
+stores nothing (ADR `docs/adr/0001-bank-connections-held-by-the-browser.md`).
+
+## 1. Link your accounts in the Enable Banking Control Panel
+
+Do this **before** connecting a bank in Plenify: Enable Banking only shares the
+accounts linked here, and a session authorised earlier keeps an empty account list.
+Plenify then shows "returned no accounts"; link the accounts and connect again.
+
+1. Sign up / log in at https://enablebanking.com and open **Control Panel → Applications**.
 2. **Register a new application**:
    - **Environment: Production** (restricted mode only exists in production; sandbox has only test banks).
-   - **Private key**: choose *generate in the browser* and download the `.pem` file.
-     Its file name is your **application ID** (a UUID) — keep both.
-   - **Redirect URLs**: `http://localhost:3000/bank/callback`
-     (if the form only accepts `https`, see *Troubleshooting* below).
+   - **Private key**: *generate in the browser* and download the `.pem` file. Its
+     file name is your **application ID** (a UUID). Keep both; the key can't be downloaded again.
+   - **Redirect URLs**: see [step 2](#2-register-the-redirect-urls).
    - Name, description, privacy/terms URLs, email: anything sensible for personal use.
-3. **Link your own accounts** (this is what activates restricted mode): in the
-   application page use *Link accounts*, choose your country and go through each of
-   your banks' logins (some banks are listed under the country of their licence, not
-   yours). After the first one, the app shows *Active* / *Restricted*.
-   - If one of your banks is **not in the list**, stop here: decide whether to keep it
-     on CSV import or try another provider behind the same adapter.
-   - Accounts must be linked here **before** connecting the bank in Plenify: a session
-     authorised earlier keeps an empty account list, so remove and reconnect it.
+3. **Link accounts**: in the application page use *Link accounts*, choose the
+   country and go through each bank's login (some banks are listed under the country
+   of their licence). After the first one the application shows *Active* / *Restricted*.
+   - A bank missing from the list can't be synced; keep it on XLSX upload.
+   - A new account at a bank already linked must be linked here too before it appears.
 
-## 2. Configure Plenify
+## 2. Register the redirect URLs
 
-1. Save the key as `server/keys/enablebanking.pem` (the `server/keys/` folder and
-   `*.pem` files are gitignored — never commit it).
-2. Edit `server/.env` (gitignored, already created in demo mode):
+The bank sends the browser back to `BANK_REDIRECT_URL`, which must match a URL
+registered in the application **exactly** (scheme, host, path, no trailing slash):
 
-   ```env
-   BANK_PROVIDER=enablebanking
-   ENABLE_BANKING_APP_ID=<your application id>
-   ENABLE_BANKING_PRIVATE_KEY_PATH=./keys/enablebanking.pem
-   BANK_REDIRECT_URL=http://localhost:3000/bank/callback
-   BANK_INITIAL_HISTORY_DAYS=90
-   BANK_API_KEY=<already set — keep it>
-   BANK_TOKEN_KEY=<a long random string; rotating it revokes every connection>
-   ```
+| Where | Registered URL | `BANK_REDIRECT_URL` |
+|---|---|---|
+| Production | `https://<client domain>/bank/callback` | same |
+| localhost (optional, see below) | `http://localhost:3000/bank/callback` | same, in `server/.env` |
 
-3. `client/.env.local` already has the matching `BANK_API_KEY`. Bank sync needs a
-   Google sign-in: each connection is sealed for your Google account and refused
-   for anyone else. Turn the `/bank` section on (it is hidden and returns 404 without this):
+If the form refuses `http://localhost`, use `https://localhost:3000/bank/callback`
+and run the client with `next dev --experimental-https`.
 
-   ```env
-   BANK_ENABLED=true
-   ```
-
-   Set the country preselected on the Connections page (ISO code, e.g. `FR`):
-
-   ```env
-   NEXT_PUBLIC_BANK_COUNTRY=<your country code>
-   ```
-
-4. Restart: `npm run dev:windows`. The server log should print `[bank] provider: enablebanking`.
-
-## 3. Connect your banks in the app
-
-1. Sign in with Google (avatar → sign in, or `/profile`).
-2. Go to **http://localhost:3000/bank/connections**.
-3. Pick your bank → log in at the bank → you come back to `/bank/callback`, the
-   history (last 90 days by default) downloads into the main store and you land on
-   `/transaction-list`. Each returned account becomes an Account.
-   - **If the registered redirect URL is not localhost** (e.g.
-     `https://plenify-client.vercel.app/bank/callback`), the bank sends you to that site
-     instead (likely a 404). Copy its full address (it contains `?code=…&state=…`), paste
-     it into **"Address after bank login"** on the Connections page and press
-     **Finish connection** within a few minutes (the code is short-lived and single-use).
-     `BANK_REDIRECT_URL` in `server/.env` must equal the registered URL exactly.
-4. Repeat for each bank. The **Refresh** button in the bank section fetches on demand.
-
-Consents last up to 180 days; the Connections page shows the expiry.
-
-## How it fits together
-
-```
-Browser /bank ──► Next.js /api/bank/* (Google sub as owner, adds BANK_API_KEY)
-                    └─► Express /bank/* (signs RS256 JWT) ──► Enable Banking API
-Each connection is an AES-256-GCM token sealed under BANK_TOKEN_KEY, kept by the
-browser in IndexedDB "plenify-bank-tokens" (outside the Drive backup). The server
-stores nothing (ADR docs/adr/0001-bank-connections-held-by-the-browser.md).
-Bank Transactions, Accounts, Sources and Source records live in the main store.
-```
-
-## Deploying on Vercel
+## 3. Configure Production on Vercel
 
 Plenify has two Vercel projects: the **client** (Next.js) and the **server**
-(Express, `server/vercel.json`).
+(Express, `server/vercel.json`). Set every variable below for **Production only**.
+Preview may get its own `BANK_API_KEY` and `BANK_TOKEN_KEY` with different values
+([Preview deployments](#preview-deployments)), but never the Enable Banking key or
+`REAL_BANK_USERS`.
 
-### Now: nothing to configure
+The three secrets, as **Sensitive** variables:
 
-Bank sync is off unless `BANK_PROVIDER` is set on the server and `BANK_ENABLED=true`
-on the client. Leave both unset on Vercel: `/bank` returns 404 and the server
-doesn't mount the bank routes. Turning it on waits for the decisions in
-[How bank sync runs on Vercel: secrets, connection storage and access](https://github.com/hectormosq/plenify/issues/101).
+| Project | Variable | Value |
+|---|---|---|
+| server | `ENABLE_BANKING_PRIVATE_KEY_B64` | the `.pem`, base64 on one line |
+| server **and** client | `BANK_API_KEY` | a long random string, same value in both projects |
+| server | `BANK_TOKEN_KEY` | a long random string, different from `BANK_API_KEY`; rotating it revokes every connection |
 
-### Later: what turning it on needs
+Plain config:
 
-Two code changes come first, both open in that ticket:
+| Project | Variable | Value |
+|---|---|---|
+| server | `REAL_BANK_USERS` | your Google `sub`, comma-separated if more than one (how to find it below) |
+| server | `ENABLE_BANKING_APP_ID` | the application ID |
+| server | `BANK_REDIRECT_URL` | `https://<client domain>/bank/callback`, as registered |
+| server | `BANK_INITIAL_HISTORY_DAYS` | `90` (optional; the default) |
+| client | `BANK_ENABLED` | `true` |
+| client | `BANK_API_URL` | the server's Production URL |
+| client | `NEXT_PUBLIC_BANK_COUNTRY` | preselected country code (read at build time) |
 
-- **Private key from an env var.** `config.ts` reads a file path, and a Vercel
-  function has no `.pem` file. Plan: a one-line base64 variable
-  (`ENABLE_BANKING_PRIVATE_KEY_B64`) decoded in `config.ts`, keeping the path for
-  local development.
-- ~~Persistent connection store~~: done, connections are tokens held by the
-  browser (ADR 0001).
+**Finding your Google `sub`**: sign in to the deployed app, open
+`https://<client domain>/api/auth/session`, copy `accessToken`, then open
+`https://oauth2.googleapis.com/tokeninfo?access_token=<accessToken>`; the `sub`
+field is the value. It is a stable number, not your email.
 
-Variables, all **Production only** (Preview keeps the mock provider, because the
-bank only accepts redirect URLs registered in advance):
-
-| Project | Variable | Type | Value |
-|---|---|---|---|
-| client | `BANK_ENABLED` | Config | `true` |
-| client | `BANK_API_URL` | Config | the server's production URL |
-| client | `BANK_API_KEY` | **Secret** | same value as on the server |
-| client | `NEXT_PUBLIC_BANK_COUNTRY` | Config | preselected country code (read at build time) |
-| server | `BANK_PROVIDER` | Config | `enablebanking` |
-| server | `ENABLE_BANKING_APP_ID` | Config | the application id |
-| server | `ENABLE_BANKING_PRIVATE_KEY_B64` | **Secret** | the `.pem`, base64 on one line |
-| server | `BANK_API_KEY` | **Secret** | a long random string |
-| server | `BANK_TOKEN_KEY` | **Secret** | a long random string, different from `BANK_API_KEY` |
-| server | `BANK_REDIRECT_URL` | Config | `https://<client domain>/bank/callback`, exactly as registered with Enable Banking |
-| server | `BANK_INITIAL_HISTORY_DAYS` | Config | `90` |
-
-How to set them:
+**Setting them**:
 
 - **Dashboard:** project → *Settings* → *Environment Variables* → *Add*, tick only
-  *Production*, choose *Secret* for the secret ones.
-- **CLI** (from `client/` or `server/` after `vercel link`): take the value from a
-  file or a prompt, never from `echo` (it stays in shell history), e.g.
-  `vercel env add BANK_API_KEY --environment production` (prompts), or for the key
-  `base64 -w0 keys/enablebanking.pem > key.b64` then
-  `vercel env add ENABLE_BANKING_PRIVATE_KEY_B64 --environment production < key.b64`
+  *Production*, mark the secrets *Sensitive*.
+- **CLI** (from `client/` or `server/` after `vercel link`): take values from a file or
+  a prompt, never from `echo` (it stays in shell history), e.g.
+  `vercel env add BANK_API_KEY production --sensitive` (prompts). For the key:
+  `base64 -w0 keys/enablebanking.pem > key.b64`, then
+  `vercel env add ENABLE_BANKING_PRIVATE_KEY_B64 production --sensitive < key.b64`,
   and delete `key.b64`.
-- **Redeploy** after any change: env changes only apply to new deployments.
-- Secret values can't be read back or pulled with `vercel env pull`: keep the
-  originals in the gitignored local `.env` files.
+- **Redeploy** both projects after any change: env changes only apply to new deployments.
+- Sensitive values can't be read back: keep the originals somewhere safe outside the repo.
+
+The server mounts the bank routes only when `BANK_API_KEY` is set, and the client
+answers 404 on `/bank` unless `BANK_ENABLED=true`.
+
+### Preview deployments
+
+Preview never gets the Enable Banking credentials or `REAL_BANK_USERS`, so everyone
+there is on the mock. To try bank sync on a Preview, give Preview its **own**
+`BANK_API_KEY` and `BANK_TOKEN_KEY` (different values from Production, so a Preview
+token is useless in Production), plus `BANK_ENABLED=true` and `BANK_API_URL` on the
+client. Each Preview deployment has its own URL, so point `BANK_API_URL` at the server's
+stable branch alias (shown under *Domains* on the server's Preview deployment) for that
+branch, using the branch-specific variable option. The mock sends the browser back to whatever origin started the connection,
+so no redirect URL is needed.
+
+## 4. Connect your bank on Production
+
+1. Sign in with Google on the deployed app.
+2. Open **Bank connections**, pick your bank. Under *Advanced* you can shorten the
+   access duration; left empty it is the longest the bank allows.
+3. Log in at the bank; you come back to `/bank/callback`, choose your accounts, and
+   the history downloads (the last `BANK_INITIAL_HISTORY_DAYS` days).
+4. The Transactions appear in the dashboard, the overview and the transaction list.
+
+## Local development
+
+`npm run dev:windows` runs on the mock unless `server/.env` carries the real
+credentials and lists you in `REAL_BANK_USERS`. Minimal `server/.env` and
+`client/.env.local`:
+
+```env
+# server/.env
+BANK_API_KEY=<long random string>
+BANK_TOKEN_KEY=<long random string>
+```
+
+```env
+# client/.env.local
+BANK_ENABLED=true
+BANK_API_KEY=<same as the server>
+```
+
+### Testing the real provider on localhost
+
+Optional, for debugging the real flow. It needs the second registered redirect URL
+from [step 2](#2-register-the-redirect-urls) and local credentials:
+
+```env
+# server/.env (gitignored)
+REAL_BANK_USERS=<your Google sub>
+ENABLE_BANKING_APP_ID=<application id>
+ENABLE_BANKING_PRIVATE_KEY_PATH=./keys/enablebanking.pem
+BANK_REDIRECT_URL=http://localhost:3000/bank/callback
+```
+
+Save the key as `server/keys/enablebanking.pem` (`server/keys/` and `*.pem` are
+gitignored). The server log prints `[bank] real provider: enablebanking for 1 user(s)`.
+This uses the bank's daily request allowance and the data of your real profile at
+`localhost:3000`; use `npm run dev:sandbox` for anything that doesn't need a real bank.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | "Sign in with Google to use bank sync" | Sign in first; the proxy requires the NextAuth session. |
-| "BANK_API_KEY is not configured" / 401 from server | `BANK_API_KEY` must be identical in `server/.env` and `client/.env.local`; restart both. |
-| `REDIRECT_URI_NOT_ALLOWED` | The redirect URL in the app registration must match `BANK_REDIRECT_URL` exactly. If `http://localhost` isn't accepted, run the client with `next dev --experimental-https` and use `https://localhost:3000/bank/callback` in both places. |
-| Server fails at start: "needs ENABLE_BANKING_APP_ID…" | Missing values in `server/.env`. |
-| A bank returns errors / no history | Some banks only give 90 days without re-authentication; keep `BANK_INITIAL_HISTORY_DAYS=90`. |
-| Want to go back to demo mode | `BANK_PROVIDER=mock` and restart. |
+| 401 "Unauthorized" from the server | `BANK_API_KEY` differs between client and server; set the same value and redeploy both. |
+| 503 "BANK_TOKEN_KEY is not configured" | Set `BANK_TOKEN_KEY` on the server and redeploy. |
+| `/bank` shows 404 | `BANK_ENABLED=true` is missing on the client, or the deployment predates it. |
+| You see Demo banks on Production | Your `sub` is not in `REAL_BANK_USERS`, or `ENABLE_BANKING_APP_ID` / `ENABLE_BANKING_PRIVATE_KEY_B64` is missing: the server log warns about the latter at start. |
+| "Bank provider request failed" right away | Usually a malformed key: re-encode the `.pem` with `base64 -w0` and set it again. |
+| `REDIRECT_URI_NOT_ALLOWED` | `BANK_REDIRECT_URL` must equal a URL registered in the application exactly. |
+| "This connection can't be used here; connect the bank again" | The connection was made with the real bank, but the server now gives you the mock: your `sub` left `REAL_BANK_USERS`, or `ENABLE_BANKING_APP_ID` / the key went missing. Restore them and redeploy; connect again only if `BANK_TOKEN_KEY` was rotated. |
+| "… returned no accounts" | Link the accounts in the Control Panel ([step 1](#1-link-your-accounts-in-the-enable-banking-control-panel)), then connect again. |
+| "The bank allows no more requests today" | Banks limit fetches per account and day; the next Sync after the limit resets catches up. |
+| "Only part of this account's history arrived" | Some banks only give 90 days without re-authentication; keep `BANK_INITIAL_HISTORY_DAYS` at 90 or lower. |
+| A connection shows "Access expired" | Connect the bank again; access lasts at most what the bank allows. |

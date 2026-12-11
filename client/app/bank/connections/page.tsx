@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import dayjs from "dayjs";
-import { useRouter } from "next/navigation";
 import { Button, MenuItem, Select, TextField } from "@mui/material";
 import { bankApi } from "../lib/api";
 import { BankInstitution } from "../lib/wire";
@@ -18,6 +17,7 @@ import {
 import ChooseAccounts from "../components/ChooseAccounts";
 import AccountChoiceEditor, { isCompleteChoice } from "../components/AccountChoiceEditor";
 import type { ReenabledBankSource } from "../lib/syncBanks";
+import { DEMO_PROVIDER } from "../lib/controlPanelLinking";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import classes from "../bank.module.scss";
 
@@ -41,8 +41,7 @@ export default function BankConnectionsPage() {
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
-  const [pastedUrl, setPastedUrl] = useState("");
-  const router = useRouter();
+  const [consentDays, setConsentDays] = useState("");
   const { idle, bankSync, bankAccountsChosen, bankSourceReenabled } = usePlenifyState();
   const [choosingFor, setChoosingFor] = useState<string>();
   const [reenabling, setReenabling] = useState<ReenabledBankSource>();
@@ -77,31 +76,11 @@ export default function BankConnectionsPage() {
     setBusy(institution.name);
     setError(undefined);
     try {
-      const { url } = await bankApi.startConnection(institution);
+      const { url } = await bankApi.startConnection(institution, consentDays ? Number(consentDays) : undefined);
       window.location.assign(url); // bank login (or the mock callback)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start the connection");
       setBusy(undefined);
-    }
-  };
-
-  /** Accepts the full callback address and hands its ?code&state to /bank/callback. */
-  const finishFromPastedUrl = () => {
-    setError(undefined);
-    try {
-      const params = new URL(pastedUrl.trim()).searchParams;
-      if (!params.get("code") && !params.get("error")) {
-        setError("That address has no ?code=… — copy the full address from the page you landed on.");
-        return;
-      }
-      const forward = new URLSearchParams();
-      ["code", "state", "error", "error_description"].forEach((k) => {
-        const v = params.get(k);
-        if (v) forward.set(k, v);
-      });
-      router.push(`/bank/callback?${forward}`);
-    } catch {
-      setError("That doesn't look like a full address (it should start with https://).");
     }
   };
 
@@ -210,7 +189,7 @@ export default function BankConnectionsPage() {
 
       <div className={classes.card}>
         <h2>Connect a bank</h2>
-        {provider === "mock" && (
+        {provider === DEMO_PROVIDER && (
           <div className={classes.warning} style={{ marginBottom: 12 }}>
             Demo banks: these banks are simulated and only produce Sample data, never real
             accounts.
@@ -226,26 +205,22 @@ export default function BankConnectionsPage() {
           </Select>
           <TextField size="small" label="Find your bank" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
-        {provider !== "mock" && (
-          <div className={classes.warning} style={{ marginBottom: 12 }}>
-            <div>
-              After the bank login you may land on another site (e.g. the deployed Plenify
-              showing &quot;404&quot;). Copy that page&apos;s full address and paste it here within a few
-              minutes to finish the connection:
-            </div>
+        {provider !== DEMO_PROVIDER && (
+          <details style={{ marginBottom: 12 }}>
+            <summary className={classes.subtext}>Advanced</summary>
             <div className={classes.filters} style={{ marginTop: 8, marginBottom: 0 }}>
               <TextField
                 size="small"
-                label="Address after bank login"
-                value={pastedUrl}
-                onChange={(e) => setPastedUrl(e.target.value)}
-                style={{ flex: 1, minWidth: 260 }}
+                type="number"
+                label="Access duration (days)"
+                placeholder="Bank's maximum"
+                value={consentDays}
+                onChange={(e) => setConsentDays(e.target.value)}
+                slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                helperText="Leave empty for the longest the bank allows; a longer value is capped at it."
               />
-              <Button variant="outlined" size="small" onClick={finishFromPastedUrl} disabled={!pastedUrl}>
-                Finish connection
-              </Button>
             </div>
-          </div>
+          </details>
         )}
         <div className={classes.institutionGrid}>
           {visible.map((i) => (

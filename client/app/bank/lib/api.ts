@@ -25,10 +25,10 @@ export const bankApi = {
       `institutions?country=${encodeURIComponent(country)}`
     ),
 
-  startConnection: (institution: Pick<BankInstitution, "name" | "country">) =>
+  startConnection: (institution: Pick<BankInstitution, "name" | "country">, consentDays?: number) =>
     call<{ url: string }>("connections", {
       method: "POST",
-      body: JSON.stringify({ institution }),
+      body: JSON.stringify({ institution, consentDays }),
     }),
 
   completeConnection: (code: string, state: string) =>

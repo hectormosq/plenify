@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import { BankProvider, BankProviderError, FetchedTransactions, PsuHeaders } from "../BankProvider.js";
 import {
   CompletedAuth,
@@ -29,16 +28,13 @@ const isRateLimit = (e: unknown) =>
 
 export class EnableBankingProvider implements BankProvider {
   readonly id = "enablebanking";
-  private privateKey: string;
 
   constructor(
     private applicationId: string,
-    privateKeyPath: string,
+    private privateKey: string,
     private baseUrl = "https://api.enablebanking.com",
     private fetchImpl: typeof fetch = fetch
-  ) {
-    this.privateKey = fs.readFileSync(privateKeyPath, "utf8");
-  }
+  ) {}
 
   private async request<T>(
     method: string,
