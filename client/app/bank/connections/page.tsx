@@ -10,10 +10,13 @@ import { StoredConnectionToken, tokenStore } from "../lib/tokenStore";
 import { plenifyService } from "@app/services";
 import {
   BankSourceView,
+  bankConnectionState,
   connectionAwaitsChoice,
   listAccounts,
   listBankSources,
+  sourcesNotConnectedHere,
 } from "@app/services/bankIngest";
+import { pendingRenewal } from "../lib/renewal";
 import ChooseAccounts from "../components/ChooseAccounts";
 import AccountChoiceEditor, { isCompleteChoice } from "../components/AccountChoiceEditor";
 import type { ReenabledBankSource } from "../lib/syncBanks";
@@ -72,11 +75,12 @@ export default function BankConnectionsPage() {
     };
   }, [country]);
 
-  const connect = async (institution: BankInstitution) => {
+  const connect = async (institution: Pick<BankInstitution, "name" | "country">, renewingConnectionId?: string) => {
     setBusy(institution.name);
     setError(undefined);
     try {
       const { url } = await bankApi.startConnection(institution, consentDays ? Number(consentDays) : undefined);
+      pendingRenewal.remember(renewingConnectionId);
       window.location.assign(url); // bank login (or the mock callback)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start the connection");
@@ -86,6 +90,19 @@ export default function BankConnectionsPage() {
 
   const q = normalizeText(filter);
   const visible = institutions.filter((i) => !q || normalizeText(i.name).includes(q));
+  const renewableHere = (name: string) => institutions.find((i) => i.name === name);
+  const notConnectedHere = idle
+    ? sourcesNotConnectedHere(
+        plenifyService,
+        tokens.map((t) => t.connectionId)
+      )
+    : [];
+  const sourceLabel = (s: BankSourceView) =>
+    s.status === "ignored"
+      ? `${s.name} ${s.ibanMasked} · Ignored`
+      : s.status === "unreported"
+        ? `${s.accountName} ${s.ibanMasked} · No longer reported by the bank`
+        : `${s.accountName} ${s.ibanMasked}`;
 
   return (
     <div>
@@ -94,11 +111,13 @@ export default function BankConnectionsPage() {
 
       <div className={classes.card}>
         <h2>Connected banks</h2>
-        {tokens.length === 0 ? (
+        {tokens.length === 0 && notConnectedHere.length === 0 ? (
           <p className={classes.muted}>No banks connected on this device yet.</p>
         ) : (
           tokens.map((t) => {
             const daysLeft = dayjs(t.validUntil).diff(dayjs(), "day");
+            const state = bankConnectionState(t);
+            const institution = t.connection?.institution ?? { name: t.institution, country };
             return (
               <div key={t.connectionId} className={classes.connection}>
                 <div>
@@ -107,7 +126,7 @@ export default function BankConnectionsPage() {
                     .filter((s) => s.connectionId === t.connectionId)
                     .map((s) => (
                       <div key={s.id} className={classes.subtext}>
-                        {s.status === "ignored" ? `${s.name} ${s.ibanMasked} · Ignored` : `${s.accountName} ${s.ibanMasked}`}
+                        {sourceLabel(s)}
                         {s.status === "ignored" && reenabling?.sourceId !== s.id && (
                           <Button
                             size="small"
@@ -171,16 +190,45 @@ export default function BankConnectionsPage() {
                       )}
                     </div>
                   )}
-                  <div className={daysLeft < 7 ? classes.negative : classes.subtext}>
-                    {daysLeft < 0
-                      ? "Access expired"
-                      : `Access valid until ${dayjs(t.validUntil).format("DD MMM YYYY")} (${daysLeft} days)`}
+                  <div className={state === "connected" ? classes.subtext : classes.negative}>
+                    {state === "needsRenewal"
+                      ? "Needs renewal: this connection is not synced until you renew it"
+                      : `${state === "expiringSoon" ? "Expiring soon: access" : "Access"} valid until ${dayjs(t.validUntil).format("DD MMM YYYY")} (${daysLeft} days)`}
+                    {state !== "connected" && (
+                      <Button size="small" disabled={!!busy} onClick={() => connect(institution, t.connectionId)}>
+                        {busy === institution.name ? "Redirecting…" : "Renew"}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>
             );
           })
         )}
+        {notConnectedHere.map((group) => (
+          <div key={group.institution} className={classes.connection}>
+            <div>
+              <div className={classes.description}>{group.institution}</div>
+              {group.sources.map((s) => (
+                <div key={s.id} className={classes.subtext}>
+                  {sourceLabel(s)}
+                </div>
+              ))}
+              <div className={classes.subtext}>
+                Not connected on this device: its Transactions are here, but they are not synced.
+                {renewableHere(group.institution) && (
+                  <Button
+                    size="small"
+                    disabled={!!busy}
+                    onClick={() => connect(renewableHere(group.institution)!)}
+                  >
+                    {busy === group.institution ? "Redirecting…" : "Renew"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
         <p className={classes.subtext} style={{ marginTop: 8 }}>
           Bank Transactions appear in the dashboard, the overview and the transaction list, and
           travel in the Drive backup. The connection itself stays on this device.

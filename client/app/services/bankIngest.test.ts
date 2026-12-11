@@ -6,12 +6,14 @@ import {
   AccountChoice,
   applyAccountChoices,
   applySync,
+  bankConnectionState,
   buildSyncRequest,
   listAccounts,
   listBankSources,
   proposeAccounts,
   reenableSource,
   restoreSourcesAndBuildSyncRequest,
+  sourcesNotConnectedHere,
 } from "./bankIngest";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
 import { TransactionType } from "../models/transaction";
@@ -614,6 +616,8 @@ describe("Preparing a Sync from the stored connections", () => {
       request: { connections: [{ token: "tok-2", accounts: [{ id: "acc-new-session" }] }] },
       connectionIdsWithoutAccounts: [],
       connectionIdsAwaitingChoice: [],
+      connectionIdsNeedingRenewal: [],
+      connectionIdsExpiringSoon: [],
     });
   });
 
@@ -623,7 +627,13 @@ describe("Preparing a Sync from the stored connections", () => {
 
     const result = restoreSourcesAndBuildSyncRequest(service, [{ connectionId: "conn-1", token: "tok-1", connection }], NOW);
 
-    expect(result).toEqual({ request: { connections: [] }, connectionIdsWithoutAccounts: [], connectionIdsAwaitingChoice: [] });
+    expect(result).toEqual({
+      request: { connections: [] },
+      connectionIdsWithoutAccounts: [],
+      connectionIdsAwaitingChoice: [],
+      connectionIdsNeedingRenewal: [],
+      connectionIdsExpiringSoon: [],
+    });
   });
 
   it("names the stored connections that have no accounts on this device", () => {
@@ -651,5 +661,141 @@ describe("Drive backup", () => {
     ]);
     applySync(restored, response([tx()]), NOW);
     expect(novemberTransactions(restored)).toHaveLength(1);
+  });
+});
+
+describe("Renew", () => {
+  const withSavings: BankConnection = { ...connection, accounts: [...connection.accounts, savings] };
+
+  it("an account the renewed connection no longer reports keeps its Account and data, is marked and is not requested", () => {
+    const service = makeService();
+    applyDefaultChoices(service, withSavings, NOW);
+    applySync(service, response([tx()]), NOW);
+    const renewedWithoutCurrent: BankConnection = { ...withSavings, accounts: [savings] };
+
+    applyAccountChoices(service, renewedWithoutCurrent, [], NOW);
+
+    const current = listBankSources(service).find((s) => s.bankAccountId === "acc-1");
+    expect(current).toEqual(expect.objectContaining({ status: "unreported", accountName: "Demo Bank A · Cuenta corriente" }));
+    expect(Object.keys(tables(service).accounts)).toHaveLength(2);
+    expect(Object.values(tables(service).transactions)).toHaveLength(1);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "tok-1" }])).toEqual({
+      connections: [{ token: "tok-1", accounts: [{ id: "acc-2" }] }],
+    });
+  });
+
+  it("renewing a connection with the same account ids keeps every Account, cursor and Transaction, with no duplicates", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    applySync(service, response([tx({ bookingDate: "2026-11-18" })]), NOW);
+    const renewed: BankConnection = { ...connection, validUntil: "2027-11-20T00:00:00Z" };
+
+    applyAccountChoices(service, renewed, defaultChoices(service, renewed), NOW);
+    applySync(service, response([tx({ bookingDate: "2026-11-18" })]), NOW);
+
+    expect(proposeAccounts(service, renewed)[0].linked).toBeDefined();
+    expect(Object.keys(tables(service).accounts)).toHaveLength(1);
+    expect(Object.values(tables(service).transactions)).toHaveLength(1);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "tok-1" }]).connections[0].accounts).toEqual([
+      { id: "acc-1", since: "2026-11-18" },
+    ]);
+  });
+
+  it("after restoring a backup into an empty browser, a renewal re-attaches to the restored Accounts by match key", async () => {
+    const original = makeService();
+    applyDefaultChoices(original, connection, NOW);
+    applySync(original, response([tx({ bookingDate: "2026-11-18" })]), NOW);
+    const restored = makeService();
+    await restored.importDb(original.exportDb());
+    const renewedInThisBrowser: BankConnection = {
+      ...connection,
+      id: "conn-here",
+      accounts: [{ ...connection.accounts[0], id: "acc-here", connectionId: "conn-here" }],
+    };
+
+    applyAccountChoices(restored, renewedInThisBrowser, defaultChoices(restored, renewedInThisBrowser), NOW);
+
+    expect(Object.keys(tables(restored).accounts)).toHaveLength(1);
+    expect(buildSyncRequest(restored, [{ connectionId: "conn-here", token: "tok-here" }])).toEqual({
+      connections: [{ token: "tok-here", accounts: [{ id: "acc-here", since: "2026-11-18" }] }],
+    });
+  });
+
+  it("a new account at renewal is proposed for a choice while the known ones stay linked", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+
+    const proposals = proposeAccounts(service, withSavings);
+
+    expect(proposals.map((p) => [p.bankAccount.id, !!p.linked, !!p.choice])).toEqual([
+      ["acc-1", true, false],
+      ["acc-2", false, true],
+    ]);
+  });
+
+  it("an account reported again after a renewal is fetched again under its Account", () => {
+    const service = makeService();
+    applyDefaultChoices(service, withSavings, NOW);
+    applyAccountChoices(service, { ...withSavings, accounts: [savings] }, [], NOW);
+
+    applyAccountChoices(service, withSavings, [], NOW);
+
+    expect(listBankSources(service).map((s) => s.status)).toEqual(["active", "active"]);
+    expect(proposeAccounts(service, withSavings).every((p) => p.linked)).toBe(true);
+  });
+});
+
+describe("Bank connection states", () => {
+  const DAY = 86_400_000;
+  const until = (ms: number) => new Date(NOW + ms).toISOString();
+
+  it("is expiring soon within 7 days of expiry and needs renewal once expired or refused by the bank", () => {
+    expect(bankConnectionState({ validUntil: until(8 * DAY) }, NOW)).toBe("connected");
+    expect(bankConnectionState({ validUntil: until(6 * DAY) }, NOW)).toBe("expiringSoon");
+    expect(bankConnectionState({ validUntil: until(-1) }, NOW)).toBe("needsRenewal");
+    expect(bankConnectionState({ validUntil: until(90 * DAY), needsRenewal: true }, NOW)).toBe("needsRenewal");
+  });
+
+  it("stops fetching a connection that needs renewal and names it, and names the ones expiring soon", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    const other: BankConnection = {
+      ...connection,
+      id: "conn-2",
+      institution: { name: "Demo Bank B", country: "XX" },
+      accounts: [{ ...connection.accounts[0], id: "acc-b", matchKey: "hash-b", connectionId: "conn-2", institution: "Demo Bank B" }],
+    };
+    applyDefaultChoices(service, other, NOW);
+
+    const result = restoreSourcesAndBuildSyncRequest(
+      service,
+      [
+        { connectionId: "conn-1", token: "tok-1", connection, validUntil: until(-DAY) },
+        { connectionId: "conn-2", token: "tok-2", connection: other, validUntil: until(3 * DAY) },
+      ],
+      NOW
+    );
+
+    expect(result.request).toEqual({ connections: [{ token: "tok-2", accounts: [{ id: "acc-b" }] }] });
+    expect(result.connectionIdsNeedingRenewal).toEqual(["conn-1"]);
+    expect(result.connectionIdsExpiringSoon).toEqual(["conn-2"]);
+  });
+
+  it("groups by bank the Sources whose connection is not on this device, leaving ignored ones out", () => {
+    const service = makeService();
+    applyAccountChoices(
+      service,
+      { ...connection, accounts: [...connection.accounts, savings] },
+      [
+        { bankAccountId: "acc-1", action: "create", name: "Everyday", kind: "Current" },
+        { bankAccountId: "acc-2", action: "ignore" },
+      ],
+      NOW
+    );
+
+    expect(sourcesNotConnectedHere(service, [])).toEqual([
+      { institution: "Demo Bank A", sources: [expect.objectContaining({ bankAccountId: "acc-1", accountName: "Everyday" })] },
+    ]);
+    expect(sourcesNotConnectedHere(service, ["conn-1"])).toEqual([]);
   });
 });

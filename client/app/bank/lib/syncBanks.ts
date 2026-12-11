@@ -9,10 +9,12 @@ import {
 } from "@app/services/bankIngest";
 import { bankApi } from "./api";
 import { lastBankSync } from "./lastBankSync";
-import { tokenStore } from "./tokenStore";
+import { StoredConnectionToken, tokenStore } from "./tokenStore";
 import { BankConnection, BankSyncError } from "./wire";
 
 export type BankNotice = BankSyncError;
+
+const DAYS_FORMAT = "DD MMM";
 
 export interface BankSyncSummary {
   syncedAt: number;
@@ -32,8 +34,13 @@ const rateLimitedNotice = (service: PlenifyService, notice: BankNotice): BankNot
 
 export async function syncBanks(service: PlenifyService): Promise<BankSyncSummary> {
   const tokens = await tokenStore.list();
-  const { request, connectionIdsWithoutAccounts, connectionIdsAwaitingChoice } =
-    restoreSourcesAndBuildSyncRequest(service, tokens);
+  const {
+    request,
+    connectionIdsWithoutAccounts,
+    connectionIdsAwaitingChoice,
+    connectionIdsNeedingRenewal,
+    connectionIdsExpiringSoon,
+  } = restoreSourcesAndBuildSyncRequest(service, tokens);
   const preparationNotices: BankNotice[] = [
     ...tokens
       .filter((t) => connectionIdsWithoutAccounts.includes(t.connectionId))
@@ -49,6 +56,20 @@ export async function syncBanks(service: PlenifyService): Promise<BankSyncSummar
         kind: "other",
         message: `The Bank connection to ${t.institution} has accounts waiting for you to choose them`,
       })),
+    ...tokens
+      .filter((t) => connectionIdsNeedingRenewal.includes(t.connectionId))
+      .map((t): BankNotice => ({
+        connectionId: t.connectionId,
+        kind: "needs_renewal",
+        message: `The Bank connection to ${t.institution} needs renewing; it is not synced until you renew it`,
+      })),
+    ...tokens
+      .filter((t) => connectionIdsExpiringSoon.includes(t.connectionId))
+      .map((t): BankNotice => ({
+        connectionId: t.connectionId,
+        kind: "other",
+        message: `The Bank connection to ${t.institution} expires on ${dayjs(t.validUntil).format(DAYS_FORMAT)}; renew it to keep syncing`,
+      })),
   ];
   const recordSyncAndSummarize = (created: number, notices: BankNotice[]): BankSyncSummary => {
     const summary = { syncedAt: Date.now(), created, notices };
@@ -60,6 +81,7 @@ export async function syncBanks(service: PlenifyService): Promise<BankSyncSummar
   const responseNotices = response.errors.map((e) =>
     e.kind === "rate_limited" ? rateLimitedNotice(service, e) : e
   );
+  await markRefusedConnections(tokens, response.errors);
   const { created } = applySync(service, response);
   return recordSyncAndSummarize(created, [...preparationNotices, ...responseNotices]);
 }
@@ -67,6 +89,13 @@ export async function syncBanks(service: PlenifyService): Promise<BankSyncSummar
 export interface CompletedBankConnection {
   token: string;
   connection: BankConnection;
+}
+
+async function markRefusedConnections(tokens: StoredConnectionToken[], errors: BankSyncError[]) {
+  const refused = new Set(errors.filter((e) => e.kind === "needs_renewal").map((e) => e.connectionId));
+  await Promise.all(
+    tokens.filter((t) => refused.has(t.connectionId)).map((t) => tokenStore.save({ ...t, needsRenewal: true }))
+  );
 }
 
 export const saveConnectionToken = ({ token, connection }: CompletedBankConnection) =>

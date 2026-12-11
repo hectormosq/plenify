@@ -9,6 +9,7 @@ export interface StoredConnectionToken {
   validUntil: string;
   institution: string;
   connection?: BankConnection;
+  needsRenewal?: boolean;
 }
 
 function openDb(): Promise<IDBDatabase> {
