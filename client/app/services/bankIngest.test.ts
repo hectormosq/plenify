@@ -647,6 +647,71 @@ describe("Preparing a Sync from the stored connections", () => {
   });
 });
 
+describe("Sample data", () => {
+  const realConnection: BankConnection = { ...connection, provider: "enablebanking" };
+  const sampleFlags = (service: PlenifyService) => ({
+    accounts: Object.values(tables(service).accounts ?? {}).map((a) => (a as { sample: boolean }).sample),
+    transactions: Object.values(tables(service).transactions ?? {}).map((t) => (t as { sample: boolean }).sample),
+  });
+
+  it("marks the Accounts and Transactions a Demo bank creates", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    applySync(service, response([tx(), tx({ externalId: "e2", amount: 300 })]), NOW);
+
+    expect(sampleFlags(service)).toEqual({ accounts: [true], transactions: [true, true] });
+  });
+
+  it("never marks what a real bank creates", () => {
+    const service = makeService();
+    applyDefaultChoices(service, realConnection, NOW);
+    applySync(service, response([tx()]), NOW);
+
+    expect(sampleFlags(service)).toEqual({ accounts: [false], transactions: [false] });
+  });
+
+  it("a Demo bank account added to an existing Account marks its Transactions, not the Account", () => {
+    const service = makeService();
+    applyDefaultChoices(service, realConnection, NOW);
+    const [accountId] = Object.keys(tables(service).accounts);
+    const demoConnection: BankConnection = {
+      ...connection,
+      id: "conn-demo",
+      accounts: [{ ...savings, connectionId: "conn-demo" }],
+    };
+    applyAccountChoices(service, demoConnection, [{ bankAccountId: savings.id, action: "addTo", accountId }], NOW);
+    applySync(
+      service,
+      { ...response([]), accounts: [{ connectionId: "conn-demo", accountId: savings.id, transactions: [tx({ accountId: savings.id })], complete: true }] },
+      NOW
+    );
+
+    expect(sampleFlags(service)).toEqual({ accounts: [false], transactions: [true] });
+  });
+
+  it("re-enabling an ignored Demo bank account creates a marked Account", () => {
+    const service = makeService();
+    applyAccountChoices(service, connection, [{ bankAccountId: "acc-1", action: "ignore" }], NOW);
+    const [source] = listBankSources(service);
+    reenableSource(service, source.id, { action: "create", name: "Demo", kind: "Current" }, NOW);
+
+    expect(sampleFlags(service).accounts).toEqual([true]);
+  });
+
+  it("stays on a Transaction after the user edits it, and travels in the backup", async () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    applySync(service, response([tx()]), NOW);
+    const [created] = novemberTransactions(service);
+    service.updateTransaction({ ...created, tags: ["c_work"], description: "Weekly shop", amount: 50 });
+
+    const restored = makeService();
+    await restored.importDb(service.exportDb());
+
+    expect(sampleFlags(restored)).toEqual({ accounts: [true], transactions: [true] });
+  });
+});
+
 describe("Drive backup", () => {
   it("carries the Accounts, Sources, Source records and bank Transactions", async () => {
     const service = makeService();

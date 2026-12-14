@@ -18,6 +18,9 @@ const DAY_MS = DAY_SECONDS * 1000;
 /** Re-fetch this many days before the last known booking to catch late entries. */
 export const OVERLAP_DAYS = 7;
 const DEFAULT_CONSENT_SECONDS = 180 * DAY_SECONDS;
+const GUEST_TOKEN_MS = 7 * DAY_MS;
+
+const isGuestOwner = (owner: string) => owner.startsWith("guest:");
 
 export const PENDING_COOKIE = "plenify_bank_pending";
 const PENDING_TTL_SECONDS = 30 * 60;
@@ -143,7 +146,7 @@ function consentSecondsFor(institution: Institution, consentDays?: number): numb
 export function createBankRouter(deps: BankRouterDeps): Router {
   const realBankUsers = new Set(deps.realBankUsers);
   const providerFor = (owner: string) =>
-    deps.realProvider && realBankUsers.has(owner) ? deps.realProvider : deps.mockProvider;
+    deps.realProvider && realBankUsers.has(owner) && !isGuestOwner(owner) ? deps.realProvider : deps.mockProvider;
   const now = deps.now ?? (() => new Date());
   const router = Router();
 
@@ -160,6 +163,10 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     const connection = open<Connection>(token, tokenKey());
     return connection && connection.owner === owner && connection.provider === providerId ? connection : undefined;
   };
+  const tokenValidUntil = (owner: string, consentValidUntil: string) =>
+    isGuestOwner(owner)
+      ? new Date(Math.min(Date.parse(consentValidUntil), now().getTime() + GUEST_TOKEN_MS)).toISOString()
+      : consentValidUntil;
   const connectionToRenew = (token: unknown, owner: string, providerId: string, institutionName: string) => {
     const previous = ownConnection(token, owner, providerId);
     return previous?.institution.name === institutionName ? previous : undefined;
@@ -262,7 +269,7 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         sessionId: auth.sessionId,
         owner,
         institution: pending.institution,
-        validUntil: auth.validUntil,
+        validUntil: tokenValidUntil(owner, auth.validUntil),
         createdAt: now().toISOString(),
         accounts: accounts.map((a) => ({ ...a, connectionId: id })),
       };

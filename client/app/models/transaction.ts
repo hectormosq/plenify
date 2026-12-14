@@ -17,6 +17,7 @@ export interface Transaction {
   id?: string;
   account?: string;
   accountId?: string;
+  sample?: boolean;
   transactionType: TransactionType;
   date: Date;
   description: string;
