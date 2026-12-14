@@ -118,7 +118,7 @@ This uses the bank's daily request allowance and the data of your real profile a
 | "Sign in with Google to use bank sync" | Sign in first; the proxy requires the NextAuth session. |
 | 401 "Unauthorized" from the server | `BANK_API_KEY` differs between client and server; set the same value and redeploy both. |
 | 503 "BANK_TOKEN_KEY is not configured" | Set `BANK_TOKEN_KEY` on the server and redeploy. |
-| `/bank` shows 404 | `BANK_ENABLED=true` is missing on the client, or the deployment predates it. |
+| `/bank/connections` shows 404, or `/profile` has no Bank connections card | `BANK_ENABLED=true` is missing on the client, or the deployment predates it. |
 | You see Demo banks on Production | Your `sub` is not in `REAL_BANK_USERS`, or `ENABLE_BANKING_APP_ID` / `ENABLE_BANKING_PRIVATE_KEY_B64` is missing: the server log warns about the latter at start. |
 | "Bank provider request failed" right away | Usually a malformed key: re-encode the `.pem` with `base64 -w0` and set it again. |
 | `REDIRECT_URI_NOT_ALLOWED` | `BANK_REDIRECT_URL` must equal a URL registered in the application exactly. |

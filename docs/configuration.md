@@ -23,7 +23,7 @@ client project does nothing.
 | `NEXTAUTH_SECRET` | on Vercel | a random string (see [Generating secrets](#generating-secrets)); without it every `/api/auth/*` route answers "There is a problem with the server configuration" | yes |
 | `NEXTAUTH_URL` | yes | the client's own origin: `http://localhost:3000` locally, `https://<client domain>` on Vercel | |
 | `API_URL` | on Vercel | the server's URL (the API project's domain, `https://…`, no trailing slash); both `/api/v1/*` and the bank proxy call it. Defaults to `http://localhost:3200` | |
-| `BANK_ENABLED` | for bank sync | `true`; anything else hides `/bank` and the bank API (404) | |
+| `BANK_ENABLED` | for bank sync | `true`; anything else hides `/bank/connections`, its link on `/profile`, and the bank API (404) | |
 | `BANK_API_KEY` | for bank sync | the same value as the server's `BANK_API_KEY`; also signs the Guest cookie that names a visitor who isn't signed in, which lasts 7 days from their last bank request; changing it starts every Guest afresh | yes |
 | `NEXT_PUBLIC_BANK_COUNTRY` | no | two-letter country code preselected on Bank connections; read at build time | |
 

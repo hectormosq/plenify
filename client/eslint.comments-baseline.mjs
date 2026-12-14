@@ -24,7 +24,7 @@ export default [
   "app/lib/auth.ts",
   "app/models/transaction.ts",
   "app/overview/page.tsx",
-  "app/profile/page.tsx",
+  "app/profile/ProfileView.tsx",
   "app/services/driveService.ts",
   "app/services/encryptionService.ts",
   "app/services/overview.ts",
