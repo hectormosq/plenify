@@ -17,11 +17,13 @@ jest.mock("../services/index", () => ({
   plenifyService: { getSetting: jest.fn() },
 }));
 
+type Session = ReturnType<typeof useSession>;
+
 const signedIn = {
   data: { user: { name: "Ada", email: "ada@example.com" }, accessToken: "token", expires: "" },
   status: "authenticated",
-};
-const guest = { data: null, status: "unauthenticated" };
+} as Session;
+const guest = { data: null, status: "unauthenticated" } as Session;
 
 const bankConnectionsLink = () => screen.queryByRole("link", { name: /bank connections/i });
 
@@ -29,19 +31,16 @@ describe("ProfileView", () => {
   it.each([
     ["a signed-in user", signedIn],
     ["a Guest", guest],
-  ])("links %s to Bank connections when bank sync is enabled", async (_who, session) => {
-    jest.mocked(useSession).mockReturnValue(session as ReturnType<typeof useSession>);
+  ])("links %s to Bank connections when bank sync is enabled", (_who, session) => {
+    jest.mocked(useSession).mockReturnValue(session);
 
     render(<ProfileView bankEnabled />);
 
-    expect(await screen.findByRole("link", { name: /bank connections/i })).toHaveAttribute(
-      "href",
-      "/bank/connections",
-    );
+    expect(bankConnectionsLink()).toHaveAttribute("href", "/bank/connections");
   });
 
   it("shows no Bank connections link when bank sync is off", () => {
-    jest.mocked(useSession).mockReturnValue(signedIn as ReturnType<typeof useSession>);
+    jest.mocked(useSession).mockReturnValue(signedIn);
 
     render(<ProfileView bankEnabled={false} />);
 
