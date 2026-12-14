@@ -63,7 +63,7 @@ describe("mapper", () => {
     expect(nameOf("", " \t")).toBe("Acme Bank · EUR");
   });
 
-  it("gives the currency accounts of one multi-currency account distinct labels", () => {
+  it("gives each currency of one bank account a distinct label", () => {
     const names = ["EUR", "USD", "GBP"].map(
       (currency) => mapAccount({ uid: currency, name: "Jane Doe", currency }, "Acme Bank").name
     );
@@ -76,6 +76,7 @@ describe("mapper", () => {
     expect(maskedOf({ other: { identification: "ABCD1234" } })).toBe("•••• 1234");
     expect(maskedOf({ iban: "ES91 2100 0418 4502 0005 1332", other: { identification: "ABCD1234" } })).toBe("•••• 1332");
     expect(maskedOf({ other: { identification: "AB CD 12 34" } })).toBe("•••• 1234");
+    expect(maskedOf({ iban: "  ", other: { identification: "ABCD1234" } })).toBe("•••• 1234");
     expect(maskedOf({})).toBeUndefined();
     expect(maskedOf(undefined)).toBeUndefined();
   });

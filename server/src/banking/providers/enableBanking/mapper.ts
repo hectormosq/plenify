@@ -46,28 +46,35 @@ const KIND_BY_CASH_ACCOUNT_TYPE: Record<string, BankAccountKind> = {
 
 const clean = (s?: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
 
-function accountLabel(account: EbAccount, institution: string): string {
+const compact = (s?: string | null) => (s ?? "").replace(/\s+/g, "");
+
+function accountLabel(account: EbAccount, institution: string, currency: string): string {
   const base = [account.details, account.product].map(clean).find(Boolean) || institution;
-  return `${base} · ${account.currency || "EUR"}`;
+  return `${base} · ${currency}`;
 }
 
 export function maskIdentifier(identifier?: string | null): string | undefined {
-  const compact = (identifier ?? "").replace(/\s+/g, "");
-  if (!compact) return undefined;
-  return `•••• ${compact.slice(-4)}`;
+  const compacted = compact(identifier);
+  if (!compacted) return undefined;
+  return `•••• ${compacted.slice(-4)}`;
+}
+
+function accountIdentifier(account: EbAccount): string | undefined {
+  return [account.account_id?.iban, account.account_id?.other?.identification]
+    .map(compact)
+    .find(Boolean);
 }
 
 export function mapAccount(
   account: EbAccount,
   institution: string
 ): Omit<BankAccount, "connectionId"> {
+  const currency = account.currency || "EUR";
   return {
     id: account.uid,
-    name: accountLabel(account, institution),
-    ibanMasked: maskIdentifier(
-      account.account_id?.iban || account.account_id?.other?.identification
-    ),
-    currency: account.currency || "EUR",
+    name: accountLabel(account, institution, currency),
+    ibanMasked: maskIdentifier(accountIdentifier(account)),
+    currency,
     institution,
     matchKey: account.identification_hash || undefined,
     kind: KIND_BY_CASH_ACCOUNT_TYPE[account.cash_account_type ?? ""] ?? "Current",
