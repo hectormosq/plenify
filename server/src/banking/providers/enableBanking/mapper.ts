@@ -26,9 +26,13 @@ export interface EbTransaction {
 export interface EbAccount {
   uid: string;
   name?: string | null;
+  details?: string | null;
   product?: string | null;
   currency?: string | null;
-  account_id?: { iban?: string | null } | null;
+  account_id?: {
+    iban?: string | null;
+    other?: { identification?: string | null } | null;
+  } | null;
   /** Same for the same account across sessions (uids are per session). */
   identification_hash?: string | null;
   cash_account_type?: string | null;
@@ -40,28 +44,42 @@ const KIND_BY_CASH_ACCOUNT_TYPE: Record<string, BankAccountKind> = {
   CARD: "Card",
 };
 
-export function maskIban(iban?: string | null): string | undefined {
-  if (!iban) return undefined;
-  const clean = iban.replace(/\s+/g, "");
-  return `•••• ${clean.slice(-4)}`;
+const clean = (s?: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
+
+const compact = (s?: string | null) => (s ?? "").replace(/\s+/g, "");
+
+function accountLabel(account: EbAccount, institution: string, currency: string): string {
+  const base = [account.details, account.product].map(clean).find(Boolean) || institution;
+  return `${base} · ${currency}`;
+}
+
+export function maskIdentifier(identifier?: string | null): string | undefined {
+  const compacted = compact(identifier);
+  if (!compacted) return undefined;
+  return `•••• ${compacted.slice(-4)}`;
+}
+
+function accountIdentifier(account: EbAccount): string | undefined {
+  return [account.account_id?.iban, account.account_id?.other?.identification]
+    .map(compact)
+    .find(Boolean);
 }
 
 export function mapAccount(
   account: EbAccount,
   institution: string
 ): Omit<BankAccount, "connectionId"> {
+  const currency = account.currency || "EUR";
   return {
     id: account.uid,
-    name: account.name || account.product || institution,
-    ibanMasked: maskIban(account.account_id?.iban),
-    currency: account.currency || "EUR",
+    name: accountLabel(account, institution, currency),
+    ibanMasked: maskIdentifier(accountIdentifier(account)),
+    currency,
     institution,
     matchKey: account.identification_hash || undefined,
     kind: KIND_BY_CASH_ACCOUNT_TYPE[account.cash_account_type ?? ""] ?? "Current",
   };
 }
-
-const clean = (s?: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
 
 function describe(tx: EbTransaction): string {
   const remittance = Array.isArray(tx.remittance_information)
