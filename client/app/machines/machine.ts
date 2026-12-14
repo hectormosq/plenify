@@ -16,7 +16,7 @@ import {
   UtilsType,
 } from "../models/transaction";
 import dayjs from "dayjs";
-import { BankSyncSummary, syncBanks } from "../bank/lib/syncBanks";
+import { BankSyncSummary, removeBankConnection, syncBanks } from "../bank/lib/syncBanks";
 import { isBankSyncStale, lastBankSync } from "../bank/lib/lastBankSync";
 import { applyAccountChoices, reenableSource } from "../services/bankIngest";
 
@@ -81,6 +81,9 @@ export const machine = setup({
       }
     ),
     syncBanks: fromPromise(async () => syncBanks(plenifyService)),
+    removeBankConnection: fromPromise(async ({ input: { connectionId } }: { input: { connectionId: string } }) =>
+      removeBankConnection(plenifyService, connectionId)
+    ),
     deleteTransaction: fromPromise(
       async ({
         input: { transactionId },
@@ -105,6 +108,9 @@ export const machine = setup({
         reenableSource(plenifyService, event.sourceId, event.choice);
       }
     },
+    recordBankDataChange: assign({
+      bankDataVersion: ({ context }) => (context.bankDataVersion ?? 0) + 1,
+    }),
     restoreLastBankSync: assign({
       bankSync: ({ context }) => context.bankSync ?? lastBankSync.read(),
     }),
@@ -413,6 +419,17 @@ export const machine = setup({
             SYNC_BANKS: "syncing",
             BANK_ACCOUNTS_CHOSEN: { target: "syncing", actions: "applyAccountChoices" },
             BANK_SOURCE_REENABLED: { target: "syncing", actions: "reenableSource" },
+            BANK_CONNECTION_REMOVED: "removingConnection",
+          },
+        },
+        removingConnection: {
+          invoke: {
+            src: "removeBankConnection",
+            input: ({ event }) => ({
+              connectionId: event.type === "BANK_CONNECTION_REMOVED" ? event.connectionId : "",
+            }),
+            onDone: { target: "idle", actions: "recordBankDataChange" },
+            onError: { target: "idle", actions: "recordBankDataChange" },
           },
         },
         syncing: {

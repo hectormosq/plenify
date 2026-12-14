@@ -38,6 +38,7 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => I
 
 export const tokenStore = {
   save: (entry: StoredConnectionToken) => run("readwrite", (s) => s.put(entry)).then(() => undefined),
+  remove: (connectionId: string) => run("readwrite", (s) => s.delete(connectionId)).then(() => undefined),
   list: () => run<StoredConnectionToken[]>("readonly", (s) => s.getAll()),
   tokenFor: (connectionId: string | undefined) =>
     connectionId

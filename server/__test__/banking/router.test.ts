@@ -609,3 +609,46 @@ describe("bank router: renew", () => {
     expect(revoked).toEqual([]);
   });
 });
+
+const removeConnection = (app: express.Express, token: unknown, owner = OWNER) =>
+  as(request(app).delete("/bank/connections"), owner).send({ token });
+
+describe("bank router: removing a connection", () => {
+  it("revokes the connection's session at the provider", async () => {
+    const { provider, revoked } = sessionScopedBank();
+    const app = makeApp({ provider });
+    const { token } = await connect(app);
+
+    const res = await removeConnection(app, token);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ revoked: true });
+    expect(revoked).toEqual(["session-1"]);
+  });
+
+  it("still succeeds when the provider refuses the revoke, for example on an already expired session", async () => {
+    const { provider } = sessionScopedBank();
+    provider.revoke = async () => {
+      throw new Error("Session already expired");
+    };
+    const app = makeApp({ provider });
+    const { token } = await connect(app);
+
+    const res = await removeConnection(app, token);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ revoked: false });
+  });
+
+  it("revokes nothing for a token it can't use, such as another owner's, and still lets the browser forget it", async () => {
+    const { provider, revoked } = sessionScopedBank();
+    const app = makeApp({ provider });
+    const someoneElses = await connect(app, "google-sub-2");
+
+    const res = await removeConnection(app, someoneElses.token);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ revoked: false });
+    expect(revoked).toEqual([]);
+  });
+});

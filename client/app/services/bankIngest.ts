@@ -66,6 +66,8 @@ export function proposeAccounts(service: PlenifyService, connection: BankConnect
   });
 }
 
+const comesBackWhenReported = (status: unknown) => status === "unreported" || status === "disconnected";
+
 export function applyAccountChoices(
   service: PlenifyService,
   connection: BankConnection,
@@ -87,13 +89,13 @@ export function applyAccountChoices(
           !heldByAnotherLiveConnection &&
           (source.bankAccountId !== bankAccount.id ||
             source.connectionId !== connection.id ||
-            source.status === "unreported")
+            comesBackWhenReported(source.status))
         ) {
           connectionIdsTakenOver.add(String(source.connectionId));
           store.setPartialRow(Tables.sources, linkedSourceId, {
             bankAccountId: bankAccount.id,
             connectionId: connection.id,
-            ...(source.status === "unreported" ? { status: "active" } : {}),
+            ...(comesBackWhenReported(source.status) ? { status: "active" } : {}),
           });
           changed = true;
         }
@@ -199,7 +201,19 @@ export function reenableSource(
   });
 }
 
-export type SourceStatus = "active" | "ignored" | "unreported";
+export type SourceStatus = "active" | "ignored" | "unreported" | "disconnected";
+
+export function disconnectSources(service: PlenifyService, connectionId: string) {
+  const store = service.store;
+  store.transaction(() => {
+    for (const [sourceId, source] of Object.entries(store.getTable(Tables.sources))) {
+      if (source.connectionId === connectionId && source.status !== "ignored") {
+        store.setPartialRow(Tables.sources, sourceId, { status: "disconnected" });
+      }
+    }
+    service.updateLastUpdated();
+  });
+}
 
 export function buildSyncRequest(
   service: PlenifyService,

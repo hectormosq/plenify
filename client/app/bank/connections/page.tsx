@@ -45,7 +45,9 @@ export default function BankConnectionsPage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
   const [consentDays, setConsentDays] = useState("");
-  const { idle, bankSync, bankAccountsChosen, bankSourceReenabled } = usePlenifyState();
+  const { idle, bankSync, bankSyncing, bankAccountsChosen, bankSourceReenabled, bankConnectionRemoved } =
+    usePlenifyState();
+  const [confirmingRemovalOf, setConfirmingRemovalOf] = useState<string>();
   const [choosingFor, setChoosingFor] = useState<string>();
   const [reenabling, setReenabling] = useState<ReenabledBankSource>();
 
@@ -102,7 +104,11 @@ export default function BankConnectionsPage() {
       ? `${s.name} ${s.ibanMasked} · Ignored`
       : s.status === "unreported"
         ? `${s.accountName} ${s.ibanMasked} · No longer reported by the bank`
-        : `${s.accountName} ${s.ibanMasked}`;
+        : s.status === "disconnected"
+          ? `${s.accountName} ${s.ibanMasked} · Disconnected`
+          : `${s.accountName} ${s.ibanMasked}`;
+  const allDisconnected = (group: { sources: BankSourceView[] }) =>
+    group.sources.every((s) => s.status === "disconnected");
 
   return (
     <div>
@@ -200,6 +206,35 @@ export default function BankConnectionsPage() {
                       </Button>
                     )}
                   </div>
+                  {confirmingRemovalOf === t.connectionId ? (
+                    <div className={classes.warning}>
+                      Remove the connection to {t.institution}? Its Accounts and Transactions stay, but they are no
+                      longer synced.{" "}
+                      <Button
+                        size="small"
+                        color="error"
+                        disabled={!idle || bankSyncing}
+                        onClick={() => {
+                          bankConnectionRemoved(t.connectionId);
+                          setConfirmingRemovalOf(undefined);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                      <Button size="small" onClick={() => setConfirmingRemovalOf(undefined)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="small"
+                      color="error"
+                      disabled={!idle || bankSyncing}
+                      onClick={() => setConfirmingRemovalOf(t.connectionId)}
+                    >
+                      Remove connection
+                    </Button>
+                  )}
                 </div>
               </div>
             );
@@ -215,14 +250,16 @@ export default function BankConnectionsPage() {
                 </div>
               ))}
               <div className={classes.subtext}>
-                Not connected on this device: its Transactions are here, but they are not synced.
+                {allDisconnected(group)
+                  ? "Disconnected: its Accounts and Transactions stay here, but they are not synced."
+                  : "Not connected on this device: its Transactions are here, but they are not synced."}
                 {institutionToRenew(group.institution) && (
                   <Button
                     size="small"
                     disabled={!!busy}
                     onClick={() => connect(institutionToRenew(group.institution)!)}
                   >
-                    {busy === group.institution ? "Redirecting…" : "Renew"}
+                    {busy === group.institution ? "Redirecting…" : allDisconnected(group) ? "Connect again" : "Renew"}
                   </Button>
                 )}
               </div>

@@ -175,8 +175,14 @@ export default class PlenifyService {
   }
 
   deleteTransaction(transactionId: string) {
-    this.persister.getStore().delRow(Tables.transactions, transactionId);
+    const store = this.persister.getStore();
+    store.delRow(Tables.transactions, transactionId);
     this.deleteTransactionCategories(transactionId);
+    for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
+      if (record.transaction === transactionId) {
+        store.setPartialRow(Tables.sourceRecords, recordId, { transaction: "", dismissed: true });
+      }
+    }
     this.updateLastUpdated();
   }
 
