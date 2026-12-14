@@ -9,6 +9,10 @@ import { bankApi } from "../lib/api";
 import { CompletedBankConnection, saveConnectionToken } from "../lib/syncBanks";
 import ChooseAccounts from "../components/ChooseAccounts";
 import { CONTROL_PANEL_LINKING_GUIDE, needsControlPanelLinking } from "../lib/controlPanelLinking";
+import { pendingRenewal } from "../lib/renewal";
+import { tokenStore } from "../lib/tokenStore";
+import { plenifyService } from "@app/services";
+import { connectionAwaitsChoice } from "@app/services/bankIngest";
 import classes from "../bank.module.scss";
 
 type Phase = "completing" | "choosing" | "syncing" | "noAccounts";
@@ -34,8 +38,9 @@ function Callback() {
       setError(bankError ?? "The bank did not return an authorization code.");
       return;
     }
-    bankApi
-      .completeConnection(code, state)
+    tokenStore
+      .tokenFor(pendingRenewal.take())
+      .then((previousToken) => bankApi.completeConnection(code, state, previousToken))
       .then(async (result) => {
         if (needsControlPanelLinking(result.connection)) {
           setCompleted(result);
@@ -61,6 +66,13 @@ function Callback() {
   useEffect(() => {
     if (idle) setStoreReady(true);
   }, [idle]);
+
+  useEffect(() => {
+    if (phase !== "choosing" || !completed || !storeReady) return;
+    if (connectionAwaitsChoice(plenifyService, completed.connection)) return;
+    setPhase("syncing");
+    bankAccountsChosen({ connection: completed.connection, choices: [] });
+  }, [phase, completed, storeReady, bankAccountsChosen]);
 
   if (error) {
     return (

@@ -527,3 +527,85 @@ describe("carryOverAccountIds", () => {
     expect(same.providerAccountId).toBeUndefined();
   });
 });
+
+function sessionScopedBank() {
+  const bank = new MockProvider();
+  const revoked: string[] = [];
+  let session = 0;
+  const provider: BankProvider = {
+    id: "mock",
+    listInstitutions: (country) => bank.listInstitutions(country),
+    startAuth: (params) => bank.startAuth(params),
+    completeAuth: async (code) => {
+      const auth = await bank.completeAuth(code);
+      session += 1;
+      return {
+        ...auth,
+        sessionId: `session-${session}`,
+        accounts: auth.accounts.map((a) => ({ ...a, id: `s${session}-${a.id}` })),
+      };
+    },
+    fetchTransactions: (accountId, dateFrom, psu, localAccountId) =>
+      bank.fetchTransactions(accountId, dateFrom, psu, localAccountId),
+    revoke: async (sessionId) => {
+      revoked.push(sessionId);
+    },
+  };
+  return { provider, revoked };
+}
+
+async function renew(app: express.Express, previousToken: string) {
+  const { cookie, code, state } = await start(app);
+  const res = await as(request(app).post("/bank/connections/complete"))
+    .set("Cookie", cookie)
+    .send({ code, state, previousToken });
+  return res.body.data as {
+    token: string;
+    connection: { id: string; accounts: { id: string; matchKey?: string }[] };
+  };
+}
+
+describe("bank router: renew", () => {
+  it("keeps the connection and its account ids when renewing with the previous token, and revokes the old session", async () => {
+    const { provider, revoked } = sessionScopedBank();
+    const app = makeApp({ provider });
+    const first = await connect(app);
+
+    const renewed = await renew(app, first.token);
+
+    expect(renewed.connection.id).toBe(first.connection.id);
+    expect(renewed.connection.accounts.map((a) => a.id)).toEqual(first.connection.accounts.map((a) => a.id));
+    expect(revoked).toEqual(["session-1"]);
+
+    const res = await sync(app, {
+      connections: [{ token: renewed.token, accounts: [{ id: first.connection.accounts[0].id }] }],
+    });
+    expect(res.body.data.errors).toEqual([]);
+    expect(res.body.data.accounts[0].accountId).toBe(first.connection.accounts[0].id);
+  });
+
+  it("keeps the old session when the renewed login returns no accounts", async () => {
+    const { provider, revoked } = sessionScopedBank();
+    const completeAuth = provider.completeAuth;
+    const app = makeApp({ provider });
+    const first = await connect(app);
+    provider.completeAuth = async (code) => ({ ...(await completeAuth(code)), accounts: [] });
+
+    const renewed = await renew(app, first.token);
+
+    expect(renewed.connection.accounts).toEqual([]);
+    expect(revoked).toEqual([]);
+  });
+
+  it("treats a previous token it can't use as a new connection and revokes nothing", async () => {
+    const { provider, revoked } = sessionScopedBank();
+    const app = makeApp({ provider });
+    const someoneElses = await connect(app, "google-sub-2");
+
+    const renewed = await renew(app, someoneElses.token);
+
+    expect(renewed.connection.id).not.toBe(someoneElses.connection.id);
+    expect(renewed.connection.accounts[0].id).toBe("s2-mock-demo-bank-a-current");
+    expect(revoked).toEqual([]);
+  });
+});

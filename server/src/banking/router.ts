@@ -156,6 +156,15 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     next();
   });
   const tokenKey = () => deps.tokenKey as string;
+  const connectionToRenew = (token: unknown, owner: string, providerId: string, institutionName: string) => {
+    const previous = open<Connection>(token, tokenKey());
+    return previous &&
+      previous.owner === owner &&
+      previous.provider === providerId &&
+      previous.institution.name === institutionName
+      ? previous
+      : undefined;
+  };
 
   router.get(
     "/bank/institutions",
@@ -245,7 +254,9 @@ export function createBankRouter(deps: BankRouterDeps): Router {
       }
       // transient provider error can be retried with the same callback URL.
       const auth = await provider.completeAuth(code);
-      const id = crypto.randomUUID();
+      const previous = connectionToRenew(req.body?.previousToken, owner, provider.id, pending.institution.name);
+      const id = previous?.id ?? crypto.randomUUID();
+      const accounts = previous ? carryOverAccountIds(previous.accounts, auth.accounts) : auth.accounts;
       const connection: Connection = {
         id,
         provider: provider.id,
@@ -254,10 +265,15 @@ export function createBankRouter(deps: BankRouterDeps): Router {
         institution: pending.institution,
         validUntil: auth.validUntil,
         createdAt: now().toISOString(),
-        accounts: auth.accounts.map((a) => ({ ...a, connectionId: id })),
+        accounts: accounts.map((a) => ({ ...a, connectionId: id })),
       };
       res.clearCookie(PENDING_COOKIE, { path: "/" });
       res.json({ data: { token: seal(connection, tokenKey()), connection: toPublic(connection) } });
+      if (previous && previous.sessionId !== auth.sessionId && auth.accounts.length > 0) {
+        await provider.revoke(previous.sessionId).catch((e) => {
+          console.error("[bank] revoking the renewed session failed:", e instanceof Error ? e.message : e);
+        });
+      }
     })
   );
 

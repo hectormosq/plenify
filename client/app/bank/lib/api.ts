@@ -31,10 +31,10 @@ export const bankApi = {
       body: JSON.stringify({ institution, consentDays }),
     }),
 
-  completeConnection: (code: string, state: string) =>
+  completeConnection: (code: string, state: string, previousToken?: string) =>
     call<{ token: string; connection: BankConnection }>("connections/complete", {
       method: "POST",
-      body: JSON.stringify({ code, state }),
+      body: JSON.stringify({ code, state, previousToken }),
     }),
 
   sync: (request: BankSyncRequest) =>

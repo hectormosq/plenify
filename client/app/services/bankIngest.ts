@@ -76,6 +76,7 @@ export function applyAccountChoices(
   const store = service.store;
   store.transaction(() => {
     let changed = false;
+    const connectionIdsTakenOver = new Set([connection.id]);
     for (const bankAccount of connection.accounts) {
       const linkedSourceId = findLinkedSource(service, bankAccount);
       if (linkedSourceId) {
@@ -84,11 +85,15 @@ export function applyAccountChoices(
           source.connectionId !== connection.id && otherLiveConnectionIds.has(String(source.connectionId));
         if (
           !heldByAnotherLiveConnection &&
-          (source.bankAccountId !== bankAccount.id || source.connectionId !== connection.id)
+          (source.bankAccountId !== bankAccount.id ||
+            source.connectionId !== connection.id ||
+            source.status === "unreported")
         ) {
+          connectionIdsTakenOver.add(String(source.connectionId));
           store.setPartialRow(Tables.sources, linkedSourceId, {
             bankAccountId: bankAccount.id,
             connectionId: connection.id,
+            ...(source.status === "unreported" ? { status: "active" } : {}),
           });
           changed = true;
         }
@@ -105,6 +110,17 @@ export function applyAccountChoices(
         sourceRow(connection, bankAccount, accountId, choice.action === "ignore" ? "ignored" : "active")
       );
       changed = true;
+    }
+    const reported = new Set(connection.accounts.map((a) => a.id));
+    for (const [sourceId, source] of Object.entries(store.getTable(Tables.sources))) {
+      if (
+        connectionIdsTakenOver.has(String(source.connectionId)) &&
+        source.status === "active" &&
+        !reported.has(String(source.bankAccountId))
+      ) {
+        store.setPartialRow(Tables.sources, sourceId, { connectionId: connection.id, status: "unreported" });
+        changed = true;
+      }
     }
     if (changed) service.updateLastUpdated();
   });
@@ -183,7 +199,7 @@ export function reenableSource(
   });
 }
 
-export type SourceStatus = "active" | "ignored";
+export type SourceStatus = "active" | "ignored" | "unreported";
 
 export function buildSyncRequest(
   service: PlenifyService,
@@ -209,6 +225,20 @@ export interface StoredConnection {
   connectionId: string;
   token: string;
   connection?: BankConnection;
+  validUntil?: string;
+  needsRenewal?: boolean;
+}
+
+export type BankConnectionState = "connected" | "expiringSoon" | "needsRenewal";
+const EXPIRING_SOON_MS = 7 * 86_400_000;
+
+export function bankConnectionState(
+  { validUntil, needsRenewal }: { validUntil?: string; needsRenewal?: boolean },
+  now = Date.now()
+): BankConnectionState {
+  const expiresAt = validUntil ? Date.parse(validUntil) : Infinity;
+  if (needsRenewal || expiresAt <= now) return "needsRenewal";
+  return expiresAt - now <= EXPIRING_SOON_MS ? "expiringSoon" : "connected";
 }
 
 export function connectionAwaitsChoice(service: PlenifyService, connection: BankConnection): boolean {
@@ -220,7 +250,13 @@ export function restoreSourcesAndBuildSyncRequest(service: PlenifyService, store
   for (const { connection } of stored) {
     if (connection) applyAccountChoices(service, connection, [], now, storedConnectionIds);
   }
-  const request = buildSyncRequest(service, stored);
+  const connectionIdsIn = (state: BankConnectionState) =>
+    stored.filter((s) => bankConnectionState(s, now) === state).map((s) => s.connectionId);
+  const connectionIdsNeedingRenewal = connectionIdsIn("needsRenewal");
+  const request = buildSyncRequest(
+    service,
+    stored.filter((s) => !connectionIdsNeedingRenewal.includes(s.connectionId))
+  );
   const connectionIdsWithSources = new Set(
     Object.values(service.store.getTable(Tables.sources)).map((s) => String(s.connectionId))
   );
@@ -234,7 +270,13 @@ export function restoreSourcesAndBuildSyncRequest(service: PlenifyService, store
         !(s.connection && proposeAccounts(service, s.connection).length)
     )
     .map((s) => s.connectionId);
-  return { request, connectionIdsWithoutAccounts, connectionIdsAwaitingChoice };
+  return {
+    request,
+    connectionIdsWithoutAccounts,
+    connectionIdsAwaitingChoice,
+    connectionIdsNeedingRenewal,
+    connectionIdsExpiringSoon: connectionIdsIn("expiringSoon"),
+  };
 }
 
 const localMidnight = (isoDate: string) => {
@@ -344,6 +386,7 @@ export interface BankSourceView {
   kind: AccountKind;
   bankAccountId: string;
   connectionId: string;
+  institution: string;
   name: string;
   ibanMasked: string;
   status: SourceStatus;
@@ -358,10 +401,28 @@ export function listBankSources(service: PlenifyService): BankSourceView[] {
     bankAccountId: String(s.bankAccountId ?? ""),
     kind: String(s.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
     connectionId: String(s.connectionId ?? ""),
+    institution: String(s.institution ?? ""),
     name: String(s.name ?? ""),
     ibanMasked: String(s.ibanMasked ?? ""),
     status: String(s.status ?? "") as SourceStatus,
     ...(s.lastSyncTs ? { lastSyncTs: Number(s.lastSyncTs) } : {}),
     accountName: String(store.getCell(Tables.accounts, String(s.account), "name") ?? ""),
   }));
+}
+
+export interface InstitutionNotConnectedHere {
+  institution: string;
+  sources: BankSourceView[];
+}
+
+export function sourcesNotConnectedHere(
+  service: PlenifyService,
+  connectionIdsHere: readonly string[]
+): InstitutionNotConnectedHere[] {
+  const groups = new Map<string, BankSourceView[]>();
+  for (const source of listBankSources(service)) {
+    if (source.status === "ignored" || connectionIdsHere.includes(source.connectionId)) continue;
+    groups.set(source.institution, [...(groups.get(source.institution) ?? []), source]);
+  }
+  return [...groups].map(([institution, sources]) => ({ institution, sources }));
 }
