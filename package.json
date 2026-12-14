@@ -21,10 +21,11 @@
     "dev": "run-script-os",
     "dev:macos": "npm i && node scripts/run-with-log.mjs concurrently -n \"client,server\" -c \"bgMagenta,cyan\" \"npm run dev:client:macos\" \"npm run dev:server\"",
     "dev:windows": "npm i && node scripts/run-with-log.mjs concurrently -n \"client,server\" -c \"bgMagenta,cyan\" \"npm run dev:client:windows\" \"npm run dev:server\"",
-    "dev:client:macos": "cd client && npm i && export NEXT_PUBLIC_API_URL=http://localhost:3200 && npm run dev",
-    "dev:client:windows": "cd client && npm i && set \"NEXT_PUBLIC_API_URL=http://localhost:3200\" && npm run dev",
+    "dev:client:macos": "cd client && npm i && npm run dev",
+    "dev:client:windows": "cd client && npm i && npm run dev",
     "dev:server": "cd server && npm i && npm run dev",
     "dev:sandbox": "node scripts/dev-sandbox.mjs",
+    "worktree": "node scripts/worktree.mjs",
     "start": "concurrently -n \"client,server\" -c \"bgMagenta,bgCyan\" \"npm run start:client\" \"npm run start:server\"",
     "start:client": "cd client && npm i && npm run start",
     "start:server": "cd server && npm i && npm run start"
