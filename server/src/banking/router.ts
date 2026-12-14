@@ -156,14 +156,13 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     next();
   });
   const tokenKey = () => deps.tokenKey as string;
+  const ownConnection = (token: unknown, owner: string, providerId: string) => {
+    const connection = open<Connection>(token, tokenKey());
+    return connection && connection.owner === owner && connection.provider === providerId ? connection : undefined;
+  };
   const connectionToRenew = (token: unknown, owner: string, providerId: string, institutionName: string) => {
-    const previous = open<Connection>(token, tokenKey());
-    return previous &&
-      previous.owner === owner &&
-      previous.provider === providerId &&
-      previous.institution.name === institutionName
-      ? previous
-      : undefined;
+    const previous = ownConnection(token, owner, providerId);
+    return previous?.institution.name === institutionName ? previous : undefined;
   };
 
   router.get(
@@ -283,8 +282,8 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     wrap(async (req, res) => {
       const owner = ownerOf(req);
       const provider = providerFor(owner);
-      const connection = open<Connection>(req.body?.token, tokenKey());
-      if (!connection || connection.owner !== owner || connection.provider !== provider.id) {
+      const connection = ownConnection(req.body?.token, owner, provider.id);
+      if (!connection) {
         res.json({ data: { revoked: false } });
         return;
       }
@@ -315,8 +314,8 @@ export function createBankRouter(deps: BankRouterDeps): Router {
           token?: unknown;
           accounts?: SyncAccountRequest[];
         };
-        const connection = open<Connection>(token, tokenKey());
-        if (!connection || connection.owner !== owner || connection.provider !== provider.id) {
+        const connection = ownConnection(token, owner, provider.id);
+        if (!connection) {
           errors.push({ kind: "invalid_token", message: "This connection can't be used here; connect the bank again" });
           continue;
         }
