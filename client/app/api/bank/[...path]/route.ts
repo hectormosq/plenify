@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { GUEST_COOKIE, GUEST_COOKIE_MAX_AGE_SECONDS, bankOwnerFor } from "../guestOwner";
 
 const PENDING_COOKIE = "plenify_bank_pending";
 
@@ -25,12 +26,6 @@ async function proxy(
   if (process.env.BANK_ENABLED !== "true") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  const jwt = await getToken({ req });
-  const owner = jwt?.sub ?? sandboxOwner();
-  if (!owner) {
-    return NextResponse.json({ error: "Sign in with Google to use bank sync" }, { status: 401 });
-  }
-
   const apiKey = process.env.BANK_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -38,6 +33,13 @@ async function proxy(
       { status: 500 }
     );
   }
+
+  const jwt = await getToken({ req });
+  const { owner, guestCookie } = bankOwnerFor(
+    jwt?.sub ?? sandboxOwner(),
+    req.cookies.get(GUEST_COOKIE)?.value,
+    apiKey
+  );
 
   const pending = req.cookies.get(PENDING_COOKIE)?.value;
   const { path } = await params;
@@ -60,7 +62,17 @@ async function proxy(
     });
     const headers = new Headers({ "Content-Type": "application/json" });
     for (const cookie of res.headers.getSetCookie()) headers.append("Set-Cookie", cookie);
-    return new NextResponse(await res.text(), { status: res.status, headers });
+    const response = new NextResponse(await res.text(), { status: res.status, headers });
+    if (guestCookie) {
+      response.cookies.set(GUEST_COOKIE, guestCookie, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: GUEST_COOKIE_MAX_AGE_SECONDS,
+        path: "/",
+      });
+    }
+    return response;
   } catch {
     return NextResponse.json(
       { error: `Cannot reach the Plenify server at ${API_URL}` },

@@ -70,6 +70,7 @@ describe("PlenifyService backup restore", () => {
           name: "Current account",
           ibanMasked: "****1234",
           status: "active",
+          sample: false,
           cursor: "2026-11-30",
           lastSyncTs: 1764547200000,
         },

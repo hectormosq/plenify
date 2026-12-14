@@ -17,6 +17,9 @@ export const ACCOUNT_KINDS = ["Current", "Savings", "Card", "Cash", "Investment"
 export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 export const DEFAULT_ACCOUNT_KIND: AccountKind = "Current";
 
+const DEMO_BANK_PROVIDER = "mock";
+const isDemoBank = (connection: BankConnection) => connection.provider === DEMO_BANK_PROVIDER;
+
 function findSource(service: PlenifyService, bankAccountId: string): string | undefined {
   const sources = service.store.getTable(Tables.sources);
   return Object.keys(sources).find((id) => sources[id].bankAccountId === bankAccountId);
@@ -105,7 +108,9 @@ export function applyAccountChoices(
       if (!choice) continue;
       if (!isApplicable(service, choice)) continue;
       const accountId =
-        choice.action === "ignore" ? "" : accountForChoice(service, choice, bankAccount.currency, now);
+        choice.action === "ignore"
+          ? ""
+          : accountForChoice(service, choice, bankAccount.currency, isDemoBank(connection), now);
       store.setRow(
         Tables.sources,
         v4(),
@@ -158,6 +163,7 @@ const sourceRow = (
   currency: bankAccount.currency,
   kind: bankAccount.kind ?? DEFAULT_ACCOUNT_KIND,
   status,
+  sample: isDemoBank(connection),
 });
 
 export type AccountChoiceTarget =
@@ -171,6 +177,7 @@ function accountForChoice(
   service: PlenifyService,
   choice: AccountChoiceTarget,
   accountCurrency: string,
+  sample: boolean,
   now: number
 ): string {
   if (choice.action === "addTo") return choice.accountId;
@@ -179,7 +186,7 @@ function accountForChoice(
     name: choice.name.trim(),
     kind: choice.kind,
     currency: accountCurrency,
-    sample: false,
+    sample,
     createdTs: now,
   });
   return accountId;
@@ -195,7 +202,13 @@ export function reenableSource(
   const source = store.getRow(Tables.sources, sourceId);
   if (source.status !== "ignored" || !isApplicable(service, choice)) return;
   store.transaction(() => {
-    const accountId = accountForChoice(service, choice, String(source.currency || DEFAULT_CURRENCY), now);
+    const accountId = accountForChoice(
+      service,
+      choice,
+      String(source.currency || DEFAULT_CURRENCY),
+      source.sample === true,
+      now
+    );
     store.setPartialRow(Tables.sources, sourceId, { account: accountId, status: "active" });
     service.updateLastUpdated();
   });
@@ -319,6 +332,7 @@ export function applySync(
       if (source.status !== "active") continue;
       const accountId = String(source.account);
       const accountName = String(store.getCell(Tables.accounts, accountId, "name") ?? "");
+      const sample = source.sample === true;
 
       const records = store.getTable(Tables.sourceRecords);
       const recordByReference = new Map(
@@ -337,7 +351,7 @@ export function applySync(
           store.setPartialRow(Tables.sourceRecords, recordId, raw);
           continue;
         }
-        const transactionId = createTransaction(service, row, accountId, accountName, categorize);
+        const transactionId = createTransaction(service, row, { accountId, accountName, sample }, categorize);
         const newRecordId = v4();
         store.setRow(Tables.sourceRecords, newRecordId, {
           source: sourceId,
@@ -375,8 +389,7 @@ const rawFields = (row: BankEntry) => ({
 function createTransaction(
   service: PlenifyService,
   row: BankEntry,
-  accountId: string,
-  accountName: string,
+  { accountId, accountName, sample }: { accountId: string; accountName: string; sample: boolean },
   categorize: (text: string) => string
 ): string {
   const transactionId = v4();
@@ -385,6 +398,7 @@ function createTransaction(
     id: transactionId,
     accountId,
     account: accountName,
+    sample,
     transactionType: row.amount < 0 ? TransactionType.EXPENSE : TransactionType.INCOME,
     date: localMidnight(row.bookingDate),
     description: row.description,

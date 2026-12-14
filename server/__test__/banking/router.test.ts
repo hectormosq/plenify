@@ -85,7 +85,7 @@ async function connect(app: express.Express, owner = OWNER) {
     .send({ code, state });
   return res.body.data as {
     token: string;
-    connection: { id: string; accounts: { id: string; matchKey?: string }[] };
+    connection: { id: string; provider: string; validUntil: string; accounts: { id: string; matchKey?: string }[] };
   };
 }
 
@@ -461,6 +461,49 @@ describe("bank router: sync", () => {
   });
 });
 
+describe("bank router: Guests", () => {
+  const GUEST = "guest:6f1c2d3e-0000-4000-8000-000000000001";
+  const OTHER_GUEST = "guest:6f1c2d3e-0000-4000-8000-000000000002";
+  const daysLater = (days: number) => () => new Date(NOW.getTime() + days * 86400 * 1000);
+  const syncOne = (app: express.Express, token: string, accountId: string, owner = GUEST) =>
+    sync(app, { connections: [{ token, accounts: [{ id: accountId }] }] }, owner);
+
+  it("a Guest connects a Demo bank and syncs it", async () => {
+    const app = makeApp({ realProvider: fakeRealBank().provider, realBankUsers: [REAL_OWNER, GUEST] });
+    const { token, connection } = await connect(app, GUEST);
+    expect(connection).toEqual(expect.objectContaining({ provider: "mock" }));
+    const res = await syncOne(app, token, connection.accounts[0].id);
+    expect(res.body.data.errors).toEqual([]);
+    expect(res.body.data.accounts[0].transactions.length).toBeGreaterThan(0);
+  });
+
+  it("a Guest token lasts at most 7 days", async () => {
+    const { token, connection } = await connect(makeApp(), GUEST);
+    const days = (Date.parse(connection.validUntil) - NOW.getTime()) / (86400 * 1000);
+    expect(days).toBeLessThanOrEqual(7);
+    expect(days).toBeGreaterThan(6.99);
+
+    const stillValid = await syncOne(makeApp({ now: daysLater(6) }), token, connection.accounts[0].id);
+    expect(stillValid.body.data.errors).toEqual([]);
+
+    const expired = await syncOne(makeApp({ now: daysLater(8) }), token, connection.accounts[0].id);
+    expect(expired.body.data.accounts).toEqual([]);
+    expect(expired.body.data.errors).toEqual([
+      expect.objectContaining({ connectionId: connection.id, kind: "needs_renewal" }),
+    ]);
+  });
+
+  it("a Guest token can't be used under another owner", async () => {
+    const app = makeApp();
+    const { token, connection } = await connect(app, GUEST);
+    for (const owner of [OTHER_GUEST, OWNER]) {
+      const res = await syncOne(app, token, connection.accounts[0].id, owner);
+      expect(res.body.data.accounts).toEqual([]);
+      expect(res.body.data.errors).toEqual([expect.objectContaining({ kind: "invalid_token" })]);
+    }
+  });
+});
+
 describe("bank router: PSU headers", () => {
   const syncAsRealOwner = async (headers: Record<string, string>) => {
     const realBank = fakeRealBank();
@@ -561,7 +604,7 @@ async function renew(app: express.Express, previousToken: string) {
     .send({ code, state, previousToken });
   return res.body.data as {
     token: string;
-    connection: { id: string; accounts: { id: string; matchKey?: string }[] };
+    connection: { id: string; provider: string; validUntil: string; accounts: { id: string; matchKey?: string }[] };
   };
 }
 

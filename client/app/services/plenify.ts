@@ -81,6 +81,7 @@ const tablesSchema = {
     currency: { type: "string" },
     kind: { type: "string" },
     status: { type: "string" },
+    sample: { type: "boolean", default: false },
     cursor: { type: "string" },
     lastSyncTs: { type: "number" },
   },
@@ -231,9 +232,12 @@ export default class PlenifyService {
     const transactionId = transaction.id ?? v4();
     const accountId =
       transaction.accountId ?? this.store.getCell(Tables.transactions, transactionId, "accountId");
+    const sample =
+      transaction.sample ?? this.store.getCell(Tables.transactions, transactionId, "sample") === true;
     this.persister.getStore().transaction(() => {
       this.store.setRow(Tables.transactions, transactionId, {
         ...(accountId ? { accountId } : {}),
+        sample,
         account: account || "",
         amount,
         date: date.getTime(),
