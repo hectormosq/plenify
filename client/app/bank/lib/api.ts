@@ -37,6 +37,9 @@ export const bankApi = {
       body: JSON.stringify({ code, state, previousToken }),
     }),
 
+  removeConnection: (token: string) =>
+    call<{ revoked: boolean }>("connections", { method: "DELETE", body: JSON.stringify({ token }) }),
+
   sync: (request: BankSyncRequest) =>
     call<BankSyncResponse>("sync", { method: "POST", body: JSON.stringify(request) }),
 };

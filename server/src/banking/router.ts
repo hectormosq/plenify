@@ -277,6 +277,28 @@ export function createBankRouter(deps: BankRouterDeps): Router {
     })
   );
 
+  router.delete(
+    "/bank/connections",
+    requireOwner,
+    wrap(async (req, res) => {
+      const owner = ownerOf(req);
+      const provider = providerFor(owner);
+      const connection = open<Connection>(req.body?.token, tokenKey());
+      if (!connection || connection.owner !== owner || connection.provider !== provider.id) {
+        res.json({ data: { revoked: false } });
+        return;
+      }
+      const revoked = await provider.revoke(connection.sessionId).then(
+        () => true,
+        (e) => {
+          console.error("[bank] revoking the removed connection failed:", e instanceof Error ? e.message : e);
+          return false;
+        }
+      );
+      res.json({ data: { revoked } });
+    })
+  );
+
   router.post(
     "/bank/sync",
     requireOwner,

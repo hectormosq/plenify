@@ -8,6 +8,7 @@ import {
   applySync,
   bankConnectionState,
   buildSyncRequest,
+  disconnectSources,
   listAccounts,
   listBankSources,
   proposeAccounts,
@@ -815,5 +816,63 @@ describe("Bank connection states", () => {
       { institution: "Demo Bank A", sources: [expect.objectContaining({ bankAccountId: "acc-1", accountName: "Everyday" })] },
     ]);
     expect(sourcesNotConnectedHere(service, ["conn-1"])).toEqual([]);
+  });
+});
+
+describe("Removing a Bank connection", () => {
+  it("keeps its Accounts, Transactions and Source records, shows its Sources as disconnected and stops fetching them", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    applySync(service, response([tx()]), NOW);
+
+    disconnectSources(service, "conn-1");
+
+    expect(listBankSources(service)).toEqual([
+      expect.objectContaining({ status: "disconnected", accountName: "Demo Bank A · Cuenta corriente" }),
+    ]);
+    expect(Object.keys(tables(service).accounts)).toHaveLength(1);
+    expect(novemberTransactions(service)).toHaveLength(1);
+    expect(Object.keys(tables(service).sourceRecords)).toHaveLength(1);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "tok-1" }])).toEqual({ connections: [] });
+  });
+
+  it("connecting the bank again picks its disconnected Sources up under their Accounts, from their cursor", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    applySync(service, response([tx({ bookingDate: "2026-11-18" })]), NOW);
+    disconnectSources(service, "conn-1");
+    const reconnected: BankConnection = {
+      ...connection,
+      id: "conn-2",
+      accounts: [{ ...connection.accounts[0], id: "acc-9", connectionId: "conn-2" }],
+    };
+
+    applyAccountChoices(service, reconnected, defaultChoices(service, reconnected), NOW);
+
+    expect(listBankSources(service)).toEqual([
+      expect.objectContaining({ status: "active", connectionId: "conn-2", accountName: "Demo Bank A · Cuenta corriente" }),
+    ]);
+    expect(Object.keys(tables(service).accounts)).toHaveLength(1);
+    expect(buildSyncRequest(service, [{ connectionId: "conn-2", token: "tok-2" }])).toEqual({
+      connections: [{ token: "tok-2", accounts: [{ id: "acc-9", since: "2026-11-18" }] }],
+    });
+  });
+});
+
+describe("Deleting a bank Transaction", () => {
+  it("dismisses its Source record, so the next Sync doesn't create it again", () => {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    applySync(service, response([tx()]), NOW);
+    const [created] = novemberTransactions(service);
+
+    service.deleteTransaction(created.id!);
+    const { created: createdAgain } = applySync(service, response([tx()]), NOW);
+
+    expect(createdAgain).toBe(0);
+    expect(novemberTransactions(service)).toEqual([]);
+    expect(Object.values(tables(service).sourceRecords)).toEqual([
+      expect.objectContaining({ entryReference: "e1", dismissed: true, transaction: "" }),
+    ]);
   });
 });

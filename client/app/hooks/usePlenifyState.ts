@@ -78,6 +78,13 @@ export const usePlenifyState = () => {
     [actor]
   );
 
+  const bankConnectionRemoved = useCallback(
+    (connectionId: string) => {
+      actor.send({ type: "BANK_CONNECTION_REMOVED", connectionId });
+    },
+    [actor]
+  );
+
   const selectTransaction = useCallback(
     (transactionId: string) => {
       actor.send({
@@ -189,5 +196,6 @@ export const usePlenifyState = () => {
     syncBanks,
     bankAccountsChosen,
     bankSourceReenabled,
+    bankConnectionRemoved,
   };
 };

@@ -105,4 +105,5 @@ export type ControllerEvent =
     }
   | { type: "STORE_READY" }
   | ({ type: "BANK_ACCOUNTS_CHOSEN" } & ChosenBankAccounts)
-  | ({ type: "BANK_SOURCE_REENABLED" } & ReenabledBankSource);
+  | ({ type: "BANK_SOURCE_REENABLED" } & ReenabledBankSource)
+  | { type: "BANK_CONNECTION_REMOVED"; connectionId: string };

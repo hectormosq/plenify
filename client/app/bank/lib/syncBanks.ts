@@ -4,6 +4,7 @@ import {
   AccountChoice,
   AccountChoiceTarget,
   applySync,
+  disconnectSources,
   listBankSources,
   restoreSourcesAndBuildSyncRequest,
 } from "@app/services/bankIngest";
@@ -103,4 +104,11 @@ export interface ChosenBankAccounts {
 export interface ReenabledBankSource {
   sourceId: string;
   choice: AccountChoiceTarget;
+}
+
+export async function removeBankConnection(service: PlenifyService, connectionId: string) {
+  const token = await tokenStore.tokenFor(connectionId);
+  if (token) await bankApi.removeConnection(token).catch(() => undefined);
+  await tokenStore.remove(connectionId);
+  disconnectSources(service, connectionId);
 }
