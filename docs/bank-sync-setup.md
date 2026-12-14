@@ -57,60 +57,22 @@ and run the client with `next dev --experimental-https`.
 
 ## 3. Configure Production on Vercel
 
-Plenify has two Vercel projects: the **client** (Next.js) and the **server**
-(Express, `server/vercel.json`). Set every variable below for **Production only**.
-Preview may get its own `BANK_API_KEY` and `BANK_TOKEN_KEY` with different values
+Set the bank variables listed in [`configuration.md`](configuration.md) for
+**Production only**: on the server `BANK_API_KEY`, `BANK_TOKEN_KEY`, `REAL_BANK_USERS`,
+`ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_PRIVATE_KEY_B64` and `BANK_REDIRECT_URL`; on the
+client `BANK_API_KEY` (same value), `BANK_ENABLED`, `API_URL` and
+`NEXT_PUBLIC_BANK_COUNTRY`. Preview may get its own `BANK_API_KEY` and `BANK_TOKEN_KEY`
 ([Preview deployments](#preview-deployments)), but never the Enable Banking key or
-`REAL_BANK_USERS`.
-
-The three secrets, as **Sensitive** variables:
-
-| Project | Variable | Value |
-|---|---|---|
-| server | `ENABLE_BANKING_PRIVATE_KEY_B64` | the `.pem`, base64 on one line |
-| server **and** client | `BANK_API_KEY` | a long random string, same value in both projects |
-| server | `BANK_TOKEN_KEY` | a long random string, different from `BANK_API_KEY`; rotating it revokes every connection |
-
-Plain config:
-
-| Project | Variable | Value |
-|---|---|---|
-| server | `REAL_BANK_USERS` | your Google `sub`, comma-separated if more than one (how to find it below) |
-| server | `ENABLE_BANKING_APP_ID` | the application ID |
-| server | `BANK_REDIRECT_URL` | `https://<client domain>/bank/callback`, as registered |
-| server | `BANK_INITIAL_HISTORY_DAYS` | `90` (optional; the default) |
-| client | `BANK_ENABLED` | `true` |
-| client | `BANK_API_URL` | the server's Production URL |
-| client | `NEXT_PUBLIC_BANK_COUNTRY` | preselected country code (read at build time) |
-
-**Finding your Google `sub`**: sign in to the deployed app, open
-`https://<client domain>/api/auth/session`, copy `accessToken`, then open
-`https://oauth2.googleapis.com/tokeninfo?access_token=<accessToken>`; the `sub`
-field is the value. It is a stable number, not your email.
-
-**Setting them**:
-
-- **Dashboard:** project → *Settings* → *Environment Variables* → *Add*, tick only
-  *Production*, mark the secrets *Sensitive*.
-- **CLI** (from `client/` or `server/` after `vercel link`): take values from a file or
-  a prompt, never from `echo` (it stays in shell history), e.g.
-  `vercel env add BANK_API_KEY production --sensitive` (prompts). For the key:
-  `base64 -w0 keys/enablebanking.pem > key.b64`, then
-  `vercel env add ENABLE_BANKING_PRIVATE_KEY_B64 production --sensitive < key.b64`,
-  and delete `key.b64`.
-- **Redeploy** both projects after any change: env changes only apply to new deployments.
-- Sensitive values can't be read back: keep the originals somewhere safe outside the repo.
-
-The server mounts the bank routes only when `BANK_API_KEY` is set, and the client
-answers 404 on `/bank` unless `BANK_ENABLED=true`.
+`REAL_BANK_USERS`. Then redeploy the server, then the client, and check the server log
+for `[bank] real provider: enablebanking for 1 user(s)`.
 
 ### Preview deployments
 
 Preview never gets the Enable Banking credentials or `REAL_BANK_USERS`, so everyone
 there is on the mock. To try bank sync on a Preview, give Preview its **own**
 `BANK_API_KEY` and `BANK_TOKEN_KEY` (different values from Production, so a Preview
-token is useless in Production), plus `BANK_ENABLED=true` and `BANK_API_URL` on the
-client. Each Preview deployment has its own URL, so point `BANK_API_URL` at the server's
+token is useless in Production), plus `BANK_ENABLED=true` and `API_URL` on the
+client. Each Preview deployment has its own URL, so point `API_URL` at the server's
 stable branch alias (shown under *Domains* on the server's Preview deployment) for that
 branch, using the branch-specific variable option. The mock sends the browser back to whatever origin started the connection,
 so no redirect URL is needed.
@@ -127,20 +89,9 @@ so no redirect URL is needed.
 ## Local development
 
 `npm run dev:windows` runs on the mock unless `server/.env` carries the real
-credentials and lists you in `REAL_BANK_USERS`. Minimal `server/.env` and
-`client/.env.local`:
-
-```env
-# server/.env
-BANK_API_KEY=<long random string>
-BANK_TOKEN_KEY=<long random string>
-```
-
-```env
-# client/.env.local
-BANK_ENABLED=true
-BANK_API_KEY=<same as the server>
-```
+credentials and lists you in `REAL_BANK_USERS`. It needs `BANK_API_KEY` and
+`BANK_TOKEN_KEY` in `server/.env`, and `BANK_ENABLED=true` with the same `BANK_API_KEY`
+in `client/.env.local` ([`configuration.md`](configuration.md)).
 
 ### Testing the real provider on localhost
 

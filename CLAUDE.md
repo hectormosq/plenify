@@ -24,7 +24,7 @@ Each fact lives in one place, so nothing restates what can go stale:
 | Code | what and how, carried by names; ESLint `plenify/no-comments` enforces it |
 | `GLOSSARY-MAP.md` → `client/GLOSSARY.md`, `server/GLOSSARY.md` | domain terms; use them in code, tests and UI |
 | `docs/adr/` (system-wide), `client/docs/adr/` | why a decision was made; supersede with a new ADR instead of editing |
-| `docs/*.md` | runbooks: how to set up and operate (bank sync: `docs/bank-sync-setup.md`) |
+| `docs/*.md` | runbooks: how to set up and operate (every environment variable: `docs/configuration.md`; bank sync: `docs/bank-sync-setup.md`) |
 | GitHub issues | what to build next and its acceptance criteria |
 | This file | pointers and commands only |
 

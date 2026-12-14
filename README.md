@@ -11,6 +11,8 @@ _Easily set up a local development environment!_
 ```
 **Project will start in [http://localhost:3000](http://localhost:3000)!** 🎉
 
+Environment variables, Google sign-in and Vercel setup: [`docs/configuration.md`](docs/configuration.md).
+
 ## Contributing
 All contributions are welcome!
 
