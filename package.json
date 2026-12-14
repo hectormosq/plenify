@@ -25,6 +25,7 @@
     "dev:client:windows": "cd client && npm i && npm run dev",
     "dev:server": "cd server && npm i && npm run dev",
     "dev:sandbox": "node scripts/dev-sandbox.mjs",
+    "sandbox:stop": "node scripts/sandbox-stop.mjs",
     "worktree": "node scripts/worktree.mjs",
     "start": "concurrently -n \"client,server\" -c \"bgMagenta,bgCyan\" \"npm run start:client\" \"npm run start:server\"",
     "start:client": "cd client && npm i && npm run start",
