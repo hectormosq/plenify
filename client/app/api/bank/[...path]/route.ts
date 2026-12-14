@@ -3,8 +3,7 @@ import { getToken } from "next-auth/jwt";
 
 const PENDING_COOKIE = "plenify_bank_pending";
 
-const API_URL =
-  process.env.BANK_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3200";
+const API_URL = process.env.API_URL ?? "http://localhost:3200";
 
 function psuHeaders(req: NextRequest): Record<string, string> {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim();
