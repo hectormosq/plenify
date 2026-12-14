@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { signEnableBankingJwt } from "../../src/banking/providers/enableBanking/jwt";
-import { mapAccount, mapTransactions, maskIban } from "../../src/banking/providers/enableBanking/mapper";
+import { mapAccount, mapTransactions, maskIdentifier } from "../../src/banking/providers/enableBanking/mapper";
 import { BankProviderError } from "../../src/banking/providers/BankProvider";
 import { EnableBankingProvider, MAX_PAGES } from "../../src/banking/providers/enableBanking/EnableBankingProvider";
 
@@ -35,8 +35,8 @@ describe("signEnableBankingJwt", () => {
 
 describe("mapper", () => {
   it("masks IBANs", () => {
-    expect(maskIban("ES91 2100 0418 4502 0005 1332")).toBe("•••• 1332");
-    expect(maskIban(undefined)).toBeUndefined();
+    expect(maskIdentifier("ES91 2100 0418 4502 0005 1332")).toBe("•••• 1332");
+    expect(maskIdentifier(undefined)).toBeUndefined();
   });
 
   it("suggests an account kind from the cash account type", () => {
@@ -47,6 +47,37 @@ describe("mapper", () => {
     expect(kindOf("CARD")).toBe("Card");
     expect(kindOf("OTHR")).toBe("Current");
     expect(kindOf(undefined)).toBe("Current");
+  });
+
+  it("labels an account from its details and currency, never from the holder's name", () => {
+    const account = { uid: "u", name: "Jane Doe", details: "Holiday", currency: "USD" };
+    expect(mapAccount(account, "Bank").name).toBe("Holiday · USD");
+  });
+
+  it("falls back to the product, then the institution, skipping blank values", () => {
+    const nameOf = (details?: string, product?: string) =>
+      mapAccount({ uid: "u", details, product, currency: "EUR" }, "Acme Bank").name;
+    expect(nameOf(undefined, "Current account")).toBe("Current account · EUR");
+    expect(nameOf(undefined, undefined)).toBe("Acme Bank · EUR");
+    expect(nameOf("   ", "Current account")).toBe("Current account · EUR");
+    expect(nameOf("", " \t")).toBe("Acme Bank · EUR");
+  });
+
+  it("gives the currency accounts of one multi-currency account distinct labels", () => {
+    const names = ["EUR", "USD", "GBP"].map(
+      (currency) => mapAccount({ uid: currency, name: "Jane Doe", currency }, "Acme Bank").name
+    );
+    expect(new Set(names).size).toBe(3);
+  });
+
+  it("masks the other identification when there is no IBAN", () => {
+    const maskedOf = (account_id: Parameters<typeof mapAccount>[0]["account_id"]) =>
+      mapAccount({ uid: "u", account_id }, "Bank").ibanMasked;
+    expect(maskedOf({ other: { identification: "ABCD1234" } })).toBe("•••• 1234");
+    expect(maskedOf({ iban: "ES91 2100 0418 4502 0005 1332", other: { identification: "ABCD1234" } })).toBe("•••• 1332");
+    expect(maskedOf({ other: { identification: "AB CD 12 34" } })).toBe("•••• 1234");
+    expect(maskedOf({})).toBeUndefined();
+    expect(maskedOf(undefined)).toBeUndefined();
   });
 
   it("signs amounts, builds descriptions and falls back to hashed ids", () => {
