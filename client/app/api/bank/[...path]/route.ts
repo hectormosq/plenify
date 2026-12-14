@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { GUEST_COOKIE, GUEST_COOKIE_MAX_AGE_SECONDS, guestOwnerFrom, mintGuestCookie } from "../guestOwner";
+import { GUEST_COOKIE, GUEST_COOKIE_MAX_AGE_SECONDS, bankOwnerFor } from "../guestOwner";
 
 const PENDING_COOKIE = "plenify_bank_pending";
 
@@ -35,11 +35,11 @@ async function proxy(
   }
 
   const jwt = await getToken({ req });
-  const signedInOwner = jwt?.sub ?? sandboxOwner();
-  const returningGuest = guestOwnerFrom(req.cookies.get(GUEST_COOKIE)?.value, apiKey);
-  const guest = returningGuest ? { owner: returningGuest } : mintGuestCookie(apiKey);
-  const owner = signedInOwner ?? guest.owner;
-  const guestCookieToSet = !signedInOwner && "value" in guest ? guest.value : undefined;
+  const { owner, guestCookie } = bankOwnerFor(
+    jwt?.sub ?? sandboxOwner(),
+    req.cookies.get(GUEST_COOKIE)?.value,
+    apiKey
+  );
 
   const pending = req.cookies.get(PENDING_COOKIE)?.value;
   const { path } = await params;
@@ -63,8 +63,8 @@ async function proxy(
     const headers = new Headers({ "Content-Type": "application/json" });
     for (const cookie of res.headers.getSetCookie()) headers.append("Set-Cookie", cookie);
     const response = new NextResponse(await res.text(), { status: res.status, headers });
-    if (guestCookieToSet) {
-      response.cookies.set(GUEST_COOKIE, guestCookieToSet, {
+    if (guestCookie) {
+      response.cookies.set(GUEST_COOKIE, guestCookie, {
         httpOnly: true,
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",

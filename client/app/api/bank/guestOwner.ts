@@ -8,29 +8,45 @@ interface GuestCookie {
   expires: number;
 }
 
-const signatureOf = (data: string, secret: string) =>
-  crypto
-    .createHmac("sha256", crypto.createHash("sha256").update(`plenify-guest:${secret}`).digest())
-    .update(data)
-    .digest("base64url");
-
-export function mintGuestCookie(secret: string, now = Date.now()) {
-  const cookie: GuestCookie = { id: crypto.randomUUID(), expires: now + GUEST_COOKIE_MAX_AGE_SECONDS * 1000 };
-  const data = Buffer.from(JSON.stringify(cookie), "utf8").toString("base64url");
-  return { owner: `guest:${cookie.id}`, value: `${data}.${signatureOf(data, secret)}` };
+export interface BankOwner {
+  owner: string;
+  guestCookie?: string;
 }
 
-export function guestOwnerFrom(value: string | undefined, secret: string, now = Date.now()): string | undefined {
-  const [data, mac] = (value ?? "").split(".");
-  if (!data || !mac) return undefined;
-  const expected = signatureOf(data, secret);
-  if (mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) {
+const signatureOf = (payload: string, secret: string) =>
+  crypto
+    .createHmac("sha256", crypto.createHash("sha256").update(`plenify-guest:${secret}`).digest())
+    .update(payload)
+    .digest("base64url");
+
+function signedGuestCookie(id: string, secret: string, now: number): string {
+  const cookie: GuestCookie = { id, expires: now + GUEST_COOKIE_MAX_AGE_SECONDS * 1000 };
+  const payload = Buffer.from(JSON.stringify(cookie), "utf8").toString("base64url");
+  return `${payload}.${signatureOf(payload, secret)}`;
+}
+
+function guestIdFrom(value: string | undefined, secret: string, now: number): string | undefined {
+  const [payload, signature] = (value ?? "").split(".");
+  if (!payload || !signature) return undefined;
+  const expected = signatureOf(payload, secret);
+  if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
     return undefined;
   }
   try {
-    const { id, expires } = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as GuestCookie;
-    return typeof id === "string" && typeof expires === "number" && now <= expires ? `guest:${id}` : undefined;
+    const { id, expires } = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as GuestCookie;
+    return typeof id === "string" && typeof expires === "number" && now <= expires ? id : undefined;
   } catch {
     return undefined;
   }
+}
+
+export function bankOwnerFor(
+  signedInOwner: string | undefined,
+  guestCookie: string | undefined,
+  secret: string,
+  now = Date.now()
+): BankOwner {
+  if (signedInOwner) return { owner: signedInOwner };
+  const guestId = guestIdFrom(guestCookie, secret, now) ?? crypto.randomUUID();
+  return { owner: `guest:${guestId}`, guestCookie: signedGuestCookie(guestId, secret, now) };
 }
