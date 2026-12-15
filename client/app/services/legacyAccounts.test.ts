@@ -136,6 +136,21 @@ describe("assignLegacyAccounts", () => {
     expect(tables(service).transactions["sample-1"].accountId).toBeUndefined();
   });
 
+  it("lets one group join the Account just created for another, one group at a time", () => {
+    const service = makeService();
+    legacyTransaction(service, "t1", { account: "Card - main" });
+    legacyTransaction(service, "t2", { account: "Card main" });
+
+    assignLegacyAccounts(service, { "card - main": { action: "create", name: "Main card", kind: "Card", currency: "EUR" } });
+    expect(listLegacyAccountGroups(service).map((group) => group.value)).toEqual(["card main"]);
+    assignLegacyAccounts(service, { "card main": { action: "addTo", accountId: legacyAccountId("card - main") } });
+
+    const { accounts, transactions } = tables(service);
+    expect(Object.keys(accounts)).toEqual([legacyAccountId("card - main")]);
+    expect(transactions.t2.accountId).toBe(transactions.t1.accountId);
+    expect(listLegacyAccountGroups(service)).toEqual([]);
+  });
+
   it("creates an Account only once for the same value", () => {
     const service = makeService();
     legacyTransaction(service, "t1", { account: "Visa" });

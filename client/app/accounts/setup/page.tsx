@@ -14,7 +14,9 @@ import {
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 import Loader from "@app/components/loader";
-import classes from "@app/bank/bank.module.scss";
+import classes from "./setup.module.scss";
+
+const PREVIEW_PAGE_SIZE = 20;
 
 const newAccountFor = (group: LegacyAccountGroup): AccountTarget => ({
   action: "create",
@@ -25,12 +27,11 @@ const newAccountFor = (group: LegacyAccountGroup): AccountTarget => ({
 
 const formatDate = (date: Date) => date.toLocaleDateString();
 
-const PREVIEW_PAGE_SIZE = 20;
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 const describeGroup = (group: LegacyAccountGroup) =>
   [
-    group.name,
-    `${group.count} transaction${group.count === 1 ? "" : "s"}`,
+    plural(group.count, "transaction"),
     ...(group.from && group.to ? [`${formatDate(group.from)} – ${formatDate(group.to)}`] : []),
     ...(group.withoutDate ? [`${group.withoutDate} without a valid date`] : []),
   ].join(" · ");
@@ -48,11 +49,9 @@ function GroupPreview({ group }: { group: LegacyAccountGroup }) {
         <tbody>
           {transactions.map((transaction) => (
             <tr key={transaction.id}>
-              <td className={classes.dateCell}>
-                {transaction.date ? formatDate(transaction.date) : "No valid date"}
-              </td>
+              <td className={classes.date}>{transaction.date ? formatDate(transaction.date) : "No valid date"}</td>
               <td>{transaction.description}</td>
-              <td className={transaction.transactionType === "INCOME" ? classes.positive : classes.negative}>
+              <td className={transaction.transactionType === "INCOME" ? classes.income : classes.expense}>
                 {transaction.transactionType === "INCOME" ? "" : "-"}
                 {transaction.amount} {transaction.currency}
               </td>
@@ -60,7 +59,7 @@ function GroupPreview({ group }: { group: LegacyAccountGroup }) {
           ))}
         </tbody>
       </table>
-      <div className={classes.subtext}>
+      <div className={classes.muted}>
         Showing {transactions.length} of {group.count}
       </div>
       {transactions.length < group.count && (
@@ -72,77 +71,124 @@ function GroupPreview({ group }: { group: LegacyAccountGroup }) {
   );
 }
 
+function GroupDetail({
+  group,
+  onAssigned,
+  onBack,
+}: {
+  group: LegacyAccountGroup;
+  onAssigned: () => void;
+  onBack: () => void;
+}) {
+  const accounts = useMemo(() => listOwnAccounts(plenifyService), []);
+  const [target, setTarget] = useState<AccountTarget>(() => newAccountFor(group));
+
+  const assign = () => {
+    assignLegacyAccounts(plenifyService, { [group.value]: target });
+    onAssigned();
+  };
+
+  return (
+    <section className={classes.detail} aria-label={`${group.name} details`}>
+      <div className={classes.back}>
+        <Button size="small" onClick={onBack}>
+          Back to the list
+        </Button>
+      </div>
+      <h3 className={classes.detailTitle}>{group.name}</h3>
+      <div className={classes.muted}>{describeGroup(group)}</div>
+      <div className={classes.target}>
+        <AccountPicker
+          value={target}
+          onChange={setTarget}
+          accounts={accounts}
+          suggestedName={group.name}
+          suggestedCurrency={group.currency}
+        />
+        <Button variant="contained" onClick={assign} disabled={!isCompleteTarget(target)}>
+          Assign {plural(group.count, "transaction")}
+        </Button>
+      </div>
+      <GroupPreview group={group} />
+    </section>
+  );
+}
+
 function SetUpAccounts() {
   const router = useRouter();
   const next = useSearchParams().get("next") || "/dashboard";
   const { storeReady } = usePlenifyState();
-  const groups = useMemo(() => (storeReady ? listLegacyAccountGroups(plenifyService) : []), [storeReady]);
-  const accounts = useMemo(() => (storeReady ? listOwnAccounts(plenifyService) : []), [storeReady]);
-  const [targets, setTargets] = useState<Record<string, AccountTarget>>({});
-  const [previewed, setPreviewed] = useState<Record<string, boolean>>({});
+  const [groups, setGroups] = useState<LegacyAccountGroup[] | null>(null);
+  const [selectedValue, setSelectedValue] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const refreshGroups = () => setGroups(listLegacyAccountGroups(plenifyService));
 
   useEffect(() => {
-    setTargets(Object.fromEntries(groups.map((group) => [group.value, newAccountFor(group)])));
-  }, [groups]);
+    if (storeReady) setGroups(listLegacyAccountGroups(plenifyService));
+  }, [storeReady]);
 
-  if (!storeReady) return <Loader />;
+  if (!groups) return <Loader />;
 
-  const everyTargetComplete = groups.every((group) => isCompleteTarget(targets[group.value] ?? null));
+  const selected = groups.find((group) => group.value === selectedValue) ?? groups[0];
 
-  const confirm = () => {
-    assignLegacyAccounts(plenifyService, targets);
-    router.replace(next);
-  };
+  if (!groups.length) {
+    return (
+      <div className={classes.page}>
+        <h2>Set up your Accounts</h2>
+        <p className={classes.muted}>Every Transaction belongs to an Account.</p>
+        <Button variant="contained" onClick={() => router.replace(next)}>
+          Continue
+        </Button>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ padding: "1rem", maxWidth: 960, margin: "0 auto" }}>
+    <div className={classes.page}>
       <h2>Set up your Accounts</h2>
-      {groups.length === 0 ? (
-        <>
-          <p className={classes.subtext}>Every Transaction already belongs to an Account.</p>
-          <Button variant="contained" onClick={() => router.replace(next)}>
-            Continue
-          </Button>
-        </>
-      ) : (
-        <>
-          <p className={classes.subtext}>
-            These Transactions have an account typed as text. Choose the Account each one belongs to; until you
-            confirm, nothing changes.
-          </p>
-          {groups.map((group) => {
-            const target = targets[group.value];
-            return (
-              <div key={group.value} className={classes.connection} data-testid="legacy-account-group">
-                <div style={{ flex: 1 }}>
-                  <div className={classes.description}>
-                    {describeGroup(group)}
-                    <Button
-                      size="small"
-                      onClick={() => setPreviewed((current) => ({ ...current, [group.value]: !current[group.value] }))}
-                    >
-                      {previewed[group.value] ? "Hide transactions" : "Show transactions"}
-                    </Button>
-                  </div>
-                  {previewed[group.value] && <GroupPreview group={group} />}
-                  {target && (
-                    <AccountPicker
-                      value={target}
-                      onChange={(changed) => setTargets((current) => ({ ...current, [group.value]: changed }))}
-                      accounts={accounts}
-                      suggestedName={group.name}
-                      suggestedCurrency={group.currency}
-                    />
+      <p className={classes.muted}>
+        These Transactions have an account typed as text. Pick a value, check its Transactions and assign it to a new
+        or an existing Account. An Account created here can take other values next.
+      </p>
+      <div className={`${classes.layout} ${detailOpen ? classes.detailOpen : ""}`}>
+        <ul className={classes.list} aria-label="Values not in an Account yet">
+          {groups.map((group) => (
+            <li key={group.value}>
+              <button
+                type="button"
+                className={`${classes.item} ${group.value === selected?.value ? classes.itemSelected : ""}`}
+                aria-current={group.value === selected?.value}
+                onClick={() => {
+                  setSelectedValue(group.value);
+                  setDetailOpen(true);
+                }}
+              >
+                <span className={classes.itemName}>{group.name}</span>
+                <span className={classes.itemCount}>
+                  {group.count}
+                  {group.withoutDate > 0 && (
+                    <span className={classes.warning} title={`${group.withoutDate} without a valid date`}>
+                      {" "}
+                      ⚠
+                    </span>
                   )}
-                </div>
-              </div>
-            );
-          })}
-          <Button variant="contained" onClick={confirm} disabled={!everyTargetComplete} style={{ marginTop: 12 }}>
-            Create Accounts
-          </Button>
-        </>
-      )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {selected && (
+          <GroupDetail
+            key={selected.value}
+            group={selected}
+            onAssigned={() => {
+              setSelectedValue(null);
+              refreshGroups();
+            }}
+            onBack={() => setDetailOpen(false)}
+          />
+        )}
+      </div>
     </div>
   );
 }
