@@ -79,6 +79,26 @@
   gap: 12px;
   align-items: center;
   margin-bottom: 16px;
+
+  :global(.MuiInputBase-root),
+  :global(.MuiSelect-icon) {
+    color: inherit;
+  }
+
+  :global(.MuiOutlinedInput-notchedOutline) {
+    border-color: currentColor;
+    opacity: 0.4;
+  }
+
+  :global(.MuiOutlinedInput-root:hover:not(.Mui-focused) .MuiOutlinedInput-notchedOutline) {
+    border-color: currentColor;
+    opacity: 0.8;
+  }
+
+  :global(.MuiFormLabel-root:not(.Mui-focused)) {
+    color: inherit;
+    opacity: 0.7;
+  }
 }
 
 .summaryRow {
