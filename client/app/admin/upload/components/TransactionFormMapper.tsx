@@ -33,7 +33,7 @@ import CreditCardIcon from "@mui/icons-material/CreditCard";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useMemo, useState } from "react";
 import { plenifyService } from "@/app/services";
-import { listOwnAccounts } from "@/app/services/bankIngest";
+import { listOwnAccounts } from "@/app/services/accounts";
 
 type TransactionFormMapperProps = {
   fileRows: string[][];

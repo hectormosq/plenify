@@ -1,7 +1,7 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
-import { AccountTarget, createAccount } from "./bankIngest";
+import { AccountTarget, createAccount } from "./accounts";
 
 export const UNASSIGNED_GROUP_NAME = "Unassigned";
 

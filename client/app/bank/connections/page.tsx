@@ -8,14 +8,8 @@ import { BankInstitution } from "../lib/wire";
 import { normalizeText } from "../lib/categorize";
 import { StoredConnectionToken, tokenStore } from "../lib/tokenStore";
 import { plenifyService } from "@app/services";
-import {
-  BankSourceView,
-  bankConnectionState,
-  connectionAwaitsChoice,
-  listAccounts,
-  listBankSources,
-  sourcesNotConnectedHere,
-} from "@app/services/bankIngest";
+import { BankSourceView, bankConnectionState, connectionAwaitsChoice, listBankSources, sourcesNotConnectedHere } from "@app/services/bankIngest";
+import { listAccounts } from "@app/services/accounts";
 import { pendingRenewal } from "../lib/renewal";
 import ChooseAccounts from "../components/ChooseAccounts";
 import AccountChoiceEditor, { isCompleteChoice } from "../components/AccountChoiceEditor";

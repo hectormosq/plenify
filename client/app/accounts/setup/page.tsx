@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@mui/material";
 import { plenifyService } from "@app/services";
-import { AccountTarget, DEFAULT_ACCOUNT_KIND, listOwnAccounts } from "@app/services/bankIngest";
+import { AccountTarget, DEFAULT_ACCOUNT_KIND, listOwnAccounts } from "@app/services/accounts";
 import { assignLegacyAccounts, LegacyAccountGroup, listLegacyAccountGroups } from "@app/services/legacyAccounts";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";

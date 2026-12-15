@@ -2,13 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { plenifyService } from "@app/services";
-import {
-  AccountTarget,
-  accountIdFor,
-  AccountView,
-  defaultAccountTarget,
-  listAccounts,
-} from "@app/services/bankIngest";
+import { AccountTarget, accountIdFor, AccountView, defaultAccountTarget, listAccounts } from "@app/services/accounts";
 import { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 
 export function useAccountTarget(enabled: boolean, suggestedCurrency: string, currentAccountId?: string) {

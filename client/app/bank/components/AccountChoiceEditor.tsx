@@ -1,8 +1,9 @@
 "use client";
 
 import { MenuItem, Select, TextField } from "@mui/material";
-import { ACCOUNT_KINDS } from "@app/services/bankIngest";
-import type { AccountChoiceTarget, AccountKind, AccountView, IgnoreChoice } from "@app/services/bankIngest";
+import { ACCOUNT_KINDS } from "@app/services/accounts";
+import type { AccountChoiceTarget, IgnoreChoice } from "@app/services/bankIngest";
+import type { AccountKind, AccountView } from "@app/services/accounts";
 import { CURRENCY_CODES } from "@app/models/currencies";
 import classes from "../bank.module.scss";
 

@@ -2,20 +2,8 @@
  * @jest-environment node
  */
 import PlenifyService from "./plenify";
-import {
-  AccountChoice,
-  applyAccountChoices,
-  applySync,
-  bankConnectionState,
-  buildSyncRequest,
-  disconnectSources,
-  listAccounts,
-  listBankSources,
-  proposeAccounts,
-  reenableSource,
-  restoreSourcesAndBuildSyncRequest,
-  sourcesNotConnectedHere,
-} from "./bankIngest";
+import { AccountChoice, applyAccountChoices, applySync, bankConnectionState, buildSyncRequest, disconnectSources, listBankSources, proposeAccounts, reenableSource, restoreSourcesAndBuildSyncRequest, sourcesNotConnectedHere } from "./bankIngest";
+import { listAccounts } from "./accounts";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
 import { TransactionType } from "../models/transaction";
 

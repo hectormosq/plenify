@@ -12,7 +12,7 @@ import {
 import CategorySelector from "@/app/components/categories/CategorySelector";
 import { usePlenifyState } from "@/app/hooks/usePlenifyState";
 import { plenifyService } from "@/app/services";
-import { accountName } from "@/app/services/bankIngest";
+import { accountName } from "@/app/services/accounts";
 import { Transaction, TransactionType } from "@/app/models/transaction";
 import { RowState } from "../model/uploadDraft";
 import classes from "./TransactionFormMapper.module.scss";

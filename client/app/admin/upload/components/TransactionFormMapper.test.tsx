@@ -24,7 +24,7 @@ const ownAccounts = [
   { id: "acc-2", name: "My Bank", kind: "Current", currency: "EUR", sample: false },
 ];
 
-jest.mock("@/app/services/bankIngest", () => ({
+jest.mock("@/app/services/accounts", () => ({
   listOwnAccounts: () => ownAccounts,
   accountName: (_service: unknown, accountId: string) =>
     ownAccounts.find((account) => account.id === accountId)?.name ?? "",

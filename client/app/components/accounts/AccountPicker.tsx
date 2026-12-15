@@ -1,7 +1,7 @@
 "use client";
 
 import AccountChoiceEditor, { EditableChoice } from "@app/bank/components/AccountChoiceEditor";
-import { AccountTarget, AccountView, DEFAULT_ACCOUNT_KIND } from "@app/services/bankIngest";
+import { AccountTarget, AccountView, DEFAULT_ACCOUNT_KIND } from "@app/services/accounts";
 
 interface Props {
   value: AccountTarget;
