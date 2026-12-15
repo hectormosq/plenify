@@ -5,7 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@mui/material";
 import { plenifyService } from "@app/services";
 import { AccountTarget, DEFAULT_ACCOUNT_KIND, listOwnAccounts } from "@app/services/accounts";
-import { assignLegacyAccounts, LegacyAccountGroup, listLegacyAccountGroups } from "@app/services/legacyAccounts";
+import {
+  assignLegacyAccounts,
+  LegacyAccountGroup,
+  listLegacyAccountGroups,
+  listLegacyAccountTransactions,
+} from "@app/services/legacyAccounts";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 import Loader from "@app/components/loader";
@@ -20,6 +25,53 @@ const newAccountFor = (group: LegacyAccountGroup): AccountTarget => ({
 
 const formatDate = (date: Date) => date.toLocaleDateString();
 
+const PREVIEW_PAGE_SIZE = 20;
+
+const describeGroup = (group: LegacyAccountGroup) =>
+  [
+    group.name,
+    `${group.count} transaction${group.count === 1 ? "" : "s"}`,
+    ...(group.from && group.to ? [`${formatDate(group.from)} – ${formatDate(group.to)}`] : []),
+    ...(group.withoutDate ? [`${group.withoutDate} without a valid date`] : []),
+  ].join(" · ");
+
+function GroupPreview({ group }: { group: LegacyAccountGroup }) {
+  const [shown, setShown] = useState(PREVIEW_PAGE_SIZE);
+  const transactions = useMemo(
+    () => listLegacyAccountTransactions(plenifyService, group.value, 0, shown),
+    [group.value, shown]
+  );
+
+  return (
+    <div className={classes.preview}>
+      <table>
+        <tbody>
+          {transactions.map((transaction) => (
+            <tr key={transaction.id}>
+              <td className={classes.dateCell}>
+                {transaction.date ? formatDate(transaction.date) : "No valid date"}
+              </td>
+              <td>{transaction.description}</td>
+              <td className={transaction.transactionType === "INCOME" ? classes.positive : classes.negative}>
+                {transaction.transactionType === "INCOME" ? "" : "-"}
+                {transaction.amount} {transaction.currency}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className={classes.subtext}>
+        Showing {transactions.length} of {group.count}
+      </div>
+      {transactions.length < group.count && (
+        <Button size="small" onClick={() => setShown((current) => current + PREVIEW_PAGE_SIZE)}>
+          Show more
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function SetUpAccounts() {
   const router = useRouter();
   const next = useSearchParams().get("next") || "/dashboard";
@@ -27,6 +79,7 @@ function SetUpAccounts() {
   const groups = useMemo(() => (storeReady ? listLegacyAccountGroups(plenifyService) : []), [storeReady]);
   const accounts = useMemo(() => (storeReady ? listOwnAccounts(plenifyService) : []), [storeReady]);
   const [targets, setTargets] = useState<Record<string, AccountTarget>>({});
+  const [previewed, setPreviewed] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setTargets(Object.fromEntries(groups.map((group) => [group.value, newAccountFor(group)])));
@@ -63,9 +116,15 @@ function SetUpAccounts() {
               <div key={group.value} className={classes.connection} data-testid="legacy-account-group">
                 <div style={{ flex: 1 }}>
                   <div className={classes.description}>
-                    {group.name} · {group.count} transaction{group.count === 1 ? "" : "s"} ·{" "}
-                    {formatDate(group.from)} – {formatDate(group.to)}
+                    {describeGroup(group)}
+                    <Button
+                      size="small"
+                      onClick={() => setPreviewed((current) => ({ ...current, [group.value]: !current[group.value] }))}
+                    >
+                      {previewed[group.value] ? "Hide transactions" : "Show transactions"}
+                    </Button>
                   </div>
+                  {previewed[group.value] && <GroupPreview group={group} />}
                   {target && (
                     <AccountPicker
                       value={target}

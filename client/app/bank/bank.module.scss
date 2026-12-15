@@ -221,3 +221,20 @@
     display: none;
   }
 }
+
+.preview {
+  margin: 8px 0 12px;
+  max-height: 360px;
+  overflow-y: auto;
+  font-size: 13px;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  td {
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+}

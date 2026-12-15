@@ -11,8 +11,9 @@ export interface LegacyAccountGroup {
   value: string;
   name: string;
   count: number;
-  from: Date;
-  to: Date;
+  withoutDate: number;
+  from?: Date;
+  to?: Date;
   currency: string;
 }
 
@@ -22,6 +23,8 @@ const mostFrequent = (values: string[]) => {
   return [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0];
 };
 
+const validDate = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+
 function transactionsWithoutAccount(service: PlenifyService) {
   return Object.entries(service.store.getTable(Tables.transactions)).filter(
     ([, row]) => !row.accountId && row.sample !== true
@@ -29,27 +32,60 @@ function transactionsWithoutAccount(service: PlenifyService) {
 }
 
 export function listLegacyAccountGroups(service: PlenifyService): LegacyAccountGroup[] {
-  const groups = new Map<string, { spellings: string[]; dates: number[]; currencies: string[] }>();
+  const groups = new Map<string, { spellings: string[]; dates: number[]; count: number; currencies: string[] }>();
   for (const [, row] of transactionsWithoutAccount(service)) {
     const value = normalizeLegacyAccount(row.account);
-    const group = groups.get(value) ?? { spellings: [], dates: [], currencies: [] };
+    const group = groups.get(value) ?? { spellings: [], dates: [], count: 0, currencies: [] };
     group.spellings.push(String(row.account ?? "").trim());
-    group.dates.push(Number(row.date));
+    const date = validDate(row.date);
+    if (date !== undefined) group.dates.push(date);
+    group.count++;
     group.currencies.push(String(row.currency || DEFAULT_CURRENCY));
     groups.set(value, group);
   }
   return [...groups]
     .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
-    .map(([value, { spellings, dates, currencies }]) => ({
+    .map(([value, { spellings, dates, count, currencies }]) => ({
       value,
       name: value === "" ? UNASSIGNED_GROUP_NAME : mostFrequent(spellings),
-      count: dates.length,
-      from: new Date(Math.min(...dates)),
-      to: new Date(Math.max(...dates)),
+      count,
+      withoutDate: count - dates.length,
+      ...(dates.length ? { from: new Date(Math.min(...dates)), to: new Date(Math.max(...dates)) } : {}),
       currency: mostFrequent(currencies),
     }));
 }
 
+export interface LegacyAccountTransaction {
+  id: string;
+  date?: Date;
+  description: string;
+  amount: number;
+  currency: string;
+  transactionType: string;
+}
+
+export function listLegacyAccountTransactions(
+  service: PlenifyService,
+  value: string,
+  offset: number,
+  limit: number
+): LegacyAccountTransaction[] {
+  return transactionsWithoutAccount(service)
+    .filter(([, row]) => normalizeLegacyAccount(row.account) === value)
+    .map(([id, row]) => {
+      const date = validDate(row.date);
+      return {
+        id,
+        ...(date !== undefined ? { date: new Date(date) } : {}),
+        description: String(row.description ?? ""),
+        amount: Number(row.amount),
+        currency: String(row.currency || DEFAULT_CURRENCY),
+        transactionType: String(row.transactionType ?? ""),
+      };
+    })
+    .sort((a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity))
+    .slice(offset, offset + limit);
+}
 
 export const legacyAccountId = (value: string) => `legacy-account:${value}`;
 const legacyAccountRowId = (value: string) => `value:${value}`;

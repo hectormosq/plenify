@@ -2,7 +2,13 @@
  * @jest-environment node
  */
 import PlenifyService, { Tables } from "./plenify";
-import { assignLegacyAccounts, legacyAccountId, listLegacyAccountGroups, restoreBackup } from "./legacyAccounts";
+import {
+  assignLegacyAccounts,
+  legacyAccountId,
+  listLegacyAccountGroups,
+  listLegacyAccountTransactions,
+  restoreBackup,
+} from "./legacyAccounts";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
   createIndexedDbPersister: (store: unknown) => ({
@@ -51,6 +57,7 @@ describe("listLegacyAccountGroups", () => {
         value: "visa",
         name: "Visa",
         count: 3,
+        withoutDate: 0,
         from: new Date("2026-01-05T00:00:00"),
         to: new Date("2026-03-20T00:00:00"),
         currency: "USD",
@@ -59,6 +66,7 @@ describe("listLegacyAccountGroups", () => {
         value: "",
         name: "Unassigned",
         count: 2,
+        withoutDate: 0,
         from: new Date("2026-04-01T00:00:00"),
         to: new Date("2026-04-03T00:00:00"),
         currency: "EUR",
@@ -180,5 +188,58 @@ describe("restoring a Backup made before Accounts", () => {
     expect(transactions.t2.accountId).toBe(legacyAccountId(""));
     expect(transactions.t1.account).toBeUndefined();
     expect(listLegacyAccountGroups(reloaded).map((g) => g.name)).toEqual(["Amex"]);
+  });
+});
+
+describe("Transactions without a valid date", () => {
+  it("are counted apart and left out of the group's date range", () => {
+    const service = makeService();
+    legacyTransaction(service, "t1", { account: "Visa", date: "2026-02-01T00:00:00" });
+    legacyTransaction(service, "t2", { account: "Visa", date: "2026-03-01T00:00:00" });
+    service.store.delCell(Tables.transactions, "t2", "date");
+
+    expect(listLegacyAccountGroups(service)).toEqual([
+      expect.objectContaining({
+        value: "visa",
+        count: 2,
+        withoutDate: 1,
+        from: new Date("2026-02-01T00:00:00"),
+        to: new Date("2026-02-01T00:00:00"),
+      }),
+    ]);
+  });
+
+  it("leave a group with no valid date without a date range", () => {
+    const service = makeService();
+    legacyTransaction(service, "t1", { account: "Visa" });
+    service.store.delCell(Tables.transactions, "t1", "date");
+
+    const [group] = listLegacyAccountGroups(service);
+    expect(group.withoutDate).toBe(1);
+    expect(group.from).toBeUndefined();
+    expect(group.to).toBeUndefined();
+  });
+});
+
+describe("listLegacyAccountTransactions", () => {
+  it("previews a group's Transactions newest first, a page at a time, with those without a valid date last", () => {
+    const service = makeService();
+    legacyTransaction(service, "jan", { account: "Visa", date: "2026-01-10T00:00:00", amount: 1 });
+    legacyTransaction(service, "mar", { account: " visa", date: "2026-03-10T00:00:00", amount: 3 });
+    legacyTransaction(service, "feb", { account: "VISA", date: "2026-02-10T00:00:00", amount: 2 });
+    legacyTransaction(service, "nodate", { account: "Visa", amount: 4 });
+    service.store.delCell(Tables.transactions, "nodate", "date");
+    legacyTransaction(service, "other", { account: "Cash" });
+    legacyTransaction(service, "sample", { account: "Visa", sample: true });
+
+    const firstPage = listLegacyAccountTransactions(service, "visa", 0, 2);
+    const secondPage = listLegacyAccountTransactions(service, "visa", 2, 2);
+
+    expect(firstPage.map((t) => t.id)).toEqual(["mar", "feb"]);
+    expect(secondPage.map((t) => t.id)).toEqual(["jan", "nodate"]);
+    expect(firstPage[0]).toEqual(
+      expect.objectContaining({ description: "Transaction mar", amount: 3, currency: "EUR", transactionType: "EXPENSE" })
+    );
+    expect(secondPage[1].date).toBeUndefined();
   });
 });
