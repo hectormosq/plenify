@@ -89,7 +89,7 @@ An Account kept with its history but no longer offered for new Transactions.
 _Avoid_: Deleted account, closed account
 
 **Account merge**:
-Moving every Transaction and Source of one Account into another, after which the first Account no longer exists; it can't be undone.
+Moving every Transaction and Source of one Account into another Account in the same currency, after which the first Account no longer exists; it can't be undone.
 _Avoid_: Combine, join
 
 **Net worth**:
