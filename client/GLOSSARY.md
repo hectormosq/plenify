@@ -37,7 +37,7 @@ A place where the user holds money, named by the user, that has a balance and th
 _Avoid_: Bank (a bank can hold several Accounts), bank account (for the Account itself; that is one of its sources), subaccount
 
 **Source**:
-Something that feeds Transactions into an Account: a connected bank account, or the series of files exported from one bank account and uploaded over time.
+Something that feeds Transactions into an Account: a connected bank account, or the series of files exported from one bank account and uploaded over time. Each Source points to exactly one Account; the Account only receives from it and doesn't own it.
 _Avoid_: Origin, feed, provider (the provider is the service behind a bank connection)
 
 **Source record**:
@@ -47,6 +47,10 @@ _Avoid_: Raw transaction, bank transaction, import row (outside the upload scree
 **Match**:
 Recognising that a new Source record and an existing Transaction are the same money movement, so the record joins that Transaction instead of creating another. Clear-cut matches between bank and file happen on their own; doubtful ones, and any against a Transaction typed by hand, wait for the user.
 _Avoid_: Duplicate (for a matched movement), merge (in user-facing language)
+
+**Matches to review**:
+The Transactions with a possible Match the user hasn't decided yet; each shows its candidates side by side, and the user joins one, picks another, or says they are different movements, after which that pair is never offered again. A Match made automatically stays visible and can be undone, but isn't waiting for review.
+_Avoid_: Duplicates, inbox, Unreviewed transaction (that is a Transaction from the bank the user hasn't confirmed yet)
 
 **Import**:
 One upload of one file into an Account; the Source records it brought in point back to it.
