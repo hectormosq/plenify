@@ -80,7 +80,10 @@ function GroupDetail({
   onAssigned: () => void;
   onBack: () => void;
 }) {
-  const accounts = useMemo(() => listOwnAccounts(plenifyService), []);
+  const accounts = useMemo(
+    () => listOwnAccounts(plenifyService).sort((a, b) => b.createdTs - a.createdTs),
+    []
+  );
   const [target, setTarget] = useState<AccountTarget>(() => newAccountFor(group));
 
   const assign = () => {

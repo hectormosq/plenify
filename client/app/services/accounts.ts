@@ -16,6 +16,7 @@ export interface AccountView {
   kind: AccountKind;
   currency: string;
   sample: boolean;
+  createdTs: number;
 }
 
 export function listAccounts(service: PlenifyService): AccountView[] {
@@ -25,6 +26,7 @@ export function listAccounts(service: PlenifyService): AccountView[] {
     kind: String(a.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
     currency: String(a.currency || DEFAULT_CURRENCY),
     sample: a.sample === true,
+    createdTs: Number(a.createdTs ?? 0),
   }));
 }
 

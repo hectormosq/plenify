@@ -240,7 +240,14 @@ describe("Choose your accounts", () => {
     const [accountId] = Object.keys(tables(service).accounts);
 
     expect(listAccounts(service)).toEqual([
-      { id: accountId, name: "Demo Bank A · Cuenta corriente", kind: "Current", currency: "EUR", sample: true },
+      {
+        id: accountId,
+        name: "Demo Bank A · Cuenta corriente",
+        kind: "Current",
+        currency: "EUR",
+        sample: true,
+        createdTs: NOW,
+      },
     ]);
   });
 
