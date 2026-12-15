@@ -33,7 +33,7 @@ A Category no longer offered when categorizing, kept on past Transactions and in
 _Avoid_: Deleted category
 
 **Account**:
-A place where the user holds money, named by the user, that has a balance and that every Transaction belongs to. Several sources can feed one Account over time (a bank account, a newer bank account that replaced it, uploaded files), so its history survives a change of account number. Its kind is Current, Savings, Card, Cash or Investment; a Card's balance is money owed. Every account, card, pocket or vault a bank reports is its own Account; Accounts from the same bank are shown grouped, never nested.
+A place where the user holds money, named by the user, that has a balance and that every Transaction belongs to. Several sources can feed one Account over time (a bank account, a newer bank account that replaced it, uploaded files), so its history survives a change of account number. Its kind is Current, Savings, Card, Cash or Investment; a Card's balance is money owed. Its currency is chosen when it is created and never changes; its name and kind can be edited. Every account, card, pocket or vault a bank reports is its own Account; Accounts from the same bank are shown grouped, never nested.
 _Avoid_: Bank (a bank can hold several Accounts), bank account (for the Account itself; that is one of its sources), subaccount
 
 **Source**:
@@ -87,6 +87,10 @@ _Avoid_: Correction, reconciliation
 **Archived account**:
 An Account kept with its history but no longer offered for new Transactions.
 _Avoid_: Deleted account, closed account
+
+**Account merge**:
+Moving every Transaction and Source of one Account into another, after which the first Account no longer exists; it can't be undone.
+_Avoid_: Combine, join
 
 **Net worth**:
 What the user has minus what they owe: the balances of all Accounts in the home currency (Cards count as debt), leaving out Archived accounts the user marked as outside net worth and Accounts with no Stated balance.
