@@ -159,8 +159,13 @@ export interface NewAccount {
   currency: string;
 }
 
-export function createAccount(service: PlenifyService, account: NewAccount, sample = false, now = Date.now()) {
-  const accountId = v4();
+export function createAccount(
+  service: PlenifyService,
+  account: NewAccount,
+  sample = false,
+  now = Date.now(),
+  accountId: string = v4()
+) {
   service.store.setRow(Tables.accounts, accountId, {
     name: account.name.trim(),
     kind: account.kind,

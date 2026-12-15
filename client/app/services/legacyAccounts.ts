@@ -1,7 +1,7 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
-import type { AccountTarget } from "./bankIngest";
+import { AccountTarget, createAccount } from "./bankIngest";
 
 export const UNASSIGNED_GROUP_NAME = "Unassigned";
 
@@ -77,13 +77,7 @@ export function assignLegacyAccounts(
     for (const [value, target] of Object.entries(targets)) {
       const accountId = target.action === "addTo" ? target.accountId : legacyAccountId(value);
       if (target.action === "create" && !store.hasRow(Tables.accounts, accountId)) {
-        store.setRow(Tables.accounts, accountId, {
-          name: target.name.trim(),
-          kind: target.kind,
-          currency: target.currency,
-          sample: false,
-          createdTs: now,
-        });
+        createAccount(service, target, false, now, accountId);
       }
       if (!store.hasRow(Tables.accounts, accountId)) continue;
       store.setRow(Tables.legacyAccounts, legacyAccountRowId(value), { value, account: accountId });

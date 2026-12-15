@@ -24,15 +24,8 @@ import {
 import { useForm, Controller, SubmitHandler } from "react-hook-form";
 import { currency, DEFAULT_CURRENCY } from "@app/models/currencies";
 import { useEffect, useMemo, useState } from "react";
-import { plenifyService } from "@app/services";
-import {
-  AccountTarget,
-  accountIdFor,
-  defaultAccountTarget,
-  listAccounts,
-  listOwnAccounts,
-} from "@app/services/bankIngest";
-import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";
+import AccountPicker from "@app/components/accounts/AccountPicker";
+import { useAccountTarget } from "@app/hooks/useAccountTarget";
 import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
 import TransactionTypeSelector from "@app/components/buttons/TransactionTypeSelector";
@@ -59,28 +52,13 @@ export default function AdminPage() {
   const { id } = useParams() as { id: string[] };
   const transactionId = id?.[0] || null;
   const accountsSetUp = useAccountSetupGate();
-  const currentAccountId = currentTransaction?.accountId;
-  const [accountTarget, setAccountTarget] = useState<AccountTarget | null>(null);
+  const {
+    target: accountTarget,
+    setTarget: setAccountTarget,
+    accounts,
+    resolveAccountId,
+  } = useAccountTarget(accountsSetUp, DEFAULT_CURRENCY, currentTransaction?.accountId);
   const [accountError, setAccountError] = useState("");
-  const chosenExistingAccountId = accountTarget?.action === "addTo" ? accountTarget.accountId : "";
-  const accounts = useMemo(
-    () =>
-      accountsSetUp
-        ? listAccounts(plenifyService).filter(
-            (account) => !account.sample || account.id === currentAccountId || account.id === chosenExistingAccountId
-          )
-        : [],
-    [accountsSetUp, currentAccountId, chosenExistingAccountId]
-  );
-
-  useEffect(() => {
-    if (!accountsSetUp) return;
-    setAccountTarget(
-      currentAccountId
-        ? { action: "addTo", accountId: currentAccountId }
-        : defaultAccountTarget(listOwnAccounts(plenifyService), DEFAULT_CURRENCY)
-    );
-  }, [accountsSetUp, currentAccountId]);
 
   const defaultTransaction = useMemo<TransactionDefaultForm>(
     () => ({
@@ -132,19 +110,9 @@ export default function AdminPage() {
 
   const REQUIRED_FIELD_ERROR = "Field is Required";
 
-  const chosenAccountId = () => {
-    if (!isCompleteTarget(accountTarget)) {
-      setAccountError("Choose an Account");
-      return undefined;
-    }
-    setAccountError("");
-    const accountId = accountIdFor(plenifyService, accountTarget);
-    setAccountTarget({ action: "addTo", accountId });
-    return accountId;
-  };
-
   const onSubmit: SubmitHandler<Transaction> = (data) => {
-    const accountId = chosenAccountId();
+    const accountId = resolveAccountId();
+    setAccountError(accountId ? "" : "Choose an Account");
     if (!accountId) return;
     if (transactionId) {
       updateTransaction({

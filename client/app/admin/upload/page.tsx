@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import classes from "./page.module.scss";
 import {
   Box,
@@ -30,8 +30,7 @@ import TransactionFormMapper from "./components/TransactionFormMapper";
 import Loader from "@/app/components/loader";
 import AccountPicker, { isCompleteTarget } from "@/app/components/accounts/AccountPicker";
 import { useAccountSetupGate } from "@/app/hooks/useAccountSetupGate";
-import { plenifyService } from "@/app/services";
-import { AccountTarget, accountIdFor, defaultAccountTarget, listOwnAccounts } from "@/app/services/bankIngest";
+import { useAccountTarget } from "@/app/hooks/useAccountTarget";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 export default function UploadPage() {
   const [rows, setRows] = useState<string[][]>([]);
@@ -43,17 +42,12 @@ export default function UploadPage() {
   const [drafts, setDrafts] = useState<UploadDraft[]>([]);
   const [matchedDraft, setMatchedDraft] = useState<UploadDraft | null>(null);
   const accountsSetUp = useAccountSetupGate();
-  const [accountTarget, setAccountTarget] = useState<AccountTarget | null>(null);
-  const chosenExistingAccountId = accountTarget?.action === "addTo" ? accountTarget.accountId : "";
-  const accounts = useMemo(
-    () => (accountsSetUp ? listOwnAccounts(plenifyService) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [accountsSetUp, chosenExistingAccountId]
-  );
-
-  useEffect(() => {
-    if (accountsSetUp) setAccountTarget(defaultAccountTarget(listOwnAccounts(plenifyService), DEFAULT_CURRENCY));
-  }, [accountsSetUp]);
+  const {
+    target: accountTarget,
+    setTarget: setAccountTarget,
+    accounts,
+    resolveAccountId,
+  } = useAccountTarget(accountsSetUp, DEFAULT_CURRENCY);
 
   const [step, setStep] = useState(0);
   const [formState, setFormState] = useState<UploadFileConfigFormState>({
@@ -86,9 +80,8 @@ export default function UploadPage() {
   }
 
   function nextStep() {
-    if (step === 1 && isCompleteTarget(accountTarget)) {
-      const accountId = accountIdFor(plenifyService, accountTarget);
-      setAccountTarget({ action: "addTo", accountId });
+    const accountId = step === 1 ? resolveAccountId() : undefined;
+    if (accountId) {
       setFormState((current) => ({ ...current, values: { ...current.values, accountId } }));
     }
     setStep(step + 1);
