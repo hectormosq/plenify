@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import classes from "./page.module.scss";
 import {
   Box,
@@ -27,6 +27,12 @@ import {
 } from "./model/uploadDraft";
 import { StyledStepper } from "@/app/components/Stepper/StyledStepper";
 import TransactionFormMapper from "./components/TransactionFormMapper";
+import Loader from "@/app/components/loader";
+import AccountPicker, { isCompleteTarget } from "@/app/components/accounts/AccountPicker";
+import { useAccountSetupGate } from "@/app/hooks/useAccountSetupGate";
+import { plenifyService } from "@/app/services";
+import { AccountTarget, accountIdFor, defaultAccountTarget, listOwnAccounts } from "@/app/services/bankIngest";
+import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 export default function UploadPage() {
   const [rows, setRows] = useState<string[][]>([]);
   const [maxLength, setMaxLength] = useState(0);
@@ -36,6 +42,18 @@ export default function UploadPage() {
   const [fileError, setFileError] = useState("");
   const [drafts, setDrafts] = useState<UploadDraft[]>([]);
   const [matchedDraft, setMatchedDraft] = useState<UploadDraft | null>(null);
+  const accountsSetUp = useAccountSetupGate();
+  const [accountTarget, setAccountTarget] = useState<AccountTarget | null>(null);
+  const chosenExistingAccountId = accountTarget?.action === "addTo" ? accountTarget.accountId : "";
+  const accounts = useMemo(
+    () => (accountsSetUp ? listOwnAccounts(plenifyService) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [accountsSetUp, chosenExistingAccountId]
+  );
+
+  useEffect(() => {
+    if (accountsSetUp) setAccountTarget(defaultAccountTarget(listOwnAccounts(plenifyService), DEFAULT_CURRENCY));
+  }, [accountsSetUp]);
 
   const [step, setStep] = useState(0);
   const [formState, setFormState] = useState<UploadFileConfigFormState>({
@@ -61,13 +79,18 @@ export default function UploadPage() {
       // While the "matches an unfinished import" panel is showing, the mapping form isn't
       // rendered, so formState can still hold a previous file's mapping - the only ways
       // forward are Resume and Start over.
-      1: () => isParsingFile || !!matchedDraft || !_formIsValid(),
+      1: () => isParsingFile || !!matchedDraft || !_formIsValid() || !isCompleteTarget(accountTarget),
     };
 
     return stepValidation[step] ? stepValidation[step]() : true; // Default to true if no validation is defined for the step
   }
 
   function nextStep() {
+    if (step === 1 && isCompleteTarget(accountTarget)) {
+      const accountId = accountIdFor(plenifyService, accountTarget);
+      setAccountTarget({ action: "addTo", accountId });
+      setFormState((current) => ({ ...current, values: { ...current.values, accountId } }));
+    }
     setStep(step + 1);
   }
 
@@ -158,6 +181,8 @@ export default function UploadPage() {
       setIsParsingFile(false);
     }
   };
+
+  if (!accountsSetUp) return <Loader />;
 
   return (
     <div>
@@ -275,11 +300,24 @@ export default function UploadPage() {
             </Box>
           ) : (
             maxLength ? (
-              <UploadFileConfigForm
-                maxLength={maxLength}
-                rows={rows}
-                onFormChange={handleFormChange}
-              />
+              <Box display="flex" flexDirection="column" gap={2} width="100%">
+                <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
+                  <Typography variant="subtitle1">Account</Typography>
+                  {accountTarget && (
+                    <AccountPicker
+                      value={accountTarget}
+                      onChange={setAccountTarget}
+                      accounts={accounts}
+                      suggestedCurrency={DEFAULT_CURRENCY}
+                    />
+                  )}
+                </Box>
+                <UploadFileConfigForm
+                  maxLength={maxLength}
+                  rows={rows}
+                  onFormChange={handleFormChange}
+                />
+              </Box>
             ) : null
           )}
         </div>

@@ -3,9 +3,11 @@
 import { MenuItem, Select, TextField } from "@mui/material";
 import { ACCOUNT_KINDS } from "@app/services/bankIngest";
 import type { AccountChoiceTarget, AccountKind, AccountView, IgnoreChoice } from "@app/services/bankIngest";
+import { CURRENCY_CODES } from "@app/models/currencies";
 import classes from "../bank.module.scss";
 
-export type EditableChoice = AccountChoiceTarget | IgnoreChoice;
+export type NewAccountChoice = { action: "create"; name: string; kind: AccountKind; currency: string };
+export type EditableChoice = AccountChoiceTarget | IgnoreChoice | NewAccountChoice;
 
 interface Props {
   choice: EditableChoice;
@@ -13,6 +15,7 @@ interface Props {
   accounts: AccountView[];
   suggestedName: string;
   suggestedKind: AccountKind;
+  suggestedCurrency?: string;
   allowIgnore: boolean;
 }
 
@@ -22,10 +25,17 @@ export default function AccountChoiceEditor({
   accounts,
   suggestedName,
   suggestedKind,
+  suggestedCurrency,
   allowIgnore,
 }: Props) {
   const changeAction = (action: EditableChoice["action"]) => {
-    if (action === "create") onChange({ action, name: suggestedName, kind: suggestedKind });
+    if (action === "create")
+      onChange({
+        action,
+        name: suggestedName,
+        kind: suggestedKind,
+        ...(suggestedCurrency ? { currency: suggestedCurrency } : {}),
+      });
     else if (action === "addTo") onChange({ action, accountId: accounts[0]?.id ?? "" });
     else onChange({ action: "ignore" });
   };
@@ -64,6 +74,20 @@ export default function AccountChoiceEditor({
               </MenuItem>
             ))}
           </Select>
+          {"currency" in choice && (
+            <Select
+              size="small"
+              value={choice.currency}
+              onChange={(e) => onChange({ ...choice, currency: e.target.value })}
+              inputProps={{ "aria-label": "Account currency" }}
+            >
+              {[...new Set([choice.currency, ...CURRENCY_CODES])].map((code) => (
+                <MenuItem key={code} value={code}>
+                  {code}
+                </MenuItem>
+              ))}
+            </Select>
+          )}
         </>
       )}
       {choice.action === "addTo" && (

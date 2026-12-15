@@ -23,7 +23,17 @@ import {
 } from "@mui/material";
 import { useForm, Controller, SubmitHandler } from "react-hook-form";
 import { currency, DEFAULT_CURRENCY } from "@app/models/currencies";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { plenifyService } from "@app/services";
+import {
+  AccountTarget,
+  accountIdFor,
+  defaultAccountTarget,
+  listAccounts,
+  listOwnAccounts,
+} from "@app/services/bankIngest";
+import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";
+import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
 import TransactionTypeSelector from "@app/components/buttons/TransactionTypeSelector";
 import { useParams } from "next/navigation";
@@ -48,10 +58,32 @@ export default function AdminPage() {
 
   const { id } = useParams() as { id: string[] };
   const transactionId = id?.[0] || null;
+  const accountsSetUp = useAccountSetupGate();
+  const currentAccountId = currentTransaction?.accountId;
+  const [accountTarget, setAccountTarget] = useState<AccountTarget | null>(null);
+  const [accountError, setAccountError] = useState("");
+  const chosenExistingAccountId = accountTarget?.action === "addTo" ? accountTarget.accountId : "";
+  const accounts = useMemo(
+    () =>
+      accountsSetUp
+        ? listAccounts(plenifyService).filter(
+            (account) => !account.sample || account.id === currentAccountId || account.id === chosenExistingAccountId
+          )
+        : [],
+    [accountsSetUp, currentAccountId, chosenExistingAccountId]
+  );
+
+  useEffect(() => {
+    if (!accountsSetUp) return;
+    setAccountTarget(
+      currentAccountId
+        ? { action: "addTo", accountId: currentAccountId }
+        : defaultAccountTarget(listOwnAccounts(plenifyService), DEFAULT_CURRENCY)
+    );
+  }, [accountsSetUp, currentAccountId]);
 
   const defaultTransaction = useMemo<TransactionDefaultForm>(
     () => ({
-      account: "",
       transactionType: TransactionType.EXPENSE,
       date: new Date(),
       description: "",
@@ -88,7 +120,6 @@ export default function AdminPage() {
     reset(
       currentTransaction && currentTransaction.id
         ? {
-            account: currentTransaction.account,
             transactionType: currentTransaction.transactionType,
             date: currentTransaction.date,
             description: currentTransaction.description,
@@ -101,11 +132,24 @@ export default function AdminPage() {
 
   const REQUIRED_FIELD_ERROR = "Field is Required";
 
+  const chosenAccountId = () => {
+    if (!isCompleteTarget(accountTarget)) {
+      setAccountError("Choose an Account");
+      return undefined;
+    }
+    setAccountError("");
+    const accountId = accountIdFor(plenifyService, accountTarget);
+    setAccountTarget({ action: "addTo", accountId });
+    return accountId;
+  };
+
   const onSubmit: SubmitHandler<Transaction> = (data) => {
+    const accountId = chosenAccountId();
+    if (!accountId) return;
     if (transactionId) {
       updateTransaction({
         id: transactionId,
-        account: data.account,
+        accountId,
         transactionType: data.transactionType,
         date: data.date,
         description: data.description,
@@ -114,7 +158,7 @@ export default function AdminPage() {
       });
     } else {
       addTransaction({
-        account: data.account,
+        accountId,
         transactionType: data.transactionType,
         date: data.date,
         description: data.description,
@@ -140,6 +184,7 @@ export default function AdminPage() {
   };
 
   const generateFake = () => {
+    if (accountTarget?.action !== "addTo") return;
     const categoryIds = Object.keys(categories);
     const randomIndex = Math.floor(Math.random() * categoryIds.length);
     const tags = [categoryIds[randomIndex]];
@@ -156,6 +201,7 @@ export default function AdminPage() {
       transactionType:
         Math.random() > 0.5 ? TransactionType.EXPENSE : TransactionType.INCOME,
       date: date,
+      accountId: accountTarget.accountId,
       description: "Fake Transaction " + date.toISOString(),
       amount: Math.floor(Math.random() * 501), // Random amount between 0 and 500
       tags: tags,
@@ -165,7 +211,7 @@ export default function AdminPage() {
 
   return (
     <>
-      {loading ? (
+      {loading || !accountsSetUp ? (
         <Loader />
       ) : !transactionId || currentTransaction ? (
         <div className={classes.pageContainer}>
@@ -194,26 +240,15 @@ export default function AdminPage() {
               <div className={classes.row}>
                 <div className={classes.form__item}>
                   <label htmlFor="account">Account</label>
-                  <Controller
-                    name="account"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        className={classes.form__input}
-                        {...field}
-                        onChange={(e) => {
-                          field.onChange(e.target.value);
-                        }}
-                      />
-                    )}
-                  />
-                  <ErrorMessage
-                    errors={formState.errors}
-                    name="account"
-                    render={(error) => (
-                      <div className="form__error">{error.message}</div>
-                    )}
-                  />
+                  {accountTarget && (
+                    <AccountPicker
+                      value={accountTarget}
+                      onChange={setAccountTarget}
+                      accounts={accounts}
+                      suggestedCurrency={DEFAULT_CURRENCY}
+                    />
+                  )}
+                  {accountError && <div className="form__error">{accountError}</div>}
                 </div>
                 <div className={classes.form__item}>
                   <label htmlFor="amount">Amount</label>
@@ -328,6 +363,7 @@ export default function AdminPage() {
               </div>
               <Button
                 onClick={generateFake}
+                disabled={accountTarget?.action !== "addTo"}
                 color="secondary"
                 style={{ marginTop: "1rem" }}
               >

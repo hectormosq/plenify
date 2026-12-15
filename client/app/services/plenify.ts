@@ -32,6 +32,7 @@ export enum Tables {
   accounts = "accounts",
   sources = "sources",
   sourceRecords = "sourceRecords",
+  legacyAccounts = "legacyAccounts",
 }
 
 // Backups made before Accounts and Sources existed lack the newer tables,
@@ -96,6 +97,10 @@ const tablesSchema = {
     counterparty: { type: "string" },
     transaction: { type: "string" },
     dismissed: { type: "boolean", default: false },
+  },
+  [Tables.legacyAccounts]: {
+    value: { type: "string" },
+    account: { type: "string" },
   },
 } as const;
 
@@ -165,12 +170,11 @@ export default class PlenifyService {
     return this.addTransaction(transaction);
   }
 
-  // Changes only the account, leaving every other field and the categories as stored.
-  // Returns false when the transaction no longer exists.
-  updateTransactionAccount(transactionId: string, account: string) {
+  moveTransactionToAccount(transactionId: string, accountId: string) {
     const store = this.persister.getStore();
     if (!store.hasRow(Tables.transactions, transactionId)) return false;
-    store.setCell(Tables.transactions, transactionId, "account", account);
+    store.setCell(Tables.transactions, transactionId, "accountId", accountId);
+    store.delCell(Tables.transactions, transactionId, "account");
     this.updateLastUpdated();
     return true;
   }
@@ -218,7 +222,6 @@ export default class PlenifyService {
   addTransaction(transaction: Transaction) {
     const {
       date,
-      account,
       description,
       notes,
       amount,
@@ -234,11 +237,12 @@ export default class PlenifyService {
       transaction.accountId ?? this.store.getCell(Tables.transactions, transactionId, "accountId");
     const sample =
       transaction.sample ?? this.store.getCell(Tables.transactions, transactionId, "sample") === true;
+    const legacyAccount = accountId ? undefined : this.store.getCell(Tables.transactions, transactionId, "account");
     this.persister.getStore().transaction(() => {
       this.store.setRow(Tables.transactions, transactionId, {
         ...(accountId ? { accountId } : {}),
+        ...(legacyAccount !== undefined ? { account: legacyAccount } : {}),
         sample,
-        account: account || "",
         amount,
         date: date.getTime(),
         description,
@@ -289,7 +293,7 @@ export default class PlenifyService {
       ({ select, where }) => {
         select("id");
         select("date");
-        select("account");
+        select("accountId");
         select("description");
         select("notes");
         select("amount");
@@ -344,7 +348,7 @@ export default class PlenifyService {
       ({ select, where }) => {
         select("id");
         select("date");
-        select("account");
+        select("accountId");
         select("description");
         select("amount");
         select("currency");
@@ -492,7 +496,7 @@ export default class PlenifyService {
   ) {
     return {
       id,
-      account: transaction.account?.toString() || "",
+      ...(transaction.accountId ? { accountId: transaction.accountId.toString() } : {}),
       date: new Date(transaction.date.valueOf() as number),
       description: transaction.description.toString(),
       notes: transaction.notes?.toString() || "",

@@ -57,6 +57,8 @@ export const usePlenifyState = () => {
   });
 
 
+  const storeReady = useSelector(actor, (state) => !state.matches({ app: "initializing" }));
+
   const bankSyncing = useSelector(actor, (state) => state.matches({ bankSync: "syncing" }));
   const bankSync = useSelector(actor, (state) => state.context.bankSync);
 
@@ -174,6 +176,7 @@ export const usePlenifyState = () => {
 
   return {
     idle,
+    storeReady,
     loading,
     transactions,
     activeFromDate,

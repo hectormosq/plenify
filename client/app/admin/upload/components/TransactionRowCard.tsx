@@ -11,6 +11,8 @@ import {
 } from "@mui/material";
 import CategorySelector from "@/app/components/categories/CategorySelector";
 import { usePlenifyState } from "@/app/hooks/usePlenifyState";
+import { plenifyService } from "@/app/services";
+import { accountName } from "@/app/services/bankIngest";
 import { Transaction, TransactionType } from "@/app/models/transaction";
 import { RowState } from "../model/uploadDraft";
 import classes from "./TransactionFormMapper.module.scss";
@@ -49,7 +51,7 @@ export default function TransactionRowCard({
         <div className={classes.cardHeader}>
           <Box display="flex" alignItems="center" gap={1}>
             <Typography variant="body2" className={classes.mutedText}>
-              {transaction?.account}
+              {transaction?.accountId ? accountName(plenifyService, transaction.accountId) : ""}
             </Typography>
             {onConfirmMatch && (
               <Chip

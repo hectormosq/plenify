@@ -45,7 +45,7 @@ function findLinkedSource(service: PlenifyService, bankAccount: BankConnectionAc
   );
 }
 
-const accountName = (service: PlenifyService, accountId: string) =>
+export const accountName = (service: PlenifyService, accountId: string) =>
   String(service.store.getCell(Tables.accounts, accountId, "name") ?? "");
 
 export function proposeAccounts(service: PlenifyService, connection: BankConnection): AccountProposal[] {
@@ -137,6 +137,8 @@ export interface AccountView {
   id: string;
   name: string;
   kind: AccountKind;
+  currency: string;
+  sample: boolean;
 }
 
 export function listAccounts(service: PlenifyService): AccountView[] {
@@ -144,8 +146,41 @@ export function listAccounts(service: PlenifyService): AccountView[] {
     id,
     name: String(a.name ?? ""),
     kind: String(a.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
+    currency: String(a.currency || DEFAULT_CURRENCY),
+    sample: a.sample === true,
   }));
 }
+
+export const listOwnAccounts = (service: PlenifyService) => listAccounts(service).filter((account) => !account.sample);
+
+export interface NewAccount {
+  name: string;
+  kind: AccountKind;
+  currency: string;
+}
+
+export function createAccount(service: PlenifyService, account: NewAccount, sample = false, now = Date.now()) {
+  const accountId = v4();
+  service.store.setRow(Tables.accounts, accountId, {
+    name: account.name.trim(),
+    kind: account.kind,
+    currency: account.currency,
+    sample,
+    createdTs: now,
+  });
+  service.updateLastUpdated();
+  return accountId;
+}
+
+export type AccountTarget = ({ action: "create" } & NewAccount) | { action: "addTo"; accountId: string };
+
+export const accountIdFor = (service: PlenifyService, target: AccountTarget) =>
+  target.action === "addTo" ? target.accountId : createAccount(service, target);
+
+export const defaultAccountTarget = (accounts: AccountView[], currency: string): AccountTarget =>
+  accounts.length
+    ? { action: "addTo", accountId: accounts[0].id }
+    : { action: "create", name: "", kind: DEFAULT_ACCOUNT_KIND, currency };
 
 const sourceRow = (
   connection: BankConnection,
@@ -181,15 +216,7 @@ function accountForChoice(
   now: number
 ): string {
   if (choice.action === "addTo") return choice.accountId;
-  const accountId = v4();
-  service.store.setRow(Tables.accounts, accountId, {
-    name: choice.name.trim(),
-    kind: choice.kind,
-    currency: accountCurrency,
-    sample,
-    createdTs: now,
-  });
-  return accountId;
+  return createAccount(service, { name: choice.name, kind: choice.kind, currency: accountCurrency }, sample, now);
 }
 
 export function reenableSource(
@@ -331,7 +358,6 @@ export function applySync(
       const source = store.getRow(Tables.sources, sourceId);
       if (source.status !== "active") continue;
       const accountId = String(source.account);
-      const accountName = String(store.getCell(Tables.accounts, accountId, "name") ?? "");
       const sample = source.sample === true;
 
       const records = store.getTable(Tables.sourceRecords);
@@ -351,7 +377,7 @@ export function applySync(
           store.setPartialRow(Tables.sourceRecords, recordId, raw);
           continue;
         }
-        const transactionId = createTransaction(service, row, { accountId, accountName, sample }, categorize);
+        const transactionId = createTransaction(service, row, { accountId, sample }, categorize);
         const newRecordId = v4();
         store.setRow(Tables.sourceRecords, newRecordId, {
           source: sourceId,
@@ -389,7 +415,7 @@ const rawFields = (row: BankEntry) => ({
 function createTransaction(
   service: PlenifyService,
   row: BankEntry,
-  { accountId, accountName, sample }: { accountId: string; accountName: string; sample: boolean },
+  { accountId, sample }: { accountId: string; sample: boolean },
   categorize: (text: string) => string
 ): string {
   const transactionId = v4();
@@ -397,7 +423,6 @@ function createTransaction(
   service.addTransaction({
     id: transactionId,
     accountId,
-    account: accountName,
     sample,
     transactionType: row.amount < 0 ? TransactionType.EXPENSE : TransactionType.INCOME,
     date: localMidnight(row.bookingDate),

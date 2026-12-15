@@ -14,7 +14,7 @@ const formValues: UploadFileConfigFormValues = {
   date: { fromIndex: 0 },
   description: { fromIndex: 1 },
   amount: { fromIndex: 2 },
-  account: "Checking",
+  accountId: "acc-1",
   selectedRow: 0,
   calculatedTransactionType: true,
 };

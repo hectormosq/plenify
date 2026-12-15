@@ -64,15 +64,12 @@ export function useUploadReview(params: UploadReviewParams) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [rowStates, setRowStates] = useState<Record<number, RowState>>({});
   const [rowForm, setRowForm] = useState<RowState>(emptyRowState);
-  const [account, setAccount] = useState(formValues.account);
+  const [accountId, setAccountId] = useState(formValues.accountId ?? "");
   const draftCreatedAtRef = useRef<number>(Date.now());
-  const appliedAccountRef = useRef(formValues.account);
 
-  // The account name can be fixed here if it was left blank (or wrong) back in step 1,
-  // without losing review progress.
   const effectiveFormValues = useMemo(
-    () => ({ ...formValues, account }),
-    [formValues, account]
+    () => ({ ...formValues, accountId }),
+    [formValues, accountId]
   );
 
   const persistWarnedRef = useRef(false);
@@ -206,6 +203,11 @@ export function useUploadReview(params: UploadReviewParams) {
 
     const linkedId = !skip && rowForm.linked ? rowForm.transactionId : undefined;
     let transactionId: string | undefined;
+
+    if (!skip && !accountId) {
+      setSnackState({ state: true, message: "Choose the Account for this import before saving" });
+      return "failed";
+    }
 
     try {
       if (skip) {
@@ -364,38 +366,33 @@ export function useUploadReview(params: UploadReviewParams) {
     router.push("/overview");
   }
 
-  // Fixes an account name that was left blank/wrong back in step 1: applies the
-  // corrected value to every transaction already saved in this review session. Only
-  // the account is written - a linked transaction may have been edited elsewhere since
-  // it was reviewed, and the draft's copy of its categories/notes must not overwrite it.
-  function applyAccount() {
-    if (account === appliedAccountRef.current) return;
+  function chooseAccount(chosenAccountId: string) {
+    if (chosenAccountId === accountId) return;
 
     let updatedCount = 0;
     try {
       Object.values(rowStates).forEach((state) => {
         if (!state.transactionId) return;
-        if (plenifyService.updateTransactionAccount(state.transactionId, account)) {
+        if (plenifyService.moveTransactionToAccount(state.transactionId, chosenAccountId)) {
           updatedCount += 1;
         }
       });
     } catch (e) {
       console.error(e);
-      // appliedAccountRef is left as it was, so the next blur retries.
       setSnackState({
         state: true,
-        message: `Could not update the account on saved transactions: ${errorMessage(e)}`,
+        message: `Could not move saved transactions to that Account: ${errorMessage(e)}`,
       });
       return;
     }
-    appliedAccountRef.current = account;
+    setAccountId(chosenAccountId);
 
-    persistProgress({ formValues: effectiveFormValues, currentIndex, rowStates });
+    persistProgress({ formValues: { ...formValues, accountId: chosenAccountId }, currentIndex, rowStates });
 
     if (updatedCount > 0) {
       setSnackState({
         state: true,
-        message: `Updated account for ${updatedCount} already-saved transaction${updatedCount === 1 ? "" : "s"}`,
+        message: `Moved ${updatedCount} already-saved transaction${updatedCount === 1 ? "" : "s"} to the chosen Account`,
       });
     }
   }
@@ -425,9 +422,8 @@ export function useUploadReview(params: UploadReviewParams) {
     rowForm,
     currentItem,
     rowSummaries,
-    account,
-    setAccount,
-    applyAccount,
+    accountId,
+    chooseAccount,
     updateRowForm,
     confirmMatch,
     saveAndNext,

@@ -95,6 +95,10 @@ function makeService() {
 }
 
 const tables = (service: PlenifyService) => JSON.parse(service.exportDb())[0];
+const accountIdNamed = (service: PlenifyService, name: string) =>
+  listAccounts(service).find((account) => account.name === name)?.id;
+const accountNameOf = (service: PlenifyService) => (transaction: { accountId?: string }) =>
+  listAccounts(service).find((account) => account.id === transaction.accountId)?.name;
 const novemberTransactions = (service: PlenifyService) =>
   service.getTransactionsByRangeDate("2026-11-01T00:00:00", "2026-11-30T23:59:59").ALL;
 
@@ -154,9 +158,7 @@ describe("Choose your accounts", () => {
       expect.objectContaining({ account: accountId, bankAccountId: "acc-1" }),
       expect.objectContaining({ account: accountId, bankAccountId: "acc-replacement", status: "active" }),
     ]);
-    expect(novemberTransactions(service)).toEqual([
-      expect.objectContaining({ account: "Demo Bank A · Cuenta corriente" }),
-    ]);
+    expect(novemberTransactions(service)).toEqual([expect.objectContaining({ accountId })]);
   });
 
   it("an ignored account is recorded as an ignored Source: no Account, not requested and no rows", () => {
@@ -192,7 +194,9 @@ describe("Choose your accounts", () => {
     expect(buildSyncRequest(service, [{ connectionId: "conn-1", token: "t" }]).connections[0].accounts).toEqual([
       { id: "acc-1", since: "2026-11-10" },
     ]);
-    expect(novemberTransactions(service)).toEqual([expect.objectContaining({ account: "Everyday" })]);
+    expect(novemberTransactions(service)).toEqual([
+      expect.objectContaining({ accountId: accountIdNamed(service, "Everyday") }),
+    ]);
     const ignoredProposal = proposeAccounts(service, twoAccounts)[1];
     expect(ignoredProposal.ignored).toBe(true);
     expect(ignoredProposal.choice).toBeUndefined();
@@ -213,7 +217,9 @@ describe("Choose your accounts", () => {
       { id: "acc-1" },
     ]);
     applySync(service, response([tx()]), NOW);
-    expect(novemberTransactions(service)).toEqual([expect.objectContaining({ account: "Pocket" })]);
+    expect(novemberTransactions(service)).toEqual([
+      expect.objectContaining({ accountId: accountIdNamed(service, "Pocket") }),
+    ]);
   });
 
   it("re-enabling an ignored account can add it to an existing Account", () => {
@@ -245,7 +251,9 @@ describe("Choose your accounts", () => {
     applyDefaultChoices(service, connection, NOW);
     const [accountId] = Object.keys(tables(service).accounts);
 
-    expect(listAccounts(service)).toEqual([{ id: accountId, name: "Demo Bank A · Cuenta corriente", kind: "Current" }]);
+    expect(listAccounts(service)).toEqual([
+      { id: accountId, name: "Demo Bank A · Cuenta corriente", kind: "Current", currency: "EUR", sample: true },
+    ]);
   });
 
   it("an account whose match key equals an existing Source is linked to its Account and only shown", () => {
@@ -343,9 +351,10 @@ describe("applySync", () => {
     expect(byDescription["COMPRA SUPERMERCADO EL PUENTE"]).toMatchObject({
       transactionType: TransactionType.EXPENSE,
       amount: 42.5,
-      account: "Demo Bank A · Cuenta corriente",
+      accountId: accountIdNamed(service, "Demo Bank A · Cuenta corriente"),
       tags: ["c_super"],
     });
+    expect(Object.values(tables(service).transactions).some((t) => "account" in (t as object))).toBe(false);
     expect(byDescription["COMPRA SUPERMERCADO EL PUENTE"].date).toEqual(new Date(2026, 10, 10));
     expect(byDescription["NOMINA EMPRESA DEMO SL"]).toMatchObject({
       transactionType: TransactionType.INCOME,
@@ -434,7 +443,7 @@ describe("Sync idempotency and user edits", () => {
       NOW
     );
 
-    expect(novemberTransactions(service).map((t) => t.account).sort()).toEqual([
+    expect(novemberTransactions(service).map(accountNameOf(service)).sort()).toEqual([
       "Demo Bank A · Cuenta corriente",
       "Savings",
     ]);
@@ -512,7 +521,7 @@ describe("Sync cursor and request", () => {
       NOW
     );
 
-    expect(novemberTransactions(service).map((t) => t.account).sort()).toEqual([
+    expect(novemberTransactions(service).map(accountNameOf(service)).sort()).toEqual([
       "Demo Bank A · Cuenta corriente",
       "Demo Bank A · Vault",
     ]);
@@ -723,7 +732,10 @@ describe("Drive backup", () => {
 
     expect(tables(restored)).toEqual(tables(service));
     expect(novemberTransactions(restored)).toEqual([
-      expect.objectContaining({ description: "COMPRA SUPERMERCADO EL PUENTE", account: "Demo Bank A · Cuenta corriente" }),
+      expect.objectContaining({
+        description: "COMPRA SUPERMERCADO EL PUENTE",
+        accountId: accountIdNamed(restored, "Demo Bank A · Cuenta corriente"),
+      }),
     ]);
     applySync(restored, response([tx()]), NOW);
     expect(novemberTransactions(restored)).toHaveLength(1);
