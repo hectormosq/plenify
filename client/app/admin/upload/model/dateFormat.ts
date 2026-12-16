@@ -1,43 +1,50 @@
-export type DateFormat = "DDMMYYYY" | "MMDDYYYY" | "YYYYMMDD" | "DDMMYY";
+export type DateFormat = "DDMMYYYY" | "MMDDYYYY" | "YYYYMMDD";
 
 export const dateFormatOptions: { key: DateFormat; label: string }[] = [
-  { key: "DDMMYYYY", label: "DD/MM/YYYY" },
-  { key: "MMDDYYYY", label: "MM/DD/YYYY" },
-  { key: "YYYYMMDD", label: "YYYY-MM-DD" },
-  { key: "DDMMYY", label: "DD/MM/YY" },
+  { key: "DDMMYYYY", label: "DDMMYYYY" },
+  { key: "MMDDYYYY", label: "MMDDYYYY" },
+  { key: "YYYYMMDD", label: "YYYYMMDD" },
 ];
 
+const separator = String.raw`([/.\- ])`;
 const time = String.raw`(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?`;
-const dayAndMonthThenYear = (yearDigits: number) =>
-  new RegExp(String.raw`^(\d{1,2})([/.-])(\d{1,2})\2(\d{${yearDigits}})${time}$`);
-const yearFirst = new RegExp(String.raw`^(\d{4})([/.-])(\d{1,2})\2(\d{1,2})${time}$`);
-const compactYearFirst = /^(\d{4})(\d{2})(\d{2})(?=$|[ T])/;
+const twoNumbersThenYear = new RegExp(String.raw`^(\d{1,2})${separator}(\d{1,2})\2(\d{4})${time}$`);
+const yearThenTwoNumbers = new RegExp(String.raw`^(\d{4})${separator}(\d{1,2})\2(\d{1,2})${time}$`);
+const compactTwoNumbersThenYear = /^(\d{2})(\d{2})(\d{4})(?=$|[ T])/;
+const compactYearThenTwoNumbers = /^(\d{4})(\d{2})(\d{2})(?=$|[ T])/;
 
 type CalendarParts = { year: number; month: number; day: number };
 
 type DateReader = {
   pattern: RegExp;
+  compact: RegExp;
   parts: (numbers: number[]) => CalendarParts;
-  withSeparators?: (cell: string) => string;
 };
 
 const readersByFormat: Record<DateFormat, DateReader> = {
-  DDMMYYYY: { pattern: dayAndMonthThenYear(4), parts: ([day, month, year]) => ({ year, month, day }) },
-  MMDDYYYY: { pattern: dayAndMonthThenYear(4), parts: ([month, day, year]) => ({ year, month, day }) },
-  YYYYMMDD: {
-    pattern: yearFirst,
-    parts: ([year, month, day]) => ({ year, month, day }),
-    withSeparators: (cell) => cell.replace(compactYearFirst, "$1-$2-$3"),
+  DDMMYYYY: {
+    pattern: twoNumbersThenYear,
+    compact: compactTwoNumbersThenYear,
+    parts: ([day, month, year]) => ({ year, month, day }),
   },
-  DDMMYY: { pattern: dayAndMonthThenYear(2), parts: ([day, month, year]) => ({ year: 2000 + year, month, day }) },
+  MMDDYYYY: {
+    pattern: twoNumbersThenYear,
+    compact: compactTwoNumbersThenYear,
+    parts: ([month, day, year]) => ({ year, month, day }),
+  },
+  YYYYMMDD: {
+    pattern: yearThenTwoNumbers,
+    compact: compactYearThenTwoNumbers,
+    parts: ([year, month, day]) => ({ year, month, day }),
+  },
 };
 
 export function parseDate(cell: unknown, format: DateFormat): Date | null {
   if (cell instanceof Date) return spreadsheetDay(cell);
   if (typeof cell !== "string") return null;
   const reader = readersByFormat[format];
-  const trimmed = cell.trim();
-  const match = reader.pattern.exec(reader.withSeparators?.(trimmed) ?? trimmed);
+  const withSeparators = cell.trim().replace(reader.compact, "$1-$2-$3");
+  const match = reader.pattern.exec(withSeparators);
   if (!match) return null;
   const [firstNumber, , secondNumber, thirdNumber, hours, minutes, seconds] = match.slice(1);
   if (!isTimeOfDay(hours, minutes, seconds)) return null;

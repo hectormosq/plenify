@@ -65,7 +65,7 @@ How an uploaded file writes its amounts: which character separates the decimals 
 _Avoid_: Locale (for a file), Display format (that is how the app shows amounts)
 
 **Date format**:
-How an uploaded file writes its dates: the order of day, month and year and how many digits the year has (`05/03/2025`, `03/05/2025`, `2025-03-05`, `05/03/25`), whatever the separator or any time after it. Like the Number format it belongs to the file, and is applied exactly: a date that doesn't fit it is never read another way, so the row can't be saved until the format is changed or the row is skipped. Spreadsheet cells that are already dates need none.
+How an uploaded file writes its dates: the order of day, month and year (`DDMMYYYY`, `MMDDYYYY` or `YYYYMMDD`), whatever the separator, if any, or any time after it. Like the Number format it belongs to the file, and is applied exactly: a date that doesn't fit it is never read another way. Spreadsheet cells that are already dates need none.
 _Avoid_: Date type (that is how the app stores a date)
 
 **Display format**:

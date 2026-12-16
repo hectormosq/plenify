@@ -20,7 +20,9 @@ describe("parseDate", () => {
     ["2025-03-05T14:30:00.000Z", "YYYYMMDD"],
     ["2025-03-05 14:30", "YYYYMMDD"],
     ["20250305", "YYYYMMDD"],
-    ["05/03/25", "DDMMYY"],
+    ["05032025", "DDMMYYYY"],
+    ["03052025", "MMDDYYYY"],
+    ["05 03 2025", "DDMMYYYY"],
     [" 05/03/2025 ", "DDMMYYYY"],
   ] as const)("reads %p as %s on 5 March 2025", (cell, format) => {
     expect(parseDate(cell, format)).toEqual(day(2025, 3, 5));
@@ -37,7 +39,7 @@ describe("parseDate", () => {
   it.each([
     ["13/01/2025", "MMDDYYYY"],
     ["05/03/25", "DDMMYYYY"],
-    ["05/03/2025", "DDMMYY"],
+    ["5032025", "DDMMYYYY"],
     ["05/03-2025", "DDMMYYYY"],
     ["2025035", "YYYYMMDD"],
     ["05/03/2025 99:99", "DDMMYYYY"],
