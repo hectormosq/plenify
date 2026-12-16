@@ -1,4 +1,4 @@
-import { detectDateFormat, parseDate } from "./dateFormat";
+import { DateFormat, detectDateFormat, parseDate } from "./dateFormat";
 
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date);
 
@@ -30,6 +30,10 @@ describe("parseDate", () => {
 
   it("uses a spreadsheet date cell as it is, whatever the format", () => {
     expect(parseDate(new Date(2025, 2, 5, 10, 30), "MMDDYYYY")).toEqual(day(2025, 3, 5));
+  });
+
+  it.each([[""], ["DDMMYY"]])("can't read a date with an unknown Date format %p", (format) => {
+    expect(parseDate("29/09/2026", format as DateFormat)).toBeNull();
   });
 
   it("can't read an invalid date cell", () => {

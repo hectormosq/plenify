@@ -26,7 +26,7 @@ describe("UploadFileConfigForm date preview", () => {
 
     expect(select("dateFormat").value).toBe("DDMMYYYY");
     screen.getByText(/2 of 3 rows read as DDMMYYYY/);
-    expect(screen.getAllByText(/^→ .*2026$/)).toHaveLength(2);
+    expect(screen.getAllByText(/^✓ .*2026$/)).toHaveLength(2);
     expect(screen.getAllByText("✕ not DDMMYYYY")).toHaveLength(1);
   });
 
@@ -35,6 +35,17 @@ describe("UploadFileConfigForm date preview", () => {
     mapDateColumnFromFirstDataRow(select, "09/29/2026");
 
     expect(select("dateFormat").value).toBe("MMDDYYYY");
+  });
+
+  it("offers only the three Date formats, never an empty one", () => {
+    const { select } = renderForm();
+    mapDateColumnFromFirstDataRow(select);
+
+    expect([...select("dateFormat").options].map((option) => option.value)).toEqual([
+      "DDMMYYYY",
+      "MMDDYYYY",
+      "YYYYMMDD",
+    ]);
   });
 
   it("shows which rows a chosen Date format can't read", () => {

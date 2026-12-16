@@ -66,7 +66,7 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
   }, [numberFormatDetection, setValue]);
 
   const dateColumn = isFromIndex(watchedData.date) ? watchedData.date.fromIndex : undefined;
-  const dateFormat: DateFormat = watchedData.dateFormat ?? "DDMMYYYY";
+  const dateFormat: DateFormat = watchedData.dateFormat || "DDMMYYYY";
   const dateCells = useMemo(
     () => dateColumnCells(rows, { date: watchedData.date, selectedRow: firstDataRow }),
     [rows, watchedData.date, firstDataRow]
@@ -206,6 +206,7 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
                         <StyledSelect
                           {...field}
                           options={dateFormatOptions}
+                          displayNone={false}
                         />
                       )}
                     />
@@ -239,10 +240,12 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
         >
           {row.map((cell: string, cellIndex: number) => (
             <td key={cellIndex} className={classes.column}>
-              <div onClick={() => toggleSelectedRow(index)}>{cell}</div>
-              {cellIndex === dateColumn && isDataRow(index) && (
-                <DateReading cell={cell} format={dateFormat} />
-              )}
+              <div className={classes.cell} onClick={() => toggleSelectedRow(index)}>
+                {cell}
+                {cellIndex === dateColumn && isDataRow(index) && (
+                  <DateReading cell={cell} format={dateFormat} />
+                )}
+              </div>
             </td>
           ))}
         </tr>
@@ -334,8 +337,8 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
 function DateReading({ cell, format }: { cell: unknown; format: DateFormat }) {
   const date = parseDate(cell, format);
   return date ? (
-    <div className={classes.dateReading}>→ {Formats.date(date)}</div>
+    <span className={classes.dateReading}>✓ {Formats.date(date)}</span>
   ) : (
-    <div className="form__error">✕ not {format}</div>
+    <span className={`${classes.dateReading} ${classes["dateReading--unread"]}`}>✕ not {format}</span>
   );
 }

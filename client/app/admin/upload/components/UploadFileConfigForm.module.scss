@@ -22,10 +22,30 @@
   }
 }
 
-.dateSummary,
-.dateReading {
+.dateSummary {
   font-size: 0.8rem;
   opacity: 0.75;
+}
+
+.cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dateReading {
+  padding: 1px 8px;
+  border: 1px solid var(--maincolor);
+  border-radius: 999px;
+  color: var(--maincolor);
+  font-size: 0.8em;
+  white-space: nowrap;
+
+  &--unread {
+    border-color: var(--errorColor);
+    color: var(--errorColor);
+  }
 }
 
 .previewContainer {

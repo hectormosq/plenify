@@ -43,6 +43,7 @@ export function parseDate(cell: unknown, format: DateFormat): Date | null {
   if (cell instanceof Date) return spreadsheetDay(cell);
   if (typeof cell !== "string") return null;
   const reader = readersByFormat[format];
+  if (!reader) return null;
   const withSeparators = cell.trim().replace(reader.compact, "$1-$2-$3");
   const match = reader.pattern.exec(withSeparators);
   if (!match) return null;
