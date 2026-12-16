@@ -3,7 +3,7 @@
  */
 import PlenifyService from "./plenify";
 import { AccountChoice, applyAccountChoices, applySync, bankConnectionState, buildSyncRequest, disconnectSources, listBankSources, proposeAccounts, reenableSource, restoreSourcesAndBuildSyncRequest, sourcesNotConnectedHere } from "./bankIngest";
-import { listAccounts } from "./accounts";
+import { createAccount, listAccounts, mergeAccounts } from "./accounts";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
 import { TransactionType } from "../models/transaction";
 
@@ -361,6 +361,17 @@ describe("applySync", () => {
     const [accountId] = Object.keys(tables(service).accounts);
     const rows = Object.values(tables(service).transactions) as { accountId?: string }[];
     expect(rows.every((r) => r.accountId === accountId)).toBe(true);
+  });
+
+  it("syncs into the Account a merge moved its Source to", () => {
+    const service = connected();
+    const bankAccountId = accountIdNamed(service, "Demo Bank A · Cuenta corriente")!;
+    const intoId = createAccount(service, { name: "Everyday", kind: "Current", currency: "EUR" }, true);
+
+    mergeAccounts(service, bankAccountId, intoId);
+    applySync(service, response([tx()]), NOW);
+
+    expect(novemberTransactions(service).map(accountNameOf(service))).toEqual(["Everyday"]);
   });
 
   it("writes one Source record per row, linked to its Transaction", () => {

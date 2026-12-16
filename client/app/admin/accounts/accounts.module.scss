@@ -1,0 +1,64 @@
+.page {
+  max-width: 1000px;
+
+  :global(.MuiInputBase-root),
+  :global(.MuiSelect-icon) {
+    color: inherit;
+  }
+
+  :global(.MuiOutlinedInput-notchedOutline) {
+    border-color: currentColor;
+    opacity: 0.4;
+  }
+
+  :global(.MuiOutlinedInput-root:hover:not(.Mui-focused) .MuiOutlinedInput-notchedOutline) {
+    border-color: currentColor;
+    opacity: 0.8;
+  }
+}
+
+.group {
+  margin-bottom: 24px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.currency {
+  min-width: 3em;
+}
+
+.count {
+  font-size: 13px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.merge {
+  margin-left: auto;
+}
+
+.legacyRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.muted {
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--maincolor);
+}

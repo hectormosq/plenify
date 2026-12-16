@@ -165,6 +165,9 @@ export default function Header() {
               <Link href="/admin/categories">Categories</Link>
             </li>
             <li>
+              <Link href="/admin/accounts">Accounts</Link>
+            </li>
+            <li>
               <Link href="/admin/upload">Upload</Link>
             </li>
           </ul>
@@ -322,6 +325,10 @@ export default function Header() {
 
             <Link className={classes.linkItem} href="/admin/categories">
               Categories
+            </Link>
+
+            <Link className={classes.linkItem} href="/admin/accounts">
+              Accounts
             </Link>
 
             <Link className={classes.linkItem} href="/admin/upload">
