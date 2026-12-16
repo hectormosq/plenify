@@ -16,10 +16,10 @@ import {
   UploadFileConfigFormState,
   UploadFileConfigFormValues,
   UploadFileConfigOptions,
-  dateParseOptions,
   FromIndex,
 } from "../model/UploadFile";
 import { browserNumberFormat, detectNumberFormat } from "../model/numberFormat";
+import { dateFormatOptions } from "../model/dateFormat";
 import NumberFormatPrompt from "./NumberFormatPrompt";
 
 export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
@@ -184,7 +184,7 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
                       render={({ field }) => (
                         <StyledSelect
                           {...field}
-                          options={dateParseOptions}
+                          options={dateFormatOptions}
                         />
                       )}
                     />

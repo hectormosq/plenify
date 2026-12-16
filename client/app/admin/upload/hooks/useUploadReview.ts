@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { plenifyService } from "@/app/services";
-import { Transaction } from "@/app/models/transaction";
+import { isValidDate, Transaction } from "@/app/models/transaction";
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import {
   DraftProgress,
@@ -209,7 +209,7 @@ export function useUploadReview(params: UploadReviewParams) {
       return "failed";
     }
 
-    if (!skip && Number.isNaN(currentItem.processedRow.date.getTime())) {
+    if (!skip && !isValidDate(currentItem.processedRow.date)) {
       setSnackState({
         state: true,
         message: "This row's date doesn't match the chosen Date format; skip it or go back and change the format",

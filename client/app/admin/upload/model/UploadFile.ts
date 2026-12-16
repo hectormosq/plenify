@@ -1,5 +1,6 @@
 import { FormState } from "react-hook-form";
 import { NumberFormat } from "./numberFormat";
+import { DateFormat } from "./dateFormat";
 
 export type UploadFileConfigFormProps = {
   maxLength: number;
@@ -13,7 +14,7 @@ export type DynamicColumns = {
 
 export type UploadFileConfigFormValues = {
   date: string | FromIndex
-  dateFormat?: DateParseFormat;
+  dateFormat?: DateFormat;
   description: string | FromIndex
   amount: number | FromIndex
   numberFormat?: NumberFormat | "";
@@ -32,14 +33,6 @@ export function isFromIndex(value: unknown): value is FromIndex {
 
 export type UploadFileConfigOptions = "date" | "description" | "amount";
 
-export type DateParseFormat = "DDMMYYYY" | "MMDDYYYY" | "YYYYMMDD" | "DDMMYY";
-
-export const dateParseOptions: { key: DateParseFormat; label: string }[] = [
-  { key: "DDMMYYYY", label: "DD/MM/YYYY" },
-  { key: "MMDDYYYY", label: "MM/DD/YYYY" },
-  { key: "YYYYMMDD", label: "YYYY-MM-DD" },
-  { key: "DDMMYY", label: "DD/MM/YY" },
-];
 
 
 export const columnOptions = [

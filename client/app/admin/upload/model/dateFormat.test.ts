@@ -19,6 +19,7 @@ describe("parseDate", () => {
     ["2025-03-05T14:30:00", "YYYYMMDD"],
     ["2025-03-05T14:30:00.000Z", "YYYYMMDD"],
     ["2025-03-05 14:30", "YYYYMMDD"],
+    ["20250305", "YYYYMMDD"],
     ["05/03/25", "DDMMYY"],
     [" 05/03/2025 ", "DDMMYYYY"],
   ] as const)("reads %p as %s on 5 March 2025", (cell, format) => {
@@ -38,6 +39,7 @@ describe("parseDate", () => {
     ["05/03/25", "DDMMYYYY"],
     ["05/03/2025", "DDMMYY"],
     ["05/03-2025", "DDMMYYYY"],
+    ["2025035", "YYYYMMDD"],
     ["05/03/2025 99:99", "DDMMYYYY"],
     ["31/02/2025", "DDMMYYYY"],
     ["2025-03-15", "DDMMYYYY"],

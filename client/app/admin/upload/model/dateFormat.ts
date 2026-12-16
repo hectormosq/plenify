@@ -1,28 +1,47 @@
-import { DateParseFormat } from "./UploadFile";
+export type DateFormat = "DDMMYYYY" | "MMDDYYYY" | "YYYYMMDD" | "DDMMYY";
+
+export const dateFormatOptions: { key: DateFormat; label: string }[] = [
+  { key: "DDMMYYYY", label: "DD/MM/YYYY" },
+  { key: "MMDDYYYY", label: "MM/DD/YYYY" },
+  { key: "YYYYMMDD", label: "YYYY-MM-DD" },
+  { key: "DDMMYY", label: "DD/MM/YY" },
+];
 
 const time = String.raw`(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?`;
-const twoNumbersThen = (yearDigits: number) =>
+const dayAndMonthThenYear = (yearDigits: number) =>
   new RegExp(String.raw`^(\d{1,2})([/.-])(\d{1,2})\2(\d{${yearDigits}})${time}$`);
 const yearFirst = new RegExp(String.raw`^(\d{4})([/.-])(\d{1,2})\2(\d{1,2})${time}$`);
+const compactYearFirst = /^(\d{4})(\d{2})(\d{2})(?=$|[ T])/;
 
 type CalendarParts = { year: number; month: number; day: number };
 
-const readersByFormat: Record<DateParseFormat, { pattern: RegExp; parts: (numbers: number[]) => CalendarParts }> = {
-  DDMMYYYY: { pattern: twoNumbersThen(4), parts: ([day, month, year]) => ({ year, month, day }) },
-  MMDDYYYY: { pattern: twoNumbersThen(4), parts: ([month, day, year]) => ({ year, month, day }) },
-  YYYYMMDD: { pattern: yearFirst, parts: ([year, month, day]) => ({ year, month, day }) },
-  DDMMYY: { pattern: twoNumbersThen(2), parts: ([day, month, year]) => ({ year: 2000 + year, month, day }) },
+type DateReader = {
+  pattern: RegExp;
+  parts: (numbers: number[]) => CalendarParts;
+  withSeparators?: (cell: string) => string;
 };
 
-export function parseDate(cell: unknown, format: DateParseFormat): Date | null {
+const readersByFormat: Record<DateFormat, DateReader> = {
+  DDMMYYYY: { pattern: dayAndMonthThenYear(4), parts: ([day, month, year]) => ({ year, month, day }) },
+  MMDDYYYY: { pattern: dayAndMonthThenYear(4), parts: ([month, day, year]) => ({ year, month, day }) },
+  YYYYMMDD: {
+    pattern: yearFirst,
+    parts: ([year, month, day]) => ({ year, month, day }),
+    withSeparators: (cell) => cell.replace(compactYearFirst, "$1-$2-$3"),
+  },
+  DDMMYY: { pattern: dayAndMonthThenYear(2), parts: ([day, month, year]) => ({ year: 2000 + year, month, day }) },
+};
+
+export function parseDate(cell: unknown, format: DateFormat): Date | null {
   if (cell instanceof Date) return spreadsheetDay(cell);
   if (typeof cell !== "string") return null;
   const reader = readersByFormat[format];
-  const match = reader.pattern.exec(cell.trim());
+  const trimmed = cell.trim();
+  const match = reader.pattern.exec(reader.withSeparators?.(trimmed) ?? trimmed);
   if (!match) return null;
-  const [first, , second, third, hours, minutes, seconds] = match.slice(1);
+  const [firstNumber, , secondNumber, thirdNumber, hours, minutes, seconds] = match.slice(1);
   if (!isTimeOfDay(hours, minutes, seconds)) return null;
-  return calendarDay(reader.parts([first, second, third].map(Number)));
+  return calendarDay(reader.parts([firstNumber, secondNumber, thirdNumber].map(Number)));
 }
 
 function spreadsheetDay(cell: Date) {

@@ -27,6 +27,8 @@ export interface Transaction {
   createdTs?: number;
 }
 
+export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
+
 export type TransactionDefaultForm = Omit<Transaction, "amount"> & {
   amount: number | null;
 };
