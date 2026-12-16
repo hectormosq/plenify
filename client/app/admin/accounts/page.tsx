@@ -21,7 +21,7 @@ import {
   ACCOUNT_KINDS,
   AccountKind,
   AccountSummary,
-  BankAccountGroup,
+  AccountsOfBank,
   groupAccountsByBank,
   mergeAccounts,
   mergeTargets,
@@ -32,13 +32,10 @@ import { LegacyAccountGroup, listLegacyAccountGroups } from "@app/services/legac
 import { ACCOUNT_SETUP_PATH } from "@app/hooks/useAccountSetupGate";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import Loader from "@app/components/loader";
+import { dateRange, plural } from "@app/components/accounts/wording";
 import classes from "./accounts.module.scss";
 
 const ACCOUNTS_PATH = "/admin/accounts";
-
-const formatDate = (date: Date) => date.toLocaleDateString();
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 function AccountName({ account, onSaved }: { account: AccountSummary; onSaved: () => void }) {
   const [name, setName] = useState(account.name);
@@ -106,7 +103,7 @@ function MergeDialog({
             </Select>
             {into && (
               <DialogContentText sx={{ mt: 2 }}>
-                {plural(account.transactionCount, "Transaction")} and every Source of {account.name} will move to{" "}
+                {plural(account.transactionCount, "transaction")} and every Source of {account.name} will move to{" "}
                 {into.name}, and {account.name} will be deleted. This can&apos;t be undone.
               </DialogContentText>
             )}
@@ -173,8 +170,7 @@ function NotInAnAccountYet({ groups }: { groups: LegacyAccountGroup[] }) {
           <li key={group.value} className={classes.legacyRow}>
             <span>{group.name}</span>
             <span className={classes.muted}>
-              {plural(group.count, "transaction")}
-              {group.from && group.to ? ` · ${formatDate(group.from)} – ${formatDate(group.to)}` : ""}
+              {[plural(group.count, "transaction"), ...dateRange(group)].join(" · ")}
             </span>
           </li>
         ))}
@@ -188,7 +184,7 @@ function NotInAnAccountYet({ groups }: { groups: LegacyAccountGroup[] }) {
 
 export default function AccountsPage() {
   const { storeReady } = usePlenifyState();
-  const [groups, setGroups] = useState<BankAccountGroup[] | null>(null);
+  const [groups, setGroups] = useState<AccountsOfBank[] | null>(null);
   const [legacyGroups, setLegacyGroups] = useState<LegacyAccountGroup[]>([]);
   const [merging, setMerging] = useState<AccountSummary | null>(null);
 

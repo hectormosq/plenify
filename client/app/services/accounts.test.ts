@@ -103,6 +103,24 @@ describe("mergeAccounts", () => {
   });
 });
 
+describe("a merge that fails partway", () => {
+  it("leaves nothing moved and the merged Account in place", () => {
+    const service = makeService();
+    account(service, "a");
+    account(service, "b");
+    transaction(service, "t1", "a");
+    service.store.setRow(Tables.sources, "s1", { account: "a", bankAccountId: "bank-1", status: "active" });
+    const before = JSON.parse(service.exportDb());
+    jest.spyOn(service, "updateLastUpdated").mockImplementationOnce(() => {
+      throw new Error("write failed");
+    });
+
+    expect(() => mergeAccounts(service, "a", "b")).toThrow("write failed");
+
+    expect(JSON.parse(service.exportDb())).toEqual(before);
+  });
+});
+
 describe("merging only between Accounts alike", () => {
   function accountsOfEveryKind() {
     const service = makeService();

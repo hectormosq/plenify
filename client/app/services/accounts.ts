@@ -78,7 +78,13 @@ export function setAccountKind(service: PlenifyService, accountId: string, kind:
   service.updateLastUpdated();
 }
 
-const pointAt = (service: PlenifyService, table: Tables, cell: string, fromId: string, intoId: string) => {
+const repointReferences = (
+  service: PlenifyService,
+  table: Tables.transactions | Tables.sources | Tables.legacyAccounts,
+  cell: "accountId" | "account",
+  fromId: string,
+  intoId: string
+) => {
   for (const [rowId, row] of Object.entries(service.store.getTable(table))) {
     if (row[cell] === fromId) service.store.setCell(table, rowId, cell, intoId);
   }
@@ -95,14 +101,22 @@ export function mergeTargets(service: PlenifyService, fromAccountId: string) {
 
 export function mergeAccounts(service: PlenifyService, fromAccountId: string, intoAccountId: string) {
   if (!mergeTargets(service, fromAccountId).some((into) => into.id === intoAccountId)) return false;
-  const store = service.store;
-  store.transaction(() => {
-    pointAt(service, Tables.transactions, "accountId", fromAccountId, intoAccountId);
-    pointAt(service, Tables.sources, "account", fromAccountId, intoAccountId);
-    pointAt(service, Tables.legacyAccounts, "account", fromAccountId, intoAccountId);
-    store.delRow(Tables.accounts, fromAccountId);
-    service.updateLastUpdated();
-  });
+  let failure: { error: unknown } | undefined;
+  service.store.transaction(
+    () => {
+      try {
+        repointReferences(service, Tables.transactions, "accountId", fromAccountId, intoAccountId);
+        repointReferences(service, Tables.sources, "account", fromAccountId, intoAccountId);
+        repointReferences(service, Tables.legacyAccounts, "account", fromAccountId, intoAccountId);
+        service.store.delRow(Tables.accounts, fromAccountId);
+        service.updateLastUpdated();
+      } catch (error) {
+        failure = { error };
+      }
+    },
+    () => failure !== undefined
+  );
+  if (failure) throw failure.error;
   return true;
 }
 
@@ -110,7 +124,7 @@ export interface AccountSummary extends AccountView {
   transactionCount: number;
 }
 
-export interface BankAccountGroup {
+export interface AccountsOfBank {
   bank?: string;
   accounts: AccountSummary[];
 }
@@ -124,7 +138,7 @@ const countBy = (rows: Record<string, Record<string, unknown>>, cell: string) =>
   return counts;
 };
 
-function bankOfAccount(service: PlenifyService) {
+function bankByAccount(service: PlenifyService) {
   const banks = new Map<string, string>();
   for (const source of Object.values(service.store.getTable(Tables.sources))) {
     const account = String(source.account ?? "");
@@ -133,9 +147,9 @@ function bankOfAccount(service: PlenifyService) {
   return banks;
 }
 
-export function groupAccountsByBank(service: PlenifyService): BankAccountGroup[] {
+export function groupAccountsByBank(service: PlenifyService): AccountsOfBank[] {
   const transactionCounts = countBy(service.store.getTable(Tables.transactions), "accountId");
-  const banks = bankOfAccount(service);
+  const banks = bankByAccount(service);
   const groups = new Map<string | undefined, AccountSummary[]>();
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
   for (const account of listAccounts(service).sort(byName)) {

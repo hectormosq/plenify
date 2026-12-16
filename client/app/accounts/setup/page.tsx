@@ -14,6 +14,7 @@ import {
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 import Loader from "@app/components/loader";
+import { dateRange, formatDate, plural } from "@app/components/accounts/wording";
 import classes from "./setup.module.scss";
 
 const PREVIEW_PAGE_SIZE = 20;
@@ -25,14 +26,10 @@ const newAccountFor = (group: LegacyAccountGroup): AccountTarget => ({
   currency: group.currency,
 });
 
-const formatDate = (date: Date) => date.toLocaleDateString();
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 const describeGroup = (group: LegacyAccountGroup) =>
   [
     plural(group.count, "transaction"),
-    ...(group.from && group.to ? [`${formatDate(group.from)} – ${formatDate(group.to)}`] : []),
+    ...dateRange(group),
     ...(group.withoutDate ? [`${group.withoutDate} without a valid date`] : []),
   ].join(" · ");
 
