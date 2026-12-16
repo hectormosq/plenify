@@ -30,7 +30,7 @@ jest.mock("@app/hooks/usePlenifyState", () => ({ usePlenifyState: jest.fn() }));
 jest.mock("../lib/tokenStore", () => ({ tokenStore: { list: jest.fn() } }));
 
 jest.mock("../lib/api", () => ({
-  bankApi: { institutions: jest.fn().mockResolvedValue({ provider: "mock", institutions: [] }) },
+  bankApi: { institutions: jest.fn().mockResolvedValue({ provider: "mock", institutions: [{ name: "Demo Bank A", country: "XX" }] }) },
 }));
 
 const connection: BankConnection = {
@@ -102,6 +102,7 @@ describe("Bank connections page", () => {
     await finishRead([]);
 
     expect(notConnectedHereNotice()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Renew" })).toBeInTheDocument();
   });
 
   it("says a removed connection's Sources are disconnected once the read finds no stored connection for them", async () => {
@@ -112,6 +113,7 @@ describe("Bank connections page", () => {
     await finishRead([]);
 
     expect(screen.getByText(/Disconnected: its Accounts and Transactions stay here/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect again" })).toBeInTheDocument();
     expect(notConnectedHereNotice()).not.toBeInTheDocument();
   });
 });
