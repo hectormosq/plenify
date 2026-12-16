@@ -151,6 +151,15 @@ export default class PlenifyService {
       {},
     ]);
     await this.persister.startAutoSave();
+    this.storeDefaultCategory();
+  }
+
+  private storeDefaultCategory() {
+    const store = this.persister.getStore();
+    const defaultCategoryId = this.defaultCategoryId;
+    const defaultCategory = defaultCategoryId && this.categoryList[defaultCategoryId];
+    if (!defaultCategory || store.hasRow(Tables.categories, defaultCategoryId)) return;
+    store.setRow(Tables.categories, defaultCategoryId, { name: defaultCategory.name, color: defaultCategory.color });
   }
 
   async resetCategories() {
@@ -230,6 +239,7 @@ export default class PlenifyService {
       tags,
       createdTs = new Date().getTime()
     } = transaction;
+    if (!tags?.length) this.storeDefaultCategory();
     const categories = tags && tags.length ? tags : [this.defaultCategoryId!];
 
     const transactionId = transaction.id ?? v4();
@@ -433,6 +443,7 @@ export default class PlenifyService {
     this._validateSchema(data);
 
     this.persister.getStore().setJson(json);
+    this.storeDefaultCategory();
     // Ensure persistence
     await this.persister.save();
   }

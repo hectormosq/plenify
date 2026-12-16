@@ -9,12 +9,10 @@ export default function CategoryTag(props: {
 }) {
   const { categories } = usePlenifyState();
   const { id, handleDeleteCategory } = props;
-  let categoryObj;
-  if (id === DIFF_CATEGORY) {
-    categoryObj = categories[plenifyService.defaultCategoryId!];
-  } else {
-    categoryObj = categories && categories[id];
-  }
+  const defaultCategory = categories[plenifyService.defaultCategoryId!];
+  const ownCategory = id === DIFF_CATEGORY ? undefined : categories[id];
+  const category = ownCategory ?? defaultCategory;
+  if (!category) return null;
   const conditionalOnDelete = () => {
     if (handleDeleteCategory) {
       return {
@@ -26,11 +24,11 @@ export default function CategoryTag(props: {
   return (
     <>
       <StyledChip
-        label={categoryObj.name}
+        label={category.name}
         variant="outlined"
         style={{
-          color: categoryObj.color,
-          borderColor: categoryObj.color,
+          color: category.color,
+          borderColor: category.color,
         }}
         {...conditionalOnDelete()}
       />

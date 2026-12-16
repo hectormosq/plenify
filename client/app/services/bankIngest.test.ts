@@ -11,6 +11,8 @@ jest.mock("tinybase/persisters/persister-indexed-db", () => ({
   createIndexedDbPersister: (store: unknown) => ({
     getStore: () => store,
     save: async () => undefined,
+    startAutoLoad: async () => undefined,
+    startAutoSave: async () => undefined,
   }),
 }));
 
@@ -957,5 +959,58 @@ describe("Deleting a bank Transaction", () => {
     expect(Object.values(tables(service).sourceRecords)).toEqual([
       expect.objectContaining({ entryReference: "e1", dismissed: true, transaction: "" }),
     ]);
+  });
+});
+
+describe("Sync into a store whose Categories lack the Default category", () => {
+  const serverCategories = {
+    c_default: { name: "default", color: "#651fff" },
+    c_super: { name: "Supermercado", color: "#0f0" },
+  };
+  const userCategories = { c_food: { name: "Food", color: "#f00" } };
+
+  beforeEach(() => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({ data: { categories: serverCategories, defaultCategory: "c_default" } }),
+    })) as unknown as typeof fetch;
+  });
+
+  const unmatchedTransactionAfterSync = (service: PlenifyService) => {
+    applyDefaultChoices(service, connection, NOW);
+    applySync(service, response([tx({ description: "SOMETHING UNKNOWN", counterparty: "" })]), NOW);
+    return novemberTransactions(service).find((t) => t.description === "SOMETHING UNKNOWN")!;
+  };
+
+  it("stores the Default category of an unmatched Transaction when the stored Categories were loaded without it", async () => {
+    const service = new PlenifyService();
+    service.store.setTable("categories", userCategories);
+    await service.setup();
+
+    const [tag] = unmatchedTransactionAfterSync(service).tags;
+
+    expect(service.getCategories()[tag]).toEqual(serverCategories.c_default);
+  });
+
+  it("stores the Default category of an unmatched Transaction after restoring a backup without it", async () => {
+    const service = new PlenifyService();
+    await service.setup();
+    await service.importDb(
+      JSON.stringify([{ transactions: {}, categories: userCategories, transactionCategories: {} }, {}])
+    );
+
+    const [tag] = unmatchedTransactionAfterSync(service).tags;
+
+    expect(service.getCategories()[tag]).toEqual(serverCategories.c_default);
+  });
+
+  it("stores the Default category of an unmatched Transaction when it was removed after setup", async () => {
+    const service = new PlenifyService();
+    await service.setup();
+    service.store.delRow("categories", "c_default");
+
+    const [tag] = unmatchedTransactionAfterSync(service).tags;
+
+    expect(service.getCategories()[tag]).toEqual(serverCategories.c_default);
   });
 });

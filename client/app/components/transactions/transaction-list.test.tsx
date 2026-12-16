@@ -1,0 +1,60 @@
+import { render, screen } from "@testing-library/react";
+import TransactionList from "./transaction-list";
+import { Categories } from "@/app/models/categories";
+import { Transaction, TransactionType } from "@/app/models/transaction";
+
+const storedCategories: Categories = {
+  "default-id": { name: "default", color: "#651fff" },
+  "food-id": { name: "Food", color: "#ff0000" },
+};
+let mockCategories: Categories = storedCategories;
+
+jest.mock("@/app/hooks/usePlenifyState", () => ({
+  usePlenifyState: () => ({ categories: mockCategories }),
+}));
+
+jest.mock("@/app/services", () => ({
+  plenifyService: { defaultCategoryId: "default-id" },
+}));
+
+const transactionTagged = (id: string, tags: (string | undefined)[]): Transaction => ({
+  id,
+  description: `Transaction ${id}`,
+  date: new Date(2026, 11, 1),
+  amount: 10,
+  currency: "EUR",
+  transactionType: TransactionType.EXPENSE,
+  tags: tags as string[],
+});
+
+describe("TransactionList", () => {
+  beforeEach(() => {
+    mockCategories = storedCategories;
+  });
+
+  it("shows each Transaction's Category", () => {
+    render(<TransactionList transactionList={[transactionTagged("t1", ["food-id"])]} />);
+
+    expect(screen.getByText("Food")).toBeTruthy();
+  });
+
+  it.each([
+    ["an unknown Category id", "missing-id"],
+    ["an empty Category id", ""],
+    ["no Category id", undefined],
+  ])("shows the Default category for a Transaction with %s", (_, tag) => {
+    render(<TransactionList transactionList={[transactionTagged("t1", [tag])]} />);
+
+    expect(screen.getByText("Transaction t1")).toBeTruthy();
+    expect(screen.getByText("default")).toBeTruthy();
+  });
+
+  it("shows the Transaction without a Category when not even the Default category is loaded", () => {
+    mockCategories = {};
+
+    render(<TransactionList transactionList={[transactionTagged("t1", ["food-id"])]} />);
+
+    expect(screen.getByText("Transaction t1")).toBeTruthy();
+    expect(screen.queryByText("default")).toBeNull();
+  });
+});
