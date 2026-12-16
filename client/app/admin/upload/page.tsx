@@ -15,7 +15,8 @@ import {
 } from "@mui/material";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import UploadFileConfigForm from "./components/UploadFileConfigForm";
-import { UploadFileConfigFormState, isFromIndex } from "./model/UploadFile";
+import { UploadFileConfigFormState, dateColumnCells, isFromIndex } from "./model/UploadFile";
+import { parseDate } from "./model/dateFormat";
 import { extractFileSignature, FileSignature } from "./model/fileSignature";
 import { parseStatementFile } from "./model/parseFile";
 import {
@@ -73,7 +74,8 @@ export default function UploadPage() {
       // While the "matches an unfinished import" panel is showing, the mapping form isn't
       // rendered, so formState can still hold a previous file's mapping - the only ways
       // forward are Resume and Start over.
-      1: () => isParsingFile || !!matchedDraft || !_formIsValid() || !isCompleteTarget(accountTarget),
+      1: () =>
+        isParsingFile || !!matchedDraft || !_formIsValid() || _noDateCanBeRead() || !isCompleteTarget(accountTarget),
     };
 
     return stepValidation[step] ? stepValidation[step]() : true; // Default to true if no validation is defined for the step
@@ -102,6 +104,13 @@ export default function UploadPage() {
       isFromIndex(values.description) &&
       isFromIndex(values.amount)
     );
+  }
+
+  function _noDateCanBeRead() {
+    const values = formState.values;
+    if (!values) return false;
+    const cells = dateColumnCells(rows, values);
+    return cells.length > 0 && cells.every((cell) => parseDate(cell, values.dateFormat || "DDMMYYYY") === null);
   }
 
   function _missingColumnMapping() {
@@ -262,6 +271,13 @@ export default function UploadPage() {
             )}
           </Box>
         </div>
+      )}
+      {step === 1 && !isParsingFile && !matchedDraft && _noDateCanBeRead() && (
+        <Box sx={{ textAlign: "center", mb: 1 }}>
+          <Typography variant="body2" sx={{ color: "var(--errorColor)" }}>
+            No date can be read with this Date format: choose another before continuing.
+          </Typography>
+        </Box>
       )}
       {step === 1 && !isParsingFile && !matchedDraft && _missingColumnMapping() && (
         <Box sx={{ textAlign: "center", mb: 1 }}>

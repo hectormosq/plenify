@@ -17,9 +17,11 @@ import {
   UploadFileConfigFormValues,
   UploadFileConfigOptions,
   FromIndex,
+  dateColumnCells,
 } from "../model/UploadFile";
 import { browserNumberFormat, detectNumberFormat } from "../model/numberFormat";
-import { dateFormatOptions } from "../model/dateFormat";
+import { DateFormat, dateFormatOptions, detectDateFormat, parseDate } from "../model/dateFormat";
+import { Formats } from "@/app/services/formats";
 import NumberFormatPrompt from "./NumberFormatPrompt";
 
 export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
@@ -62,6 +64,25 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
           : "";
     setValue("numberFormat", format, { shouldValidate: true });
   }, [numberFormatDetection, setValue]);
+
+  const dateColumn = isFromIndex(watchedData.date) ? watchedData.date.fromIndex : undefined;
+  const dateFormat: DateFormat = watchedData.dateFormat ?? "DDMMYYYY";
+  const dateCells = useMemo(
+    () => dateColumnCells(rows, { date: watchedData.date, selectedRow: firstDataRow }),
+    [rows, watchedData.date, firstDataRow]
+  );
+  const detectedDateFormat = useMemo(() => detectDateFormat(dateCells), [dateCells]);
+
+  useEffect(() => {
+    if (detectedDateFormat) setValue("dateFormat", detectedDateFormat, { shouldValidate: true });
+  }, [detectedDateFormat, setValue]);
+
+  const isDataRow = useCallback(
+    (index: number) => firstDataRow !== "" && firstDataRow !== undefined && index >= firstDataRow,
+    [firstDataRow]
+  );
+
+  const readDateCount = dateCells.filter((cell) => parseDate(cell, dateFormat) !== null).length;
 
   const toggleSelectedRow = (index: number) => {
     let selection: "" | number;
@@ -190,12 +211,17 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
                     />
                   )}
               </div>
+              {dateColumn === i && dateCells.length > 0 && (
+                <div className={readDateCount === 0 ? "form__error" : classes.dateSummary}>
+                  {readDateCount} of {dateCells.length} rows read as {dateFormat}
+                </div>
+              )}
             </th>
           ))}
         </tr>
       </thead>
     );
-  }, [maxLength, formFields, getValues, setValue, control]);
+  }, [maxLength, formFields, getValues, setValue, control, dateColumn, dateCells.length, readDateCount, dateFormat]);
 
   const ConfigTableRow = useCallback(
     ({
@@ -214,12 +240,15 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
           {row.map((cell: string, cellIndex: number) => (
             <td key={cellIndex} className={classes.column}>
               <div onClick={() => toggleSelectedRow(index)}>{cell}</div>
+              {cellIndex === dateColumn && isDataRow(index) && (
+                <DateReading cell={cell} format={dateFormat} />
+              )}
             </td>
           ))}
         </tr>
       );
     },
-    [toggleSelectedRow]
+    [toggleSelectedRow, dateColumn, dateFormat, isDataRow]
   );
 
   return (
@@ -299,5 +328,14 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
         </div>
       </form>
     </div>
+  );
+}
+
+function DateReading({ cell, format }: { cell: unknown; format: DateFormat }) {
+  const date = parseDate(cell, format);
+  return date ? (
+    <div className={classes.dateReading}>→ {Formats.date(date)}</div>
+  ) : (
+    <div className="form__error">✕ not {format}</div>
   );
 }

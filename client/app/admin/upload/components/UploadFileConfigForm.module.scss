@@ -22,6 +22,12 @@
   }
 }
 
+.dateSummary,
+.dateReading {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
 .previewContainer {
   max-height: calc(100vh - 100px); // 500 means space for upper elements
   width: 100%;

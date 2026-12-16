@@ -31,6 +31,12 @@ export function isFromIndex(value: unknown): value is FromIndex {
   return !!value && typeof value === "object" && !!("fromIndex" in value);
 }
 
+export function dateColumnCells(rows: unknown[][], values: { date?: unknown; selectedRow?: number | "" }): unknown[] {
+  const { date, selectedRow } = values;
+  if (!isFromIndex(date) || selectedRow === "" || selectedRow === undefined) return [];
+  return rows.slice(selectedRow).map((row) => row[date.fromIndex]);
+}
+
 export type UploadFileConfigOptions = "date" | "description" | "amount";
 
 

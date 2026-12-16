@@ -51,6 +51,16 @@ export function parseDate(cell: unknown, format: DateFormat): Date | null {
   return calendarDay(reader.parts([firstNumber, secondNumber, thirdNumber].map(Number)));
 }
 
+export function detectDateFormat(cells: unknown[]): DateFormat | undefined {
+  const readCounts = dateFormatOptions.map(({ key }) => ({
+    format: key,
+    count: cells.filter((cell) => parseDate(cell, key) !== null).length,
+  }));
+  const most = Math.max(...readCounts.map(({ count }) => count));
+  const best = readCounts.filter(({ count }) => count === most);
+  return most > 0 && best.length === 1 ? best[0].format : undefined;
+}
+
 function spreadsheetDay(cell: Date) {
   if (Number.isNaN(cell.getTime())) return null;
   return new Date(cell.getFullYear(), cell.getMonth(), cell.getDate());

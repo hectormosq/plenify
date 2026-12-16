@@ -1,4 +1,4 @@
-import { parseDate } from "./dateFormat";
+import { detectDateFormat, parseDate } from "./dateFormat";
 
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date);
 
@@ -49,5 +49,22 @@ describe("parseDate", () => {
     ["", "DDMMYYYY"],
   ] as const)("can't read %p as %s", (cell, format) => {
     expect(parseDate(cell, format)).toBeNull();
+  });
+});
+
+describe("detectDateFormat", () => {
+  it("picks the only format that reads the most dates", () => {
+    expect(detectDateFormat(["29/09/2026", "27/09/2026", "05/09/2026"])).toBe("DDMMYYYY");
+    expect(detectDateFormat(["09/29/2026", "09/05/2026"])).toBe("MMDDYYYY");
+    expect(detectDateFormat(["2026-09-29", "Total"])).toBe("YYYYMMDD");
+  });
+
+  it.each([
+    [["05/03/2026", "04/03/2026"]],
+    [[new Date(2026, 8, 29)]],
+    [["Total", ""]],
+    [[]],
+  ])("can't tell from %p", (cells) => {
+    expect(detectDateFormat(cells)).toBeUndefined();
   });
 });
