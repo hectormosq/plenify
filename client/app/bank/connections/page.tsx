@@ -30,7 +30,7 @@ const COUNTRIES = COUNTRY_CODES.map((code) => ({ code, label: countryNames.of(co
 const DEFAULT_COUNTRY = process.env.NEXT_PUBLIC_BANK_COUNTRY ?? COUNTRIES[0].code;
 
 export default function BankConnectionsPage() {
-  const [tokens, setTokens] = useState<StoredConnectionToken[]>([]);
+  const [storedConnections, setStoredConnections] = useState<StoredConnectionToken[]>();
   const [sources, setSources] = useState<BankSourceView[]>([]);
   const [institutions, setInstitutions] = useState<BankInstitution[]>([]);
   const [provider, setProvider] = useState("");
@@ -48,7 +48,7 @@ export default function BankConnectionsPage() {
   useEffect(() => {
     tokenStore
       .list()
-      .then(setTokens)
+      .then(setStoredConnections)
       .catch((e) => setError(e instanceof Error ? e.message : "Could not read this device's connections"));
     if (idle) setSources(listBankSources(plenifyService));
   }, [idle, bankSync]);
@@ -87,12 +87,13 @@ export default function BankConnectionsPage() {
   const q = normalizeText(filter);
   const visible = institutions.filter((i) => !q || normalizeText(i.name).includes(q));
   const institutionToRenew = (name: string) => institutions.find((i) => i.name === name);
-  const notConnectedHere = idle
-    ? sourcesNotConnectedHere(
-        plenifyService,
-        tokens.map((t) => t.connectionId)
-      )
-    : [];
+  const notConnectedHere =
+    idle && storedConnections
+      ? sourcesNotConnectedHere(
+          plenifyService,
+          storedConnections.map((t) => t.connectionId)
+        )
+      : [];
   const sourceLabel = (s: BankSourceView) =>
     s.status === "ignored"
       ? `${s.name} ${s.ibanMasked} · Ignored`
@@ -111,10 +112,10 @@ export default function BankConnectionsPage() {
 
       <div className={classes.card}>
         <h2>Connected banks</h2>
-        {tokens.length === 0 && notConnectedHere.length === 0 ? (
+        {storedConnections?.length === 0 && notConnectedHere.length === 0 ? (
           <p className={classes.muted}>No banks connected on this device yet.</p>
         ) : (
-          tokens.map((t) => {
+          storedConnections?.map((t) => {
             const daysLeft = dayjs(t.validUntil).diff(dayjs(), "day");
             const state = bankConnectionState(t);
             const institution = t.connection?.institution ?? { name: t.institution, country };
