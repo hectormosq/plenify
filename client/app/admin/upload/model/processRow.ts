@@ -1,16 +1,14 @@
 import dayjs from "dayjs";
 import { Transaction, TransactionType } from "@/app/models/transaction";
 import { DateParseFormat, isFromIndex, UploadFileConfigFormValues } from "./UploadFile";
+import { parseAmount } from "./numberFormat";
 
 export function processRow(
   row: string[],
   formValues: UploadFileConfigFormValues
 ): Transaction {
-  const rawAmount = _getValue(formValues.amount, row);
-  // parseFloat("") is NaN, unlike Number("") which is 0 - an empty/unmapped amount
-  // must stay clearly invalid rather than silently becoming a real zero-amount value.
   const originalAmount =
-    typeof rawAmount === "number" ? rawAmount : parseFloat(String(rawAmount));
+    parseAmount(_getValue(formValues.amount, row), formValues.numberFormat || "decimalPoint") ?? NaN;
   // TODO Read format date in form and use it here
 
   const datejs = _getDateValue(_getValue(formValues.date, row) as string, formValues.dateFormat || "DDMMYYYY");

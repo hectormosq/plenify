@@ -1,4 +1,5 @@
 import { FormState } from "react-hook-form";
+import { NumberFormat } from "./numberFormat";
 
 export type UploadFileConfigFormProps = {
   maxLength: number;
@@ -15,6 +16,7 @@ export type UploadFileConfigFormValues = {
   dateFormat?: DateParseFormat;
   description: string | FromIndex
   amount: number | FromIndex
+  numberFormat?: NumberFormat | "";
   accountId?: string;
   selectedRow: number | "";
   calculatedTransactionType: boolean;

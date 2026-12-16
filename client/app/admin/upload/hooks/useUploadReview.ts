@@ -204,6 +204,11 @@ export function useUploadReview(params: UploadReviewParams) {
     const linkedId = !skip && rowForm.linked ? rowForm.transactionId : undefined;
     let transactionId: string | undefined;
 
+    if (!skip && !Number.isFinite(currentItem.processedRow.amount)) {
+      setSnackState({ state: true, message: "This row's amount can't be read; skip it or fix the file" });
+      return "failed";
+    }
+
     if (!skip && !accountId) {
       setSnackState({ state: true, message: "Choose the Account for this import before saving" });
       return "failed";
