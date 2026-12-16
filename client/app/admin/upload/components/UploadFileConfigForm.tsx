@@ -184,10 +184,7 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
                       render={({ field }) => (
                         <StyledSelect
                           {...field}
-                          options={dateParseOptions.map((value) => ({
-                            key: value,
-                            label: value,
-                          }))}
+                          options={dateParseOptions}
                         />
                       )}
                     />

@@ -28,7 +28,7 @@ export default function TransactionList(props: {
                   })}
               </div>
             </div>
-            <div>{moment(transaction.date).fromNow()}</div>
+            <div>{Number.isNaN(transaction.date.getTime()) ? "No valid date" : moment(transaction.date).fromNow()}</div>
             <div>{`${transaction.amount} ${transaction.currency}`}</div>
             <Link href={`/admin/add/${transaction.id}`}>Edit</Link>
           </div>

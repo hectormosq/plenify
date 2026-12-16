@@ -209,6 +209,14 @@ export function useUploadReview(params: UploadReviewParams) {
       return "failed";
     }
 
+    if (!skip && Number.isNaN(currentItem.processedRow.date.getTime())) {
+      setSnackState({
+        state: true,
+        message: "This row's date doesn't match the chosen Date format; skip it or go back and change the format",
+      });
+      return "failed";
+    }
+
     if (!skip && !accountId) {
       setSnackState({ state: true, message: "Choose the Account for this import before saving" });
       return "failed";

@@ -32,13 +32,14 @@ export function isFromIndex(value: unknown): value is FromIndex {
 
 export type UploadFileConfigOptions = "date" | "description" | "amount";
 
-export type DateParseFormat = "DDMMYYYY" | "MMDDYYYY" | "YYYYMMDD";
+export type DateParseFormat = "DDMMYYYY" | "MMDDYYYY" | "YYYYMMDD" | "DDMMYY";
 
-export const dateParseOptions: DateParseFormat[] = [
-  "DDMMYYYY",
-  "MMDDYYYY",
-  "YYYYMMDD",
-]
+export const dateParseOptions: { key: DateParseFormat; label: string }[] = [
+  { key: "DDMMYYYY", label: "DD/MM/YYYY" },
+  { key: "MMDDYYYY", label: "MM/DD/YYYY" },
+  { key: "YYYYMMDD", label: "YYYY-MM-DD" },
+  { key: "DDMMYY", label: "DD/MM/YY" },
+];
 
 
 export const columnOptions = [

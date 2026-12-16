@@ -369,6 +369,14 @@ export default class PlenifyService {
     return this._formatTransactionByType(transactions);
   }
 
+  getTransactionsWithoutValidDate(): Transaction[] {
+    const transactions = this.persister.getStore().getTable(Tables.transactions);
+    const undated = Object.fromEntries(
+      Object.entries(transactions).filter(([, row]) => !(typeof row.date === "number" && Number.isFinite(row.date)))
+    );
+    return this._formatTransactionByType(undated)[UtilsType.ALL];
+  }
+
   getCategories(): Categories {
     const categoriesRows = this.persister
       .getStore()
@@ -497,7 +505,7 @@ export default class PlenifyService {
     return {
       id,
       ...(transaction.accountId ? { accountId: transaction.accountId.toString() } : {}),
-      date: new Date(transaction.date.valueOf() as number),
+      date: new Date(typeof transaction.date === "number" ? transaction.date : NaN),
       description: transaction.description.toString(),
       notes: transaction.notes?.toString() || "",
       amount: transaction.amount.valueOf() as number,

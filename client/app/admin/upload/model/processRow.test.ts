@@ -29,6 +29,18 @@ describe("processRow", () => {
     expect(processRow(["02/12/2026", "Empty", ""], mapping("decimalComma")).amount).toBeNaN();
   });
 
+  it("dates the row with the chosen Date format, never swapping day and month", () => {
+    expect(processRow(["05/03/2025", "Coffee", "-3"], mapping("decimalPoint")).date).toEqual(new Date(2025, 2, 5));
+    expect(processRow(["13/01/2025", "Lunch", "-12"], mapping("decimalPoint")).date).toEqual(new Date(2025, 0, 13));
+  });
+
+  it.each([["31/02/2025"], ["2025-03-15"], [""]])(
+    "leaves the date invalid when %p doesn't fit the chosen Date format",
+    (cell) => {
+      expect(processRow([cell, "Lunch", "-12"], mapping("decimalPoint")).date.getTime()).toBeNaN();
+    }
+  );
+
   it("uses a numeric cell as it is", () => {
     const row = ["02/12/2026", "Coffee", -11.5] as unknown as string[];
     expect(processRow(row, mapping("decimalComma"))).toMatchObject({

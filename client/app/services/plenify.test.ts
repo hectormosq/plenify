@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import PlenifyService from "./plenify";
+import { TransactionType } from "../models/transaction";
 
 // IndexedDB is the external boundary; jsdom has none, so persist in memory.
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
@@ -102,5 +103,36 @@ describe("PlenifyService backup restore", () => {
     expect(tables.sourceRecords).toEqual(withBankTables.sourceRecords);
     expect(tables.transactions.t1.accountId).toBe("a1");
     expect(tables.transactions.t1.sample).toBe(false);
+  });
+});
+
+describe("Transactions without a valid date", () => {
+  it("lists those saved with an invalid date or none, so they can be fixed or deleted", async () => {
+    const service = new PlenifyService();
+    await service.importDb(
+      backupOf({
+        ...originalTables,
+        transactions: {
+          t1: { ...originalTables.transactions.t1, accountId: "a1", transactionType: TransactionType.EXPENSE },
+          undated: {
+            ...originalTables.transactions.t1,
+            accountId: "a1",
+            transactionType: TransactionType.EXPENSE,
+            date: undefined,
+            description: "Lunch",
+          },
+        },
+      })
+    );
+    service.addTransaction({
+      accountId: "a1",
+      date: new Date(NaN),
+      description: "Coffee",
+      amount: 3,
+      transactionType: TransactionType.EXPENSE,
+      tags: ["c1"],
+    });
+
+    expect(service.getTransactionsWithoutValidDate().map((t) => t.description).sort()).toEqual(["Coffee", "Lunch"]);
   });
 });

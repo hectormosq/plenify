@@ -376,6 +376,17 @@ describe("TransactionFormMapper", () => {
     expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ accountId: "acc-1" }));
   });
 
+  it("never saves a row whose date doesn't fit the chosen Date format, and can still skip it", () => {
+    renderMapper({ ...formValues, dateFormat: "YYYYMMDD" });
+
+    click("Save & Next");
+    expect(mockService.addTransaction).not.toHaveBeenCalled();
+    screen.getByText(/date doesn't match the chosen Date format/);
+
+    click("Skip");
+    screen.getByText(/Row 2 of 3/);
+  });
+
   it("resumes a saved draft at its row with its decisions", () => {
     saveDraft({
       draftKey,

@@ -1,0 +1,49 @@
+import { parseDate } from "./dateFormat";
+
+const day = (year: number, month: number, date: number) => new Date(year, month - 1, date);
+
+describe("parseDate", () => {
+  it("reads the day first in DDMMYYYY", () => {
+    expect(parseDate("05/03/2025", "DDMMYYYY")).toEqual(day(2025, 3, 5));
+  });
+
+  it.each([
+    ["05-03-2025", "DDMMYYYY"],
+    ["05.03.2025", "DDMMYYYY"],
+    ["5/3/2025", "DDMMYYYY"],
+    ["05/03/2025 14:30", "DDMMYYYY"],
+    ["05/03/2025 14:30:59", "DDMMYYYY"],
+    ["03/05/2025", "MMDDYYYY"],
+    ["2025-03-05", "YYYYMMDD"],
+    ["2025/03/05", "YYYYMMDD"],
+    ["2025-03-05T14:30:00", "YYYYMMDD"],
+    ["2025-03-05T14:30:00.000Z", "YYYYMMDD"],
+    ["2025-03-05 14:30", "YYYYMMDD"],
+    ["05/03/25", "DDMMYY"],
+    [" 05/03/2025 ", "DDMMYYYY"],
+  ] as const)("reads %p as %s on 5 March 2025", (cell, format) => {
+    expect(parseDate(cell, format)).toEqual(day(2025, 3, 5));
+  });
+
+  it("uses a spreadsheet date cell as it is, whatever the format", () => {
+    expect(parseDate(new Date(2025, 2, 5, 10, 30), "MMDDYYYY")).toEqual(day(2025, 3, 5));
+  });
+
+  it("can't read an invalid date cell", () => {
+    expect(parseDate(new Date(NaN), "DDMMYYYY")).toBeNull();
+  });
+
+  it.each([
+    ["13/01/2025", "MMDDYYYY"],
+    ["05/03/25", "DDMMYYYY"],
+    ["05/03/2025", "DDMMYY"],
+    ["05/03-2025", "DDMMYYYY"],
+    ["05/03/2025 99:99", "DDMMYYYY"],
+    ["31/02/2025", "DDMMYYYY"],
+    ["2025-03-15", "DDMMYYYY"],
+    ["Coffee", "DDMMYYYY"],
+    ["", "DDMMYYYY"],
+  ] as const)("can't read %p as %s", (cell, format) => {
+    expect(parseDate(cell, format)).toBeNull();
+  });
+});

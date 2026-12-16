@@ -150,7 +150,7 @@ export default function TransactionRowCard({
                 variant="outlined"
                 color="error"
                 label="Invalid date"
-                title="No Date column was selected in Step 1, or this row's date value couldn't be read"
+                title="No Date column was selected in Step 1, or this row's date doesn't match the chosen Date format"
               />
             )}
           </Grid>
