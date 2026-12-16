@@ -2,6 +2,7 @@
 
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import {
+  isValidDate,
   Transaction,
   TransactionDefaultForm,
   TransactionType,
@@ -250,7 +251,10 @@ export default function AdminPage() {
                   <Controller
                     name="date"
                     control={control}
-                    rules={{ required: REQUIRED_FIELD_ERROR }}
+                    rules={{
+                      required: REQUIRED_FIELD_ERROR,
+                      validate: (date) => isValidDate(new Date(date)) || "Choose a valid date",
+                    }}
                     render={({ field }) => <StyledDate {...field} />}
                   />
                   <ErrorMessage

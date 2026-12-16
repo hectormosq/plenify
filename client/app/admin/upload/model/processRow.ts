@@ -1,7 +1,7 @@
-import dayjs from "dayjs";
 import { Transaction, TransactionType } from "@/app/models/transaction";
-import { DateParseFormat, isFromIndex, UploadFileConfigFormValues } from "./UploadFile";
+import { isFromIndex, UploadFileConfigFormValues } from "./UploadFile";
 import { parseAmount } from "./numberFormat";
+import { parseDate } from "./dateFormat";
 
 export function processRow(
   row: string[],
@@ -9,9 +9,6 @@ export function processRow(
 ): Transaction {
   const originalAmount =
     parseAmount(_getValue(formValues.amount, row), formValues.numberFormat || "decimalPoint") ?? NaN;
-  // TODO Read format date in form and use it here
-
-  const datejs = _getDateValue(_getValue(formValues.date, row) as string, formValues.dateFormat || "DDMMYYYY");
   const normalizedProps = {
     ...(formValues.accountId ? { accountId: formValues.accountId } : {}),
     amount: Math.abs(originalAmount),
@@ -19,8 +16,7 @@ export function processRow(
       formValues.calculatedTransactionType,
       originalAmount
     ),
-    // Use dayjs's toDate() but strip time zone by constructing a new Date from formatted string
-    date: dayjs(datejs.format()).toDate(),
+    date: parseDate(_getValue(formValues.date, row), formValues.dateFormat || "DDMMYYYY") ?? new Date(NaN),
     description: _getValue(formValues.description, row) as string,
     notes: "",
     tags: [],
@@ -34,11 +30,6 @@ function _getValue(prop: unknown, row: string[]) {
   } else {
     return prop;
   }
-}
-
-function _getDateValue(value: string, dateFormat: DateParseFormat) {
-
-  return dayjs(value, dateFormat);
 }
 
 function _getTransactionType(

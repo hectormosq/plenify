@@ -64,6 +64,10 @@ _Avoid_: Synced range, imported period
 How an uploaded file writes its amounts: which character separates the decimals and which, if any, groups the thousands (`-1.234,56` or `-1,234.56`). It belongs to the file and so to its Source, never to the user: anyone may upload a file written in another language's format. Amounts are stored as plain numbers and carry no format.
 _Avoid_: Locale (for a file), Display format (that is how the app shows amounts)
 
+**Date format**:
+How an uploaded file writes its dates: the order of day, month and year (`DDMMYYYY`, `MMDDYYYY` or `YYYYMMDD`), whatever the separator, if any, or any time after it. Like the Number format it belongs to the file, and is applied exactly: a date that doesn't fit it is never read another way. Spreadsheet cells that are already dates need none.
+_Avoid_: Date type (that is how the app stores a date)
+
 **Display format**:
 How the app shows an amount: its separators and number of decimals, taken from the user's language and region unless the user chooses another. Every amount on screen goes through it.
 _Avoid_: Number format (that is how a file writes amounts), locale

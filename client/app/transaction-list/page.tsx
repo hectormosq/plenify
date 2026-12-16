@@ -6,9 +6,11 @@ import { usePlenifyState } from "../hooks/usePlenifyState";
 import { MonthSelector } from "../components/date/MonthSelector";
 import dayjs, { Dayjs } from "dayjs";
 import classes from "../dashboard/dashboard.module.css";
+import { plenifyService } from "../services";
 
 export default function TransactionListPage() {
   const { loading, transactions, setActiveDate, activeFromDate } = usePlenifyState();
+  const transactionsWithoutValidDate = loading ? [] : plenifyService.getTransactionsWithoutValidDate();
 
   const handleSetActiveDate = (date: Dayjs) => {
     setActiveDate(date.toString());
@@ -25,6 +27,14 @@ export default function TransactionListPage() {
             onChange={handleSetActiveDate}
           />
           <TransactionList transactionList={transactions.ALL} />
+          {transactionsWithoutValidDate.length > 0 && (
+            <section>
+              <h3>
+                {transactionsWithoutValidDate.length} without a valid date, so in no month: fix their date or delete them
+              </h3>
+              <TransactionList transactionList={transactionsWithoutValidDate} />
+            </section>
+          )}
         </div>
       )}
     </>
