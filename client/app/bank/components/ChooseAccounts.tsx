@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { Button } from "@mui/material";
 import { plenifyService } from "@app/services";
-import { AccountChoice, DEFAULT_ACCOUNT_KIND, listAccounts, proposeAccounts } from "@app/services/bankIngest";
+import { AccountChoice, proposeAccounts } from "@app/services/bankIngest";
+import { DEFAULT_ACCOUNT_KIND, listAccounts } from "@app/services/accounts";
 import type { BankConnection } from "../lib/wire";
 import AccountChoiceEditor, { EditableChoice, isCompleteChoice } from "./AccountChoiceEditor";
 import classes from "../bank.module.scss";

@@ -19,6 +19,7 @@ import dayjs from "dayjs";
 import { BankSyncSummary, removeBankConnection, syncBanks } from "../bank/lib/syncBanks";
 import { isBankSyncStale, lastBankSync } from "../bank/lib/lastBankSync";
 import { applyAccountChoices, reenableSource } from "../services/bankIngest";
+import { reassignKnownLegacyAccounts } from "../services/legacyAccounts";
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Sync failed");
 
@@ -30,7 +31,8 @@ export const machine = setup({
   },
   actors: {
     setup: fromPromise(async () => {
-      return plenifyService.setup();
+      await plenifyService.setup();
+      reassignKnownLegacyAccounts(plenifyService);
     }),
     reset: fromPromise(async () => {
       return plenifyService.reset();

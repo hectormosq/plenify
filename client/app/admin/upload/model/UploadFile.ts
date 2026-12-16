@@ -15,7 +15,7 @@ export type UploadFileConfigFormValues = {
   dateFormat?: DateParseFormat;
   description: string | FromIndex
   amount: number | FromIndex
-  account: string;
+  accountId?: string;
   selectedRow: number | "";
   calculatedTransactionType: boolean;
 };

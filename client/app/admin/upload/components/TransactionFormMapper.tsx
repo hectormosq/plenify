@@ -30,9 +30,10 @@ import {
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
-import EditIcon from "@mui/icons-material/Edit";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { plenifyService } from "@/app/services";
+import { listOwnAccounts } from "@/app/services/accounts";
 
 type TransactionFormMapperProps = {
   fileRows: string[][];
@@ -58,9 +59,8 @@ export default function TransactionFormMapper(
     rowForm,
     currentItem,
     rowSummaries,
-    account,
-    setAccount,
-    applyAccount,
+    accountId,
+    chooseAccount,
     updateRowForm,
     confirmMatch,
     saveAndNext,
@@ -77,7 +77,7 @@ export default function TransactionFormMapper(
     snackState,
     closeSnack,
   } = useUploadReview(props);
-  const [isEditingAccount, setIsEditingAccount] = useState(false);
+  const accounts = useMemo(() => listOwnAccounts(plenifyService), []);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<"finish" | "discard" | null>(null);
   const [removeCreated, setRemoveCreated] = useState(false);
@@ -117,37 +117,22 @@ export default function TransactionFormMapper(
             <Box display="flex" alignItems="center" gap={1}>
               <CreditCardIcon sx={{ color: "var(--maincolor)" }} />
               <Box>
-                {isEditingAccount ? (
-                  <TextField
-                    autoFocus
-                    placeholder="e.g. Main credit card"
-                    size="small"
-                    className={classes.themedTextField}
-                    value={account}
-                    onChange={(e) => setAccount(e.target.value)}
-                    onBlur={() => {
-                      applyAccount();
-                      setIsEditingAccount(false);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                    }}
-                    title="Fixing this updates every transaction already saved in this import too"
-                  />
-                ) : (
-                  <Box display="flex" alignItems="center" gap={0.5}>
-                    <Typography variant="subtitle1" className={classes.sectionTitle} sx={{ fontWeight: 700 }}>
-                      {account || "Unlabeled account"}
-                    </Typography>
-                    <IconButton
-                      size="small"
-                      aria-label="Edit account"
-                      onClick={() => setIsEditingAccount(true)}
-                    >
-                      <EditIcon fontSize="inherit" sx={{ color: "var(--inputLabel)" }} />
-                    </IconButton>
-                  </Box>
-                )}
+                <TextField
+                  select
+                  size="small"
+                  className={classes.themedTextField}
+                  value={accountId}
+                  onChange={(e) => chooseAccount(e.target.value)}
+                  slotProps={{ select: { native: true }, htmlInput: { "aria-label": "Account" } }}
+                  title="Changing it moves every transaction already saved in this import too"
+                >
+                  {!accountId && <option value="">Choose an Account</option>}
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.name}
+                    </option>
+                  ))}
+                </TextField>
                 <Typography variant="caption" className={classes.mutedText}>
                   Statement: {fileName}
                   {fileSignature.label !== "Unlabeled import" && ` — ${fileSignature.label}`}

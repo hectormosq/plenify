@@ -10,10 +10,15 @@ import { UtilsType } from "../models/transaction";
 
 import dayjs, { Dayjs } from "dayjs";
 import { MonthSelector } from "../components/date/MonthSelector";
+import { Alert } from "@mui/material";
+import { plenifyService } from "../services";
+import { hasTransactionsWithoutAccount } from "../services/legacyAccounts";
+import { ACCOUNT_SETUP_PATH } from "../hooks/useAccountSetupGate";
 
 export default function DashboardPage() {
-  const { loading, transactions, setActiveDate, activeFromDate } =
+  const { loading, storeReady, transactions, setActiveDate, activeFromDate } =
     usePlenifyState();
+  const accountsNeedSetUp = storeReady && hasTransactionsWithoutAccount(plenifyService);
   const recentTransactions = transactions[UtilsType.ALL].slice(0, 5);
 
   const handleSetActiveDate = (date: Dayjs) => {
@@ -26,6 +31,12 @@ export default function DashboardPage() {
         <Loader />
       ) : (
         <div className={classes.dashboardContainer}>
+          {accountsNeedSetUp && (
+            <Alert severity="info" variant="outlined">
+              Some Transactions don&apos;t belong to an Account yet.{" "}
+              <Link href={`${ACCOUNT_SETUP_PATH}?next=/dashboard`}>Set up your Accounts</Link>
+            </Alert>
+          )}
           {/* TODO: Add summary chart here 
           <div className={classes.summaryContainer}>
             <p>TODO Summary Chart</p>

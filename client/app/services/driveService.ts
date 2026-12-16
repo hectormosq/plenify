@@ -1,5 +1,6 @@
 import { Value } from "tinybase";
 import { plenifyService } from "./index";
+import { restoreBackup } from "./legacyAccounts";
 
 const FILE_NAME = "plenify_backup.json.enc";
 
@@ -116,7 +117,7 @@ export class DriveService {
     const content = await response.text();
     
     // RESTORE DB
-    await plenifyService.importDb(content);
+    await restoreBackup(plenifyService, content);
     
     // Success: Update anchor timestamp to match the downloaded file
     plenifyService.setSetting("lastSyncedRemoteVersion", remoteLastUpdated);

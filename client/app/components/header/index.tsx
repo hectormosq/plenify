@@ -29,6 +29,7 @@ import {
 } from "@mui/material";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { plenifyService } from "../../services";
+import { restoreBackup } from "../../services/legacyAccounts";
 import { signIn, signOut, useSession } from "next-auth/react";
 import BankSyncIndicator from "../../bank/components/BankSyncIndicator";
 
@@ -101,7 +102,7 @@ export default function Header() {
     if (!importFile) return;
     try {
       const text = await importFile.text();
-      await plenifyService.importDb(text);
+      await restoreBackup(plenifyService, text);
       setImportDialogOpen(false);
       setImportFile(null);
 

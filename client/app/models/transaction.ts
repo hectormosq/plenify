@@ -15,7 +15,6 @@ export type TransactionByType = Record<
 >;
 export interface Transaction {
   id?: string;
-  account?: string;
   accountId?: string;
   sample?: boolean;
   transactionType: TransactionType;

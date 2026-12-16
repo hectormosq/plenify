@@ -11,11 +11,8 @@ import type {
 import { createCategorizer } from "../bank/lib/categorize";
 import { TransactionType } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
+import { AccountKind, accountName, createAccount, DEFAULT_ACCOUNT_KIND } from "./accounts";
 
-
-export const ACCOUNT_KINDS = ["Current", "Savings", "Card", "Cash", "Investment"] as const;
-export type AccountKind = (typeof ACCOUNT_KINDS)[number];
-export const DEFAULT_ACCOUNT_KIND: AccountKind = "Current";
 
 const DEMO_BANK_PROVIDER = "mock";
 const isDemoBank = (connection: BankConnection) => connection.provider === DEMO_BANK_PROVIDER;
@@ -44,9 +41,6 @@ function findLinkedSource(service: PlenifyService, bankAccount: BankConnectionAc
     (bankAccount.matchKey ? ids.find((id) => sources[id].matchKey === bankAccount.matchKey) : undefined)
   );
 }
-
-const accountName = (service: PlenifyService, accountId: string) =>
-  String(service.store.getCell(Tables.accounts, accountId, "name") ?? "");
 
 export function proposeAccounts(service: PlenifyService, connection: BankConnection): AccountProposal[] {
   return connection.accounts.map((bankAccount) => {
@@ -133,20 +127,6 @@ export function applyAccountChoices(
   });
 }
 
-export interface AccountView {
-  id: string;
-  name: string;
-  kind: AccountKind;
-}
-
-export function listAccounts(service: PlenifyService): AccountView[] {
-  return Object.entries(service.store.getTable(Tables.accounts)).map(([id, a]) => ({
-    id,
-    name: String(a.name ?? ""),
-    kind: String(a.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
-  }));
-}
-
 const sourceRow = (
   connection: BankConnection,
   bankAccount: BankConnectionAccount,
@@ -181,15 +161,7 @@ function accountForChoice(
   now: number
 ): string {
   if (choice.action === "addTo") return choice.accountId;
-  const accountId = v4();
-  service.store.setRow(Tables.accounts, accountId, {
-    name: choice.name.trim(),
-    kind: choice.kind,
-    currency: accountCurrency,
-    sample,
-    createdTs: now,
-  });
-  return accountId;
+  return createAccount(service, { name: choice.name, kind: choice.kind, currency: accountCurrency }, sample, now);
 }
 
 export function reenableSource(
@@ -331,7 +303,6 @@ export function applySync(
       const source = store.getRow(Tables.sources, sourceId);
       if (source.status !== "active") continue;
       const accountId = String(source.account);
-      const accountName = String(store.getCell(Tables.accounts, accountId, "name") ?? "");
       const sample = source.sample === true;
 
       const records = store.getTable(Tables.sourceRecords);
@@ -351,7 +322,7 @@ export function applySync(
           store.setPartialRow(Tables.sourceRecords, recordId, raw);
           continue;
         }
-        const transactionId = createTransaction(service, row, { accountId, accountName, sample }, categorize);
+        const transactionId = createTransaction(service, row, { accountId, sample }, categorize);
         const newRecordId = v4();
         store.setRow(Tables.sourceRecords, newRecordId, {
           source: sourceId,
@@ -389,7 +360,7 @@ const rawFields = (row: BankEntry) => ({
 function createTransaction(
   service: PlenifyService,
   row: BankEntry,
-  { accountId, accountName, sample }: { accountId: string; accountName: string; sample: boolean },
+  { accountId, sample }: { accountId: string; sample: boolean },
   categorize: (text: string) => string
 ): string {
   const transactionId = v4();
@@ -397,7 +368,6 @@ function createTransaction(
   service.addTransaction({
     id: transactionId,
     accountId,
-    account: accountName,
     sample,
     transactionType: row.amount < 0 ? TransactionType.EXPENSE : TransactionType.INCOME,
     date: localMidnight(row.bookingDate),

@@ -15,7 +15,7 @@ export function processRow(
 
   const datejs = _getDateValue(_getValue(formValues.date, row) as string, formValues.dateFormat || "DDMMYYYY");
   const normalizedProps = {
-    account: _getValue(formValues.account, row) as string,
+    ...(formValues.accountId ? { accountId: formValues.accountId } : {}),
     amount: Math.abs(originalAmount),
     transactionType: _getTransactionType(
       formValues.calculatedTransactionType,

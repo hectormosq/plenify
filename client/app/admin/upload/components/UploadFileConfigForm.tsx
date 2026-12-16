@@ -30,7 +30,6 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
     useForm<UploadFileConfigFormValues>({
       defaultValues: {
         selectedRow: "",
-        account: "",
         calculatedTransactionType: true,
         dateFormat: "DDMMYYYY",
       },
@@ -225,29 +224,6 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
             <ErrorMessage
               errors={formState.errors}
               name="selectedRow"
-              render={(error) => (
-                <div className="form__error">{error.message}</div>
-              )}
-            />
-          </div>
-          <div className={classes.form__item}>
-            <label>Account</label>
-            <Controller
-              name="account"
-              control={control}
-              render={({ field }) => (
-                <TextField
-                  className={classes.form__input}
-                  {...field}
-                  onChange={(e) => {
-                    field.onChange(e.target.value);
-                  }}
-                />
-              )}
-            />
-            <ErrorMessage
-              errors={formState.errors}
-              name="account"
               render={(error) => (
                 <div className="form__error">{error.message}</div>
               )}

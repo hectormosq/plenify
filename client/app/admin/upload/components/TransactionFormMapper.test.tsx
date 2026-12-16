@@ -9,7 +9,7 @@ const mockService = {
   getTransactionByProps: jest.fn(),
   addTransaction: jest.fn(),
   updateTransaction: jest.fn(),
-  updateTransactionAccount: jest.fn(),
+  moveTransactionToAccount: jest.fn(),
   deleteTransaction: jest.fn(),
 };
 
@@ -17,6 +17,17 @@ jest.mock("@/app/services", () => ({
   get plenifyService() {
     return mockService;
   },
+}));
+
+const ownAccounts = [
+  { id: "acc-1", name: "Checking", kind: "Current", currency: "EUR", sample: false },
+  { id: "acc-2", name: "My Bank", kind: "Current", currency: "EUR", sample: false },
+];
+
+jest.mock("@/app/services/accounts", () => ({
+  listOwnAccounts: () => ownAccounts,
+  accountName: (_service: unknown, accountId: string) =>
+    ownAccounts.find((account) => account.id === accountId)?.name ?? "",
 }));
 
 jest.mock("next/navigation", () => ({
@@ -59,7 +70,7 @@ const formValues: UploadFileConfigFormValues = {
   dateFormat: "DDMMYYYY",
   description: { fromIndex: 1 },
   amount: { fromIndex: 2 },
-  account: "",
+  accountId: "acc-1",
   selectedRow: 1,
   calculatedTransactionType: true,
 };
@@ -69,7 +80,7 @@ const draftKey = computeDraftKey(fileSignature, fileRows);
 
 const existingMatch = {
   id: "existing-1",
-  account: "Old account",
+  accountId: "acc-1",
   transactionType: TransactionType.EXPENSE,
   date: new Date(2026, 8, 1),
   description: "Existing shop entry",
@@ -78,11 +89,11 @@ const existingMatch = {
   tags: ["cat-existing"],
 };
 
-function renderMapper() {
+function renderMapper(values: UploadFileConfigFormValues = formValues) {
   return render(
     <TransactionFormMapper
       fileRows={fileRows}
-      formValues={formValues}
+      formValues={values}
       maxLength={3}
       fileName="statement.csv"
       fileSignature={fileSignature}
@@ -104,7 +115,7 @@ describe("TransactionFormMapper", () => {
     jest.clearAllMocks();
     let created = 0;
     mockService.getTransactionByProps.mockReturnValue({ ALL: [] });
-    mockService.updateTransactionAccount.mockReturnValue(true);
+    mockService.moveTransactionToAccount.mockReturnValue(true);
     mockService.addTransaction.mockImplementation(() => {
       created += 1;
       return { [`new-${created}`]: {} };
@@ -283,71 +294,62 @@ describe("TransactionFormMapper", () => {
     expect(loadDraft(draftKey)?.rowStates[0]?.linked).toBe(false);
   });
 
-  function renameAccount(value: string) {
-    click("Edit account");
-    const input = screen.getByPlaceholderText("e.g. Main credit card");
-    fireEvent.change(input, { target: { value } });
-    fireEvent.blur(input);
+  function chooseAccount(accountId: string) {
+    fireEvent.change(screen.getByLabelText("Account"), { target: { value: accountId } });
   }
 
-  it("applies an account rename to transactions already saved, changing only the account", () => {
+  it("moves transactions already saved to the chosen Account, changing only the Account", () => {
     renderMapper();
     click("Save & Next");
 
-    renameAccount("My Bank");
+    chooseAccount("acc-2");
 
-    expect(mockService.updateTransactionAccount).toHaveBeenCalledTimes(1);
-    expect(mockService.updateTransactionAccount).toHaveBeenCalledWith("new-1", "My Bank");
+    expect(mockService.moveTransactionToAccount).toHaveBeenCalledTimes(1);
+    expect(mockService.moveTransactionToAccount).toHaveBeenCalledWith("new-1", "acc-2");
     expect(mockService.updateTransaction).not.toHaveBeenCalled();
-    screen.getByText("Updated account for 1 already-saved transaction");
-    expect(loadDraft(draftKey)?.formValues.account).toBe("My Bank");
+    screen.getByText("Moved 1 already-saved transaction to the chosen Account");
+    expect(loadDraft(draftKey)?.formValues.accountId).toBe("acc-2");
   });
 
-  it("applies an account rename to a linked transaction without rewriting it", () => {
+  it("moves a linked transaction to the chosen Account without rewriting it", () => {
     withMatches();
     renderMapper();
     click("This is the same transaction");
     click("Save & Next");
     mockService.updateTransaction.mockClear();
 
-    renameAccount("My Bank");
+    chooseAccount("acc-2");
 
-    expect(mockService.updateTransactionAccount).toHaveBeenCalledWith("existing-1", "My Bank");
+    expect(mockService.moveTransactionToAccount).toHaveBeenCalledWith("existing-1", "acc-2");
     expect(mockService.updateTransaction).not.toHaveBeenCalled();
   });
 
-  it("shows the error and retries on the next blur when the account rename fails", () => {
+  it("shows the error and keeps the previous Account when moving saved transactions fails", () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
     renderMapper();
     click("Save & Next");
-    mockService.updateTransactionAccount.mockImplementationOnce(() => {
+    mockService.moveTransactionToAccount.mockImplementationOnce(() => {
       throw new Error("store unavailable");
     });
 
-    renameAccount("My Bank");
-    screen.getByText(
-      "Could not update the account on saved transactions: store unavailable"
-    );
-    expect(loadDraft(draftKey)?.formValues.account).toBe("");
+    chooseAccount("acc-2");
+    screen.getByText("Could not move saved transactions to that Account: store unavailable");
+    expect((screen.getByLabelText("Account") as HTMLSelectElement).value).toBe("acc-1");
 
-    click("Edit account");
-    fireEvent.blur(screen.getByPlaceholderText("e.g. Main credit card"));
-    expect(mockService.updateTransactionAccount).toHaveBeenCalledTimes(2);
-    expect(loadDraft(draftKey)?.formValues.account).toBe("My Bank");
+    chooseAccount("acc-2");
+    expect(mockService.moveTransactionToAccount).toHaveBeenCalledTimes(2);
+    expect(loadDraft(draftKey)?.formValues.accountId).toBe("acc-2");
     consoleError.mockRestore();
   });
 
-  it("keeps unsaved notes and categories while the account is edited", () => {
+  it("keeps unsaved notes and categories while the Account is changed", () => {
     renderMapper();
     fireEvent.change(screen.getByPlaceholderText("Add notes..."), {
       target: { value: "unsaved note" },
     });
     click("add category");
 
-    click("Edit account");
-    const input = screen.getByPlaceholderText("e.g. Main credit card");
-    fireEvent.change(input, { target: { value: "My Bank" } });
-    fireEvent.blur(input);
+    chooseAccount("acc-2");
 
     expect(
       (screen.getByPlaceholderText("Add notes...") as HTMLInputElement).value
@@ -355,11 +357,23 @@ describe("TransactionFormMapper", () => {
     click("Save & Next");
     expect(mockService.addTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
-        account: "My Bank",
+        accountId: "acc-2",
         notes: "unsaved note",
         tags: ["cat-added"],
       })
     );
+  });
+
+  it("asks for an Account before saving a draft started without one", () => {
+    renderMapper({ ...formValues, accountId: undefined });
+
+    click("Save & Next");
+    expect(mockService.addTransaction).not.toHaveBeenCalled();
+    screen.getByText("Choose the Account for this import before saving");
+
+    chooseAccount("acc-1");
+    click("Save & Next");
+    expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ accountId: "acc-1" }));
   });
 
   it("resumes a saved draft at its row with its decisions", () => {
