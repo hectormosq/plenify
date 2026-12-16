@@ -151,6 +151,15 @@ export default class PlenifyService {
       {},
     ]);
     await this.persister.startAutoSave();
+    this.storeDefaultCategory();
+  }
+
+  private storeDefaultCategory() {
+    const store = this.persister.getStore();
+    const id = this.defaultCategoryId;
+    if (!id || !this.categoryList[id] || store.hasRow(Tables.categories, id)) return;
+    const { name, color } = this.categoryList[id];
+    store.setRow(Tables.categories, id, { name, color });
   }
 
   async resetCategories() {
@@ -433,6 +442,7 @@ export default class PlenifyService {
     this._validateSchema(data);
 
     this.persister.getStore().setJson(json);
+    this.storeDefaultCategory();
     // Ensure persistence
     await this.persister.save();
   }

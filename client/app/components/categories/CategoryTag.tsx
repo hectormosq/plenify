@@ -9,12 +9,8 @@ export default function CategoryTag(props: {
 }) {
   const { categories } = usePlenifyState();
   const { id, handleDeleteCategory } = props;
-  let categoryObj;
-  if (id === DIFF_CATEGORY) {
-    categoryObj = categories[plenifyService.defaultCategoryId!];
-  } else {
-    categoryObj = categories && categories[id];
-  }
+  const defaultCategory = categories[plenifyService.defaultCategoryId!];
+  const categoryObj = (id !== DIFF_CATEGORY && categories[id]) || defaultCategory;
   const conditionalOnDelete = () => {
     if (handleDeleteCategory) {
       return {
