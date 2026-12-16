@@ -8,6 +8,10 @@ const formatNames: Record<NumberFormat, string> = {
   decimalPoint: "decimal point (1,234.56)",
 };
 
+const textOnDarkCard = "#ddd6cb";
+
+const readableAlert = { color: textOnDarkCard, textTransform: "none" };
+
 const allFormats: NumberFormat[] = ["decimalComma", "decimalPoint"];
 
 type Props = {
@@ -33,7 +37,18 @@ function ReadingChoice({
       sx={{ mt: 1 }}
     >
       {readings.map(({ format, label }) => (
-        <ToggleButton key={format} value={format} sx={{ fontSize: "1.1rem", textTransform: "none", px: 3 }}>
+        <ToggleButton
+          key={format}
+          value={format}
+          sx={{
+            fontSize: "1.1rem",
+            textTransform: "none",
+            px: 3,
+            color: textOnDarkCard,
+            borderColor: "rgba(221, 214, 203, 0.5)",
+            "&.Mui-selected, &.Mui-selected:hover": { color: "#fff", backgroundColor: "rgba(255, 255, 255, 0.2)" },
+          }}
+        >
           {label}
         </ToggleButton>
       ))}
@@ -51,9 +66,10 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
       <Alert
         severity="success"
         variant="outlined"
+        sx={readableAlert}
         action={
           !isChanging && (
-            <Button color="inherit" size="small" onClick={() => setIsChanging(true)}>
+            <Button color="inherit" size="small" sx={{ textTransform: "none" }} onClick={() => setIsChanging(true)}>
               Change
             </Button>
           )
@@ -84,8 +100,9 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
 
   if (detection.kind === "ambiguous") {
     return (
-      <Alert severity="warning" variant="outlined">
-        <Typography>
+      <Alert severity="warning" variant="outlined"
+        sx={readableAlert}>
+        <Typography component="div">
           Your file says <code>{detection.sample}</code>. Which amount is it?
         </Typography>
         <ReadingChoice
@@ -101,8 +118,9 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
   }
 
   return (
-    <Alert severity="error" variant="outlined">
-      <Typography>
+    <Alert severity="error" variant="outlined"
+        sx={readableAlert}>
+      <Typography component="div">
         This file writes amounts in two ways: <code>{detection.decimalCommaExample}</code> and{" "}
         <code>{detection.decimalPointExample}</code>. Choose how to read them; the rows written the other way will be
         marked invalid.
