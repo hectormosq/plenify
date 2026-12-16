@@ -19,6 +19,8 @@ import {
   dateParseOptions,
   FromIndex,
 } from "../model/UploadFile";
+import { browserNumberFormat, detectNumberFormat } from "../model/numberFormat";
+import NumberFormatPrompt from "./NumberFormatPrompt";
 
 export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
   const { maxLength, onFormChange, rows } = props;
@@ -32,12 +34,34 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
         selectedRow: "",
         calculatedTransactionType: true,
         dateFormat: "DDMMYYYY",
+        numberFormat: "",
       },
     });
 
   const watchedData = useWatch({
     control,
   });
+
+  const amountColumn = isFromIndex(watchedData.amount) ? watchedData.amount.fromIndex : undefined;
+  const firstDataRow = watchedData.selectedRow;
+
+  const numberFormatDetection = useMemo(
+    () =>
+      amountColumn === undefined || firstDataRow === "" || firstDataRow === undefined
+        ? detectNumberFormat([])
+        : detectNumberFormat(rows.slice(firstDataRow).map((row) => row[amountColumn])),
+    [rows, amountColumn, firstDataRow]
+  );
+
+  useEffect(() => {
+    const format =
+      numberFormatDetection.kind === "detected"
+        ? numberFormatDetection.format
+        : numberFormatDetection.kind === "nothingToDetect"
+          ? browserNumberFormat()
+          : "";
+    setValue("numberFormat", format, { shouldValidate: true });
+  }, [numberFormatDetection, setValue]);
 
   const toggleSelectedRow = (index: number) => {
     let selection: "" | number;
@@ -242,6 +266,18 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
             />
           </div>
         </div>
+        <Controller
+          name="numberFormat"
+          control={control}
+          rules={{ required: true }}
+          render={({ field }) => (
+            <NumberFormatPrompt
+              detection={numberFormatDetection}
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
+        />
         <div>
           <div className={classes.previewContainer}>
             <table className={classes.table}>
