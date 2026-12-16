@@ -1003,4 +1003,14 @@ describe("Sync into a store whose Categories lack the Default category", () => {
 
     expect(service.getCategories()[tag]).toEqual(serverCategories.c_default);
   });
+
+  it("stores the Default category of an unmatched Transaction when it was removed after setup", async () => {
+    const service = new PlenifyService();
+    await service.setup();
+    service.store.delRow("categories", "c_default");
+
+    const [tag] = unmatchedTransactionAfterSync(service).tags;
+
+    expect(service.getCategories()[tag]).toEqual(serverCategories.c_default);
+  });
 });
