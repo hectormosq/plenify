@@ -175,9 +175,15 @@ export default class PlenifyService {
       throw new Error("Transaction ID is required for update");
     }
     const transactionId = transaction.id as string;
+    const storedNotes = this.store.getCell(Tables.transactions, transactionId, "notes");
+    const storedCreatedTs = this.store.getCell(Tables.transactions, transactionId, "createdTs");
 
     this.deleteTransactionCategories(transactionId);
-    return this.addTransaction(transaction);
+    return this.addTransaction({
+      ...transaction,
+      notes: transaction.notes ?? (typeof storedNotes === "string" ? storedNotes : undefined),
+      createdTs: transaction.createdTs ?? (typeof storedCreatedTs === "number" ? storedCreatedTs : undefined),
+    });
   }
 
   moveTransactionToAccount(transactionId: string, accountId: string) {

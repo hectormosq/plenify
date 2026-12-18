@@ -138,3 +138,31 @@ describe("Transactions with missing cells in a month", () => {
     expect(ALL.map((t) => t.id).sort()).toEqual(["t1", "unknownType"]);
   });
 });
+
+describe("Editing a Transaction", () => {
+  it("keeps its notes and creation time when the edit leaves them out", async () => {
+    const service = new PlenifyService();
+    const withNotes = { ...originalTables.transactions.t1, accountId: "a1", notes: "Split with a friend" };
+    await service.importDb(backupOf({ ...originalTables, transactions: { t1: withNotes } }));
+
+    service.updateTransaction({
+      id: "t1",
+      accountId: "a1",
+      transactionType: TransactionType.EXPENSE,
+      date: new Date(withNotes.date),
+      description: "Weekly groceries",
+      amount: 50,
+      tags: ["c1"],
+    });
+
+    const [tables] = JSON.parse(service.exportDb());
+    expect(tables.transactions.t1).toEqual(
+      expect.objectContaining({
+        description: "Weekly groceries",
+        amount: 50,
+        notes: "Split with a friend",
+        createdTs: withNotes.createdTs,
+      })
+    );
+  });
+});
