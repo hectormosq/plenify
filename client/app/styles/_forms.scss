@@ -1,3 +1,5 @@
+@use "inputs";
+
 .form {
   display: flex;
   flex: 1;
@@ -32,15 +34,7 @@
   & input,
   textarea,
   &__input {
-    display: block;
-    width: 100%;
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    border: 1px solid var(--border);
-    background: var(--inputBackground);
-    font-size: 1.25rem;
-    font-family: "Montserrat", sans-serif;
-    color: #ddd6cb;
+    @include inputs.field;
   }
 
   /* Hide elements with the hidden attribute */

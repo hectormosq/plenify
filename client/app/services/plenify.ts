@@ -236,7 +236,6 @@ export default class PlenifyService {
       notes,
       amount,
       transactionType,
-      currency = "EUR",
       tags,
       createdTs = new Date().getTime()
     } = transaction;
@@ -246,6 +245,10 @@ export default class PlenifyService {
     const transactionId = transaction.id ?? v4();
     const accountId =
       transaction.accountId ?? this.store.getCell(Tables.transactions, transactionId, "accountId");
+    const currency =
+      transaction.currency ??
+      (accountId ? this.store.getCell(Tables.accounts, String(accountId), "currency") : undefined) ??
+      DEFAULT_CURRENCY;
     const sample =
       transaction.sample ?? this.store.getCell(Tables.transactions, transactionId, "sample") === true;
     const legacyAccount = accountId ? undefined : this.store.getCell(Tables.transactions, transactionId, "account");

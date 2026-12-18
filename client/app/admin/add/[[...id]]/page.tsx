@@ -24,8 +24,8 @@ import {
 } from "@mui/material";
 import { useForm, Controller, SubmitHandler } from "react-hook-form";
 import { currency, DEFAULT_CURRENCY } from "@app/models/currencies";
-import { useEffect, useMemo, useState } from "react";
-import AccountPicker from "@app/components/accounts/AccountPicker";
+import { useEffect, useMemo, useRef, useState } from "react";
+import AccountSelect from "@app/components/accounts/AccountSelect";
 import { useAccountTarget } from "@app/hooks/useAccountTarget";
 import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
@@ -60,6 +60,7 @@ export default function AdminPage() {
     resolveAccountId,
   } = useAccountTarget(accountsSetUp, DEFAULT_CURRENCY, currentTransaction?.accountId);
   const [accountError, setAccountError] = useState("");
+  const saved = useRef(false);
 
   const defaultTransaction = useMemo<TransactionDefaultForm>(
     () => ({
@@ -90,7 +91,8 @@ export default function AdminPage() {
   }, [transactionId, selectTransaction, idle]);
 
   useEffect(() => {
-    if (formState.isSubmitSuccessful) {
+    if (formState.isSubmitSuccessful && saved.current) {
+      saved.current = false;
       reset(defaultTransaction);
     }
   }, [formState.isSubmitSuccessful, reset, defaultTransaction]);
@@ -113,8 +115,9 @@ export default function AdminPage() {
 
   const onSubmit: SubmitHandler<Transaction> = (data) => {
     const accountId = resolveAccountId();
-    setAccountError(accountId ? "" : "Choose an Account");
+    setAccountError(accountId ? "" : accountTarget?.action === "create" ? "Name the new Account" : "Choose an Account");
     if (!accountId) return;
+    saved.current = true;
     if (transactionId) {
       updateTransaction({
         id: transactionId,
@@ -210,14 +213,21 @@ export default function AdminPage() {
                 <div className={classes.form__item}>
                   <label htmlFor="account">Account</label>
                   {accountTarget && (
-                    <AccountPicker
+                    <AccountSelect
+                      id="account"
                       value={accountTarget}
-                      onChange={setAccountTarget}
+                      onChange={(target) => {
+                        setAccountTarget(target);
+                        setAccountError("");
+                      }}
                       accounts={accounts}
-                      suggestedCurrency={DEFAULT_CURRENCY}
+                      newAccountCurrency={transactionId ? undefined : DEFAULT_CURRENCY}
+                      error={accountTarget.action === "create" ? accountError : ""}
                     />
                   )}
-                  {accountError && <div className="form__error">{accountError}</div>}
+                  {accountError && accountTarget?.action !== "create" && (
+                    <div className="form__error">{accountError}</div>
+                  )}
                 </div>
                 <div className={classes.form__item}>
                   <label htmlFor="amount">Amount</label>
