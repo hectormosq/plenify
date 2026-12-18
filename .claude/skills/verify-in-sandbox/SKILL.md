@@ -18,6 +18,7 @@ Drive http://localhost:3001 with the Playwright MCP browser. Its profile keeps s
 
 - Write one check per acceptance criterion of the change: the action, and what should be seen.
 - Connecting a bank: pick a Demo bank; the mock sends the browser straight back through `/bank/callback`.
+- A check that touches the UI passes only when it holds in both color schemes: switch with `browser_emulate_media` (`colorScheme` dark, then light); the browser starts in light.
 - Read the console after each check; a 404 on `favicon.ico` is noise.
 - Done when every check has an observed result, pass or fail.
 
