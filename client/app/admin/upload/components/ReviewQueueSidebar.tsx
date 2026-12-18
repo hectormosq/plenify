@@ -215,6 +215,7 @@ function ReviewQueueSidebar({
               date={row.date}
               tags={row.tags}
               status={row.index === activeIndex ? "active" : decision}
+              alreadyUploaded={alreadyUploaded.has(row.index) && !rowStates[row.index]}
               onSelect={onSelect}
             />
           ))

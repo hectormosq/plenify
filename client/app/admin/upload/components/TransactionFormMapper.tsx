@@ -34,6 +34,7 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useMemo, useState } from "react";
 import { plenifyService } from "@/app/services";
 import { listOwnAccounts } from "@/app/services/accounts";
+import Notice from "@/app/components/Notice/Notice";
 
 type TransactionFormMapperProps = {
   fileRows: string[][];
@@ -170,14 +171,14 @@ export default function TransactionFormMapper(
         </Box>
 
         {nothingNew ? (
-          <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
+          <Notice tone="info" className={classes.notice}>
             Nothing new: every row in this file was already uploaded into this Account.
-          </Alert>
+          </Notice>
         ) : (
           currentRowAlreadyUploaded && (
-            <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
+            <Notice tone="info" className={classes.notice}>
               This row was already uploaded into this Account, so it isn&apos;t saved again.
-            </Alert>
+            </Notice>
           )
         )}
 
@@ -237,9 +238,19 @@ export default function TransactionFormMapper(
           <Button variant="outlined" onClick={() => afterCommit(skipAndNext())}>
             {createdId ? "Remove & skip" : "Skip"}
           </Button>
-          <Button variant="contained" onClick={() => afterCommit(saveAndNext())}>
-            {hasUnlinkedMatches && !createdId ? "Save as new & Next" : "Save & Next"}
-          </Button>
+          {nothingNew ? (
+            <Button variant="contained" onClick={() => openDialog("finish")}>
+              Finish import
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              disabled={currentRowAlreadyUploaded}
+              onClick={() => afterCommit(saveAndNext())}
+            >
+              {hasUnlinkedMatches && !createdId ? "Save as new & Next" : "Save & Next"}
+            </Button>
+          )}
         </Box>
 
         <Dialog open={dialog === "finish"} onClose={() => setDialog(null)}>
