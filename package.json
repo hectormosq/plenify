@@ -11,11 +11,15 @@
     "node": ">=18.18.0"
   },
   "scripts": {
-    "test": "concurrently -n \"client\" -c \"bgMagenta\" \"npm run test:client\" ",
+    "test": "npm run test:client && npm run test:server",
     "test:server": "cd server && npm test",
     "test:client": "cd client && npm test",
     "lint": "concurrently -n \"client,server\" -c \"bgMagenta\" \"npm run lint:client\" ",
-    "typecheck": "npm run typecheck --prefix client",
+    "typecheck": "npm run typecheck:client && npm run typecheck:server",
+    "typecheck:client": "cd client && npm run typecheck",
+    "typecheck:server": "cd server && npm run typecheck",
+    "build:client": "cd client && npm run build",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build:client",
     "lint:server": "cd server && npm run lint",
     "lint:client": "cd client && npm run lint",
     "dev": "run-script-os",
