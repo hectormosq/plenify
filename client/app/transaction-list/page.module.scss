@@ -1,0 +1,53 @@
+.page {
+  color: var(--foreground);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  :global(.MuiInputBase-root),
+  :global(.MuiSelect-icon),
+  :global(.MuiInputLabel-root),
+  :global(.MuiCheckbox-root),
+  :global(.MuiChip-root) {
+    color: inherit;
+  }
+
+  :global(.MuiInputLabel-root.Mui-focused) {
+    color: var(--maincolor);
+  }
+
+  :global(.MuiCheckbox-root.Mui-checked),
+  :global(.MuiCheckbox-root.MuiCheckbox-indeterminate) {
+    color: var(--maincolor);
+  }
+
+  :global(.MuiOutlinedInput-notchedOutline),
+  :global(.MuiChip-outlined) {
+    border-color: currentColor;
+  }
+
+  :global(.MuiOutlinedInput-notchedOutline) {
+    opacity: 0.5;
+  }
+
+  :global(.MuiOutlinedInput-root:hover:not(.Mui-focused) .MuiOutlinedInput-notchedOutline) {
+    opacity: 0.9;
+  }
+
+  :global(.MuiButton-root.Mui-disabled) {
+    color: var(--foreground);
+    border-color: var(--border);
+    opacity: 0.45;
+  }
+
+  :global(.Mui-focused .MuiOutlinedInput-notchedOutline) {
+    border-color: var(--maincolor);
+    opacity: 1;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(input[type="date"]::-webkit-calendar-picker-indicator) {
+      filter: invert(1);
+    }
+  }
+}

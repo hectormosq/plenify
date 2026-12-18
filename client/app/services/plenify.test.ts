@@ -106,33 +106,35 @@ describe("PlenifyService backup restore", () => {
   });
 });
 
-describe("Transactions without a valid date", () => {
-  it("lists those saved with an invalid date or none, so they can be fixed or deleted", async () => {
+describe("Transactions with missing cells in a month", () => {
+  const validRow = { ...originalTables.transactions.t1, accountId: "a1", transactionType: TransactionType.EXPENSE };
+
+  it("builds a Transaction missing its amount, description, currency and type without throwing", async () => {
+    const service = new PlenifyService();
+    await service.importDb(
+      backupOf({ ...originalTables, transactions: { t1: validRow, bare: { date: validRow.date, accountId: "a1" } } })
+    );
+
+    const { ALL } = service.getTransactionsByRangeDate("2025-11-01T00:00:00", "2025-12-31T23:59:59");
+
+    expect(ALL.find((t) => t.id === "bare")).toEqual(
+      expect.objectContaining({ description: "", amount: NaN, currency: "EUR", transactionType: "" })
+    );
+  });
+
+  it("keeps a Transaction of unknown type out of Income and Expense in a month", async () => {
     const service = new PlenifyService();
     await service.importDb(
       backupOf({
         ...originalTables,
-        transactions: {
-          t1: { ...originalTables.transactions.t1, accountId: "a1", transactionType: TransactionType.EXPENSE },
-          undated: {
-            ...originalTables.transactions.t1,
-            accountId: "a1",
-            transactionType: TransactionType.EXPENSE,
-            date: undefined,
-            description: "Lunch",
-          },
-        },
+        transactions: { t1: validRow, unknownType: { ...validRow, transactionType: "expense" } },
       })
     );
-    service.addTransaction({
-      accountId: "a1",
-      date: new Date(NaN),
-      description: "Coffee",
-      amount: 3,
-      transactionType: TransactionType.EXPENSE,
-      tags: ["c1"],
-    });
 
-    expect(service.getTransactionsWithoutValidDate().map((t) => t.description).sort()).toEqual(["Coffee", "Lunch"]);
+    const { EXPENSE, INCOME, ALL } = service.getTransactionsByRangeDate("2025-11-01T00:00:00", "2025-12-31T23:59:59");
+
+    expect(EXPENSE.map((t) => t.id)).toEqual(["t1"]);
+    expect(INCOME).toEqual([]);
+    expect(ALL.map((t) => t.id).sort()).toEqual(["t1", "unknownType"]);
   });
 });

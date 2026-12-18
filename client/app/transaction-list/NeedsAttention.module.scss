@@ -1,0 +1,85 @@
+.section {
+  margin-top: 24px;
+}
+
+.filters,
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.bulk {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--componentRadius);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
+  }
+}
+
+.amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem {
+  margin: 2px 4px 2px 0;
+  color: var(--errorColor);
+  border-color: var(--errorColor);
+}
+
+.record {
+  padding: 8px 0;
+  font-size: 12px;
+
+  table {
+    border-collapse: collapse;
+    font-family: monospace;
+  }
+
+  th,
+  td {
+    padding: 2px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+
+  th {
+    font-weight: normal;
+    opacity: 0.7;
+    white-space: nowrap;
+  }
+}
+
+.hints {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--errorColor);
+  font-weight: 600;
+}
+
+.missing {
+  color: var(--errorColor);
+  font-weight: 600;
+}
+
+.muted {
+  font-size: 13px;
+  opacity: 0.7;
+  margin: 8px 0;
+}

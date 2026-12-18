@@ -82,6 +82,14 @@
   display: none;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
 .preview {
   max-height: 55vh;
   overflow-y: auto;

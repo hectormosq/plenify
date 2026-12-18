@@ -18,6 +18,7 @@ import {
   TransactionByType,
   TransactionType,
   UtilsType,
+  isTransactionType,
 } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
@@ -327,16 +328,15 @@ export default class PlenifyService {
     const transactionCategoriesGrouped = this._getTransactionCategories();
 
     Object.entries(transactions).forEach(([id, transaction]) => {
-      const transactionType =
-        transaction.transactionType.valueOf() as TransactionType;
-
       const currentTransaction = this._buildTransactionFromRow(
         id,
         transaction,
         transactionCategoriesGrouped
       );
 
-      transactionByType[transactionType].push(currentTransaction);
+      if (isTransactionType(currentTransaction.transactionType)) {
+        transactionByType[currentTransaction.transactionType].push(currentTransaction);
+      }
       transactionByType[UtilsType.ALL].push(currentTransaction);
     });
 
@@ -377,14 +377,6 @@ export default class PlenifyService {
 
     const transactions = queries.getResultTable("transactionsByDateRange");
     return this._formatTransactionByType(transactions);
-  }
-
-  getTransactionsWithoutValidDate(): Transaction[] {
-    const transactions = this.persister.getStore().getTable(Tables.transactions);
-    const undated = Object.fromEntries(
-      Object.entries(transactions).filter(([, row]) => !(typeof row.date === "number" && Number.isFinite(row.date)))
-    );
-    return this._formatTransactionByType(undated)[UtilsType.ALL];
   }
 
   getCategories(): Categories {
@@ -517,12 +509,12 @@ export default class PlenifyService {
       id,
       ...(transaction.accountId ? { accountId: transaction.accountId.toString() } : {}),
       date: new Date(typeof transaction.date === "number" ? transaction.date : NaN),
-      description: transaction.description.toString(),
+      description: String(transaction.description ?? ""),
       notes: transaction.notes?.toString() || "",
-      amount: transaction.amount.valueOf() as number,
-      currency: transaction.currency.toString() as currency,
+      amount: typeof transaction.amount === "number" ? transaction.amount : NaN,
+      currency: String(transaction.currency || DEFAULT_CURRENCY) as currency,
       tags: transactionCategoriesGrouped[id],
-      transactionType: transaction.transactionType.valueOf() as TransactionType,
+      transactionType: String(transaction.transactionType ?? "") as TransactionType,
     };
   }
 
