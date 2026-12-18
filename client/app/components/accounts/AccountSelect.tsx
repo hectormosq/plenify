@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { InputBase, MenuItem, Select } from "@mui/material";
 import { AccountTarget, AccountView, DEFAULT_ACCOUNT_KIND } from "@app/services/accounts";
 import classes from "./AccountSelect.module.scss";
 
@@ -18,6 +19,9 @@ interface Props {
 export default function AccountSelect({ value, onChange, accounts, newAccountCurrency, error, id }: Props) {
   const nameRef = useRef<HTMLInputElement>(null);
   const creating = value.action === "create";
+  const focusNameWhileCreating = () => {
+    if (creating) nameRef.current?.focus();
+  };
 
   useEffect(() => {
     if (creating) nameRef.current?.focus();
@@ -38,21 +42,22 @@ export default function AccountSelect({ value, onChange, accounts, newAccountCur
 
   return (
     <div className={classes.accountSelect}>
-      <select
+      <Select
         id={id}
-        className={classes.field}
-        aria-label="Account"
         value={selected}
         onChange={(event) => pick(event.target.value)}
+        input={<InputBase className={classes.selectBox} />}
+        classes={{ select: classes.selectValue, icon: classes.selectIcon }}
+        inputProps={{ "aria-label": "Account" }}
+        MenuProps={{ disableRestoreFocus: true, slotProps: { transition: { onExited: focusNameWhileCreating } } }}
       >
-        {selected === "" && <option value="" disabled />}
-        {accounts.map((account) => (
-          <option key={account.id} value={account.id}>
+        {accounts.map((account, index) => (
+          <MenuItem key={account.id} value={account.id} divider={!!newAccountCurrency && index === accounts.length - 1}>
             {account.name}
-          </option>
+          </MenuItem>
         ))}
-        {newAccountCurrency && <option value={NEW_ACCOUNT}>New Account…</option>}
-      </select>
+        {newAccountCurrency && <MenuItem value={NEW_ACCOUNT}>New Account…</MenuItem>}
+      </Select>
       {value.action === "create" && (
         <>
           <input

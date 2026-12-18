@@ -22,14 +22,13 @@ function Harness({ initial, newAccountCurrency, offered = accounts }: { initial:
 }
 
 const accountSelect = () => screen.getByRole("combobox", { name: "Account" });
-const options = () =>
-  within(accountSelect())
+const options = () => {
+  fireEvent.mouseDown(accountSelect());
+  return within(screen.getByRole("listbox"))
     .getAllByRole("option")
     .map((option) => option.textContent);
-const choose = (name: string) =>
-  fireEvent.change(accountSelect(), {
-    target: { value: within(accountSelect()).getByRole<HTMLOptionElement>("option", { name }).value },
-  });
+};
+const choose = (name: string) => fireEvent.click(screen.getByRole("option", { name }));
 
 describe("AccountSelect", () => {
   it("offers the Accounts and a last New Account… when adding, and asks only for a name", () => {
@@ -47,7 +46,7 @@ describe("AccountSelect", () => {
   it("offers no way to create an Account when editing", () => {
     render(<Harness initial={{ action: "addTo", accountId: "main" }} />);
 
-    expect(accountSelect()).toHaveDisplayValue("Main account");
+    expect(accountSelect()).toHaveTextContent("Main account");
     expect(options()).toEqual(["Main account", "Savings"]);
     choose("Savings");
     expect(chosen).toEqual({ action: "addTo", accountId: "savings" });
@@ -58,7 +57,7 @@ describe("AccountSelect", () => {
       <Harness initial={{ action: "create", name: "", kind: "Current", currency: "EUR" }} newAccountCurrency="EUR" offered={[]} />
     );
 
-    expect(accountSelect()).toHaveDisplayValue("New Account…");
+    expect(accountSelect()).toHaveTextContent("New Account…");
     expect(screen.getByLabelText("Account name")).toBeInTheDocument();
   });
 });
