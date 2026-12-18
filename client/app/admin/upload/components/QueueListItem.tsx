@@ -20,6 +20,7 @@ type QueueListItemProps = {
   date: Date;
   tags: string[];
   status: RowStatus;
+  alreadyUploaded?: boolean;
   onSelect: (index: number) => void;
 };
 
@@ -28,7 +29,7 @@ const STATUS_ICON: Record<RowStatus, React.ReactNode> = {
   saved: <CheckCircleIcon fontSize="small" sx={{ color: "var(--incomescolor)" }} />,
   skipped: <CancelIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
   pending: <RadioButtonUncheckedIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
-  alreadyUploaded: <DoneAllIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} titleAccess="Already uploaded" />,
+  alreadyUploaded: <DoneAllIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
 };
 
 export default function QueueListItem({
@@ -39,6 +40,7 @@ export default function QueueListItem({
   date,
   tags,
   status,
+  alreadyUploaded = false,
   onSelect,
 }: QueueListItemProps) {
   const { categories } = usePlenifyState();
@@ -60,7 +62,7 @@ export default function QueueListItem({
           {description || "(No description)"}
         </Typography>
         <Typography variant="caption" className={classes.subtitle} noWrap>
-          {subtitle}
+          {alreadyUploaded ? <span className={classes.badge}>Already uploaded</span> : subtitle}
         </Typography>
       </Box>
       <Box className={classes.meta}>

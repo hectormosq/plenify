@@ -32,6 +32,16 @@
   color: var(--inputLabel);
 }
 
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--inputLabel);
+  border-radius: var(--buttonRadius);
+  color: var(--foreground);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
 .meta {
   display: flex;
   flex-direction: column;

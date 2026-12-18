@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import classes from "./page.module.scss";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -38,6 +37,7 @@ import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 import { plenifyService } from "@/app/services";
 import { fileContentHash, firstImportOfFile } from "@/app/services/fileImports";
 import { Formats } from "@/app/services/formats";
+import Notice from "@/app/components/Notice/Notice";
 export default function UploadPage() {
   const [rows, setRows] = useState<string[][]>([]);
   const [maxLength, setMaxLength] = useState(0);
@@ -300,10 +300,10 @@ export default function UploadPage() {
       )}
       {step === 1 && !isParsingFile && !matchedDraft && firstUploadOfFile && (
         <Box sx={{ display: "flex", justifyContent: "center", mb: 1 }}>
-          <Alert severity="warning" variant="outlined">
+          <Notice tone="warning">
             This file was already uploaded into this Account on {Formats.date(new Date(firstUploadOfFile.createdTs))}.
             Rows already uploaded won&apos;t be saved again.
-          </Alert>
+          </Notice>
         </Box>
       )}
       {step === 1 && (

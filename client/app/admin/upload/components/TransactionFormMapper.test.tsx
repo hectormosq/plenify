@@ -645,10 +645,11 @@ describe("TransactionFormMapper", () => {
     click("jump to 1");
     screen.getByText(/already uploaded into this Account, so it isn't saved again/);
 
-    click("Save & Next");
+    expect(screen.getByRole("button", { name: "Save & Next" }).hasAttribute("disabled")).toBe(true);
+    click("Skip");
 
     expect(mockService.addTransaction).not.toHaveBeenCalled();
-    screen.getByText(/Row 2 of 3/);
+    screen.getByText(/Row 3 of 3/);
   });
 
   it("says nothing new when every row was already uploaded", () => {
@@ -657,6 +658,11 @@ describe("TransactionFormMapper", () => {
 
     screen.getByText("Nothing new: every row in this file was already uploaded into this Account.");
     screen.getByText(/3 of 3 reviewed/);
+    expect(screen.queryByRole("button", { name: "Save & Next" })).toBeNull();
+
+    click("Finish import");
+
+    screen.getByText("Finish import?");
   });
 
   it("moves the Import along when the Account is changed", () => {

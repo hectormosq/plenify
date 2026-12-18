@@ -78,6 +78,21 @@ describe("ReviewQueueSidebar", () => {
     expect(visibleRows()).toContain("Row 15");
     expect(screen.getByRole("tab", { name: "All 25" }).getAttribute("aria-selected")).toBe("true");
   });
+
+  it("labels rows already uploaded with visible text and leaves them out of Pending", () => {
+    render(
+      <ReviewQueueSidebar
+        rows={rows}
+        rowStates={{}}
+        activeIndex={5}
+        onSelect={jest.fn()}
+        alreadyUploaded={new Set([0, 1, 5])}
+      />
+    );
+
+    expect(screen.getAllByText("Already uploaded")).toHaveLength(3);
+    screen.getByText("Pending 22");
+  });
 });
 
 describe("Amounts in the review queue", () => {
