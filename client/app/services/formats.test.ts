@@ -1,4 +1,4 @@
-import { Formats } from "./formats";
+import { Formats, NO_VALID_AMOUNT } from "./formats";
 
 const decimalComma = { language: "es-ES" };
 const decimalPoint = { language: "en-US" };
@@ -60,5 +60,20 @@ describe("Formats.amount, the Display format of an amount", () => {
     expect(Formats.amount(1234.5)).toBe(
       (1234.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     );
+  });
+
+  it.each([NaN, Infinity, -Infinity])("shows %p as no valid amount instead of a number", (amount) => {
+    expect(Formats.amount(amount, decimalComma)).toBe(NO_VALID_AMOUNT);
+    expect(Formats.amount(amount, { ...decimalPoint, currency: "EUR" })).toBe(NO_VALID_AMOUNT);
+  });
+
+  it.each([
+    [1.234, "1,234", "1.234"],
+    [1234, "1234,00", "1,234.00"],
+    [-0.001, "-0,001", "-0.001"],
+    [0, "0,00", "0.00"],
+  ])("keeps every significant decimal of %p when asked to", (amount, comma, point) => {
+    expect(Formats.amount(amount, { ...decimalComma, allDecimals: true })).toBe(comma);
+    expect(Formats.amount(amount, { ...decimalPoint, allDecimals: true })).toBe(point);
   });
 });

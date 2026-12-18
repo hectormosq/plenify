@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { DisplayFormat, Formats } from "@app/services/formats";
+import { AmountOptions, DisplayFormat, Formats } from "@app/services/formats";
 
 const browserDisplayFormat: DisplayFormat = {};
 
@@ -10,7 +10,7 @@ export function useDisplayFormat(): DisplayFormat {
 export function useAmountFormat() {
   const displayFormat = useDisplayFormat();
   return useCallback(
-    (amount: number, currency?: string) => Formats.amount(amount, { ...displayFormat, currency }),
+    (amount: number, options: AmountOptions = {}) => Formats.amount(amount, { ...displayFormat, ...options }),
     [displayFormat]
   );
 }

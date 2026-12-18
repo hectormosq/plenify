@@ -21,6 +21,6 @@ describe("An amount on screen", () => {
     const { result } = renderHook(() => useAmountFormat());
 
     expect(result.current(-33.6)).toBe(Formats.amount(-33.6));
-    expect(result.current(-33.6, "USD")).toBe(Formats.amount(-33.6, { currency: "USD" }));
+    expect(result.current(-33.6, { currency: "USD" })).toBe(Formats.amount(-33.6, { currency: "USD" }));
   });
 });

@@ -109,7 +109,7 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
         <ReadingChoice
           readings={allFormats.map((format) => ({
             format,
-            label: formatAmount(parseAmount(detection.sample, format) ?? NaN),
+            label: formatAmount(parseAmount(detection.sample, format) ?? NaN, { allDecimals: true }),
           }))}
           value={value}
           onChange={onChange}
@@ -130,11 +130,11 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
         readings={[
           {
             format: "decimalComma",
-            label: `Like ${detection.decimalCommaExample} → ${formatAmount(parseAmount(detection.decimalCommaExample, "decimalComma") ?? NaN)}`,
+            label: `Like ${detection.decimalCommaExample} → ${formatAmount(parseAmount(detection.decimalCommaExample, "decimalComma") ?? NaN, { allDecimals: true })}`,
           },
           {
             format: "decimalPoint",
-            label: `Like ${detection.decimalPointExample} → ${formatAmount(parseAmount(detection.decimalPointExample, "decimalPoint") ?? NaN)}`,
+            label: `Like ${detection.decimalPointExample} → ${formatAmount(parseAmount(detection.decimalPointExample, "decimalPoint") ?? NaN, { allDecimals: true })}`,
           },
         ]}
         value={value}
