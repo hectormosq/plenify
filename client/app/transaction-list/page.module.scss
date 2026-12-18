@@ -40,7 +40,14 @@
     opacity: 0.45;
   }
 
-  :global(input[type="date"]::-webkit-calendar-picker-indicator) {
-    filter: invert(0.5);
+  :global(.Mui-focused .MuiOutlinedInput-notchedOutline) {
+    border-color: var(--maincolor);
+    opacity: 1;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(input[type="date"]::-webkit-calendar-picker-indicator) {
+      filter: invert(1);
+    }
   }
 }

@@ -165,7 +165,7 @@ function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onD
         label="Account"
         value={accountId}
         onChange={(event) => setAccountId(event.target.value)}
-        className={classes.accountField}
+        sx={{ minWidth: 200 }}
       >
         {accounts.map((account) => (
           <MenuItem key={account.id} value={account.id}>
@@ -181,7 +181,7 @@ function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onD
       </Button>
       {confirmingDelete && (
         <Dialog open onClose={() => setConfirmingDelete(false)}>
-          <DialogTitle>Delete {plural(count, "transaction")}?</DialogTitle>
+          <DialogTitle sx={{ color: "text.primary" }}>Delete {plural(count, "transaction")}?</DialogTitle>
           <DialogContent>
             <DialogContentText>
               The selected {plural(count, "transaction")} will be deleted with their Categories. This can&apos;t be
@@ -210,7 +210,8 @@ function Filters({
   onChange: (filter: AttentionFilter) => void;
 }) {
   const accounts = [...new Set(transactions.map((transaction) => transaction.accountName))].sort();
-  const countWith = (match: (transaction: TransactionNeedingAttention) => boolean) => transactions.filter(match).length;
+  const countMatching = (narrowed: Partial<AttentionFilter>) =>
+    filterTransactionsNeedingAttention(transactions, { ...filter, ...narrowed }).length;
 
   return (
     <div className={classes.filters}>
@@ -220,14 +221,14 @@ function Filters({
         label="Account"
         value={filter.account}
         onChange={(event) => onChange({ ...filter, account: event.target.value })}
-        className={classes.accountField}
+        sx={{ minWidth: 200 }}
         SelectProps={{ displayEmpty: true }}
         InputLabelProps={{ shrink: true }}
       >
         <MenuItem value="">All</MenuItem>
         {accounts.map((account) => (
           <MenuItem key={account} value={account}>
-            {account} ({countWith((transaction) => transaction.accountName === account)})
+            {account} ({countMatching({ account })})
           </MenuItem>
         ))}
       </TextField>
@@ -237,14 +238,14 @@ function Filters({
         label="Problem"
         value={filter.problem}
         onChange={(event) => onChange({ ...filter, problem: event.target.value as AttentionProblem | "" })}
-        className={classes.accountField}
+        sx={{ minWidth: 200 }}
         SelectProps={{ displayEmpty: true }}
         InputLabelProps={{ shrink: true }}
       >
         <MenuItem value="">All</MenuItem>
         {ATTENTION_PROBLEMS.map((problem) => (
           <MenuItem key={problem} value={problem}>
-            {problem} ({countWith((transaction) => transaction.problems.includes(problem))})
+            {problem} ({countMatching({ problem })})
           </MenuItem>
         ))}
       </TextField>
@@ -283,7 +284,13 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
   const afterBulkAction = () => {
     setSelected([]);
     setOpenRecord(null);
-    setTransactions(listTransactionsNeedingAttention(plenifyService));
+    const remaining = listTransactionsNeedingAttention(plenifyService);
+    setTransactions(remaining);
+    setFilter((current) =>
+      remaining.some((transaction) => transaction.accountName === current.account)
+        ? current
+        : { ...current, account: "" }
+    );
     onChanged();
   };
 
