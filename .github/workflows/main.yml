@@ -6,27 +6,41 @@ on:
       - main
 
 jobs:
-  lint-test:
+  check:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Use Node.js 22.x
+      - name: Use the Node.js version from engines
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
+          node-version-file: package.json
+          cache: npm
+          cache-dependency-path: package-lock.json
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies from the lockfile
+        run: npm ci
 
       - name: Lint
         run: npm run lint
 
-      - name: Run tests
+      - name: Typecheck client
+        run: npm run typecheck:client
+
+      - name: Typecheck server
+        run: npm run typecheck:server
+
+      - name: Client tests
         run: npm run test:client
 
-      - name: Code Coverage Summary Report
+      - name: Client code coverage summary report
         uses: MishaKav/jest-coverage-comment@main
         with:
           coverage-summary-path: ./client/coverage/coverage-summary.json
+
+      - name: Server tests
+        run: npm run test:server
+
+      - name: Build client without deployment variables
+        run: npm run build:client

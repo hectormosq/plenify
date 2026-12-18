@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
-import { signEnableBankingJwt } from "../../src/banking/providers/enableBanking/jwt";
-import { mapAccount, mapTransactions, maskIdentifier } from "../../src/banking/providers/enableBanking/mapper";
-import { BankProviderError } from "../../src/banking/providers/BankProvider";
-import { EnableBankingProvider, MAX_PAGES } from "../../src/banking/providers/enableBanking/EnableBankingProvider";
+import { signEnableBankingJwt } from "../../src/banking/providers/enableBanking/jwt.js";
+import { mapAccount, mapTransactions, maskIdentifier } from "../../src/banking/providers/enableBanking/mapper.js";
+import { BankProviderError } from "../../src/banking/providers/BankProvider.js";
+import { EnableBankingProvider, MAX_PAGES } from "../../src/banking/providers/enableBanking/EnableBankingProvider.js";
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
   modulusLength: 2048,
