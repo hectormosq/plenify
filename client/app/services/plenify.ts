@@ -44,14 +44,6 @@ const REQUIRED_BACKUP_TABLES = [
   Tables.transactionCategories,
 ];
 
-const isFiniteNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value);
-
-export const transactionRowNeedsAttention = (row: Row) =>
-  !isFiniteNumber(row.date) ||
-  !isFiniteNumber(row.amount) ||
-  !String(row.description ?? "").trim() ||
-  !isTransactionType(row.transactionType);
-
 const tablesSchema = {
   [Tables.transactions]: {
     date: { type: "number" },
@@ -385,14 +377,6 @@ export default class PlenifyService {
 
     const transactions = queries.getResultTable("transactionsByDateRange");
     return this._formatTransactionByType(transactions);
-  }
-
-  getTransactionsNeedingAttention(): Transaction[] {
-    const transactions = this.persister.getStore().getTable(Tables.transactions);
-    const needingAttention = Object.fromEntries(
-      Object.entries(transactions).filter(([, row]) => transactionRowNeedsAttention(row))
-    );
-    return this._formatTransactionByType(needingAttention)[UtilsType.ALL];
   }
 
   getCategories(): Categories {

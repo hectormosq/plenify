@@ -106,51 +106,18 @@ describe("PlenifyService backup restore", () => {
   });
 });
 
-describe("Transactions needing attention", () => {
+describe("Transactions with missing cells in a month", () => {
   const validRow = { ...originalTables.transactions.t1, accountId: "a1", transactionType: TransactionType.EXPENSE };
 
-  it("lists those saved with an invalid date or none, so they can be fixed or deleted", async () => {
+  it("builds a Transaction missing its amount, description, currency and type without throwing", async () => {
     const service = new PlenifyService();
     await service.importDb(
-      backupOf({
-        ...originalTables,
-        transactions: {
-          t1: validRow,
-          undated: { ...validRow, date: undefined, description: "Lunch" },
-        },
-      })
-    );
-    service.addTransaction({
-      accountId: "a1",
-      date: new Date(NaN),
-      description: "Coffee",
-      amount: 3,
-      transactionType: TransactionType.EXPENSE,
-      tags: ["c1"],
-    });
-
-    expect(service.getTransactionsNeedingAttention().map((t) => t.description).sort()).toEqual(["Coffee", "Lunch"]);
-  });
-
-  it("also lists those missing an amount, a description or a known type, without throwing", async () => {
-    const service = new PlenifyService();
-    await service.importDb(
-      backupOf({
-        ...originalTables,
-        transactions: {
-          t1: validRow,
-          noAmount: { ...validRow, amount: undefined, description: "No amount" },
-          blankDescription: { ...validRow, description: "  " },
-          unknownType: { ...validRow, transactionType: "expense", description: "Unknown type" },
-          bare: { date: validRow.date, accountId: "a1" },
-        },
-      })
+      backupOf({ ...originalTables, transactions: { t1: validRow, bare: { date: validRow.date, accountId: "a1" } } })
     );
 
-    const needingAttention = service.getTransactionsNeedingAttention();
+    const { ALL } = service.getTransactionsByRangeDate("2025-11-01T00:00:00", "2025-12-31T23:59:59");
 
-    expect(needingAttention.map((t) => t.id).sort()).toEqual(["bare", "blankDescription", "noAmount", "unknownType"]);
-    expect(needingAttention.find((t) => t.id === "bare")).toEqual(
+    expect(ALL.find((t) => t.id === "bare")).toEqual(
       expect.objectContaining({ description: "", amount: NaN, currency: "EUR", transactionType: "" })
     );
   });

@@ -7,35 +7,33 @@ import TransactionList from "../components/transactions/transaction-list";
 import { usePlenifyState } from "../hooks/usePlenifyState";
 import { MonthSelector } from "../components/date/MonthSelector";
 import dayjs, { Dayjs } from "dayjs";
-import classes from "../dashboard/dashboard.module.css";
-import { plenifyService } from "../services";
+import dashboardClasses from "../dashboard/dashboard.module.css";
 import { descriptionMatches, Transaction } from "../models/transaction";
-import { plural } from "../components/accounts/wording";
+import NeedsAttention from "./NeedsAttention";
+import classes from "./page.module.scss";
 
 const matchingDescription = (transactions: Transaction[], search: string) =>
   transactions.filter((transaction) => descriptionMatches(transaction.description, search));
 
 export default function TransactionListPage() {
-  const { loading, transactions, setActiveDate, activeFromDate } = usePlenifyState();
+  const { loading, storeReady, transactions, setActiveDate, activeFromDate } = usePlenifyState();
   const [search, setSearch] = useState("");
-  const transactionsNeedingAttention = loading
-    ? []
-    : matchingDescription(plenifyService.getTransactionsNeedingAttention(), search);
 
   const handleSetActiveDate = (date: Dayjs) => {
     setActiveDate(date.toString());
   };
 
+  const reloadMonth = () => {
+    if (activeFromDate) setActiveDate(activeFromDate);
+  };
+
   return (
-    <>
+    <div className={`${dashboardClasses.dashboardContainer} ${classes.page}`}>
       {loading ? (
         <Loader />
       ) : (
-        <div className={classes.dashboardContainer}>
-          <MonthSelector
-            value={dayjs(activeFromDate)}
-            onChange={handleSetActiveDate}
-          />
+        <>
+          <MonthSelector value={dayjs(activeFromDate)} onChange={handleSetActiveDate} />
           <TextField
             size="small"
             label="Search descriptions"
@@ -43,17 +41,9 @@ export default function TransactionListPage() {
             onChange={(event) => setSearch(event.target.value)}
           />
           <TransactionList transactionList={matchingDescription(transactions.ALL, search)} />
-          {transactionsNeedingAttention.length > 0 && (
-            <section>
-              <h3>
-                {plural(transactionsNeedingAttention.length, "transaction")} need attention: a valid date, amount,
-                description or type is missing. Fix or delete them
-              </h3>
-              <TransactionList transactionList={transactionsNeedingAttention} />
-            </section>
-          )}
-        </div>
+        </>
       )}
-    </>
+      {storeReady && <NeedsAttention onChanged={reloadMonth} />}
+    </div>
   );
 }
