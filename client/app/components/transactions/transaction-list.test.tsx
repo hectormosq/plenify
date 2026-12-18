@@ -57,4 +57,19 @@ describe("TransactionList", () => {
     expect(screen.getByText("Transaction t1")).toBeTruthy();
     expect(screen.queryByText("default")).toBeNull();
   });
+
+  it("shows a Transaction missing its date, amount and description instead of throwing", () => {
+    const broken: Transaction = {
+      ...transactionTagged("broken", ["food-id"]),
+      date: new Date(NaN),
+      amount: NaN,
+      description: "",
+    };
+
+    render(<TransactionList transactionList={[broken]} />);
+
+    expect(screen.getByText("No valid date")).toBeTruthy();
+    expect(screen.getByText("No valid amount")).toBeTruthy();
+    expect(screen.getByText("No description")).toBeTruthy();
+  });
 });

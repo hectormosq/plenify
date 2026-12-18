@@ -12,6 +12,10 @@ _Avoid_: Movement, movimiento, operation
 A Transaction that arrived from the bank and that the user hasn't confirmed or edited yet; it stands out in the list of Transactions until they do.
 _Avoid_: New transaction, pending transaction (pending is a bank status)
 
+**Transaction needing attention**:
+A Transaction stored without something every Transaction needs: a valid date, an amount, a description or its direction. It falls in no month or can't be added up, so the list of Transactions shows it apart until it is fixed or deleted.
+_Avoid_: Invalid transaction, broken transaction
+
 **Group**:
 The 50/30/20 share a Transaction counts towards. Each Transaction has its own, filled in from the merchant's past Transactions or the first Category and changeable by hand; it keeps that Group when the defaults change later.
 _Avoid_: Budget bucket, using a Category as the group

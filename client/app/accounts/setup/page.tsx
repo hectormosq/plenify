@@ -2,12 +2,26 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@mui/material";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  FormControlLabel,
+  TextField,
+} from "@mui/material";
 import { plenifyService } from "@app/services";
 import { AccountTarget, DEFAULT_ACCOUNT_KIND, listOwnAccounts } from "@app/services/accounts";
 import {
   assignLegacyAccounts,
+  countLegacyAccountTransactions,
+  deleteLegacyAccountTransactions,
+  isFilteringLegacyAccountTransactions,
   LegacyAccountGroup,
+  LegacyAccountTransactionFilter,
   listLegacyAccountGroups,
   listLegacyAccountTransactions,
 } from "@app/services/legacyAccounts";
@@ -33,15 +47,89 @@ const describeGroup = (group: LegacyAccountGroup) =>
     ...(group.withoutDate ? [`${group.withoutDate} without a valid date`] : []),
   ].join(" · ");
 
-function GroupPreview({ group }: { group: LegacyAccountGroup }) {
-  const [shown, setShown] = useState(PREVIEW_PAGE_SIZE);
-  const transactions = useMemo(
-    () => listLegacyAccountTransactions(plenifyService, group.value, 0, shown),
-    [group.value, shown]
+function DeleteFilteredDialog({
+  count,
+  group,
+  onClose,
+  onConfirm,
+}: {
+  count: number;
+  group: LegacyAccountGroup;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog open onClose={onClose}>
+      <DialogTitle>Delete {plural(count, "transaction")}?</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
+          The {plural(count, "transaction")} shown for {group.name} will be deleted with their Categories. This
+          can&apos;t be undone.
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button color="error" variant="contained" onClick={onConfirm}>
+          Delete {plural(count, "transaction")}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
+}
+
+function GroupPreview({ group, onDeleted }: { group: LegacyAccountGroup; onDeleted: () => void }) {
+  const [shown, setShown] = useState(PREVIEW_PAGE_SIZE);
+  const [filter, setFilter] = useState<LegacyAccountTransactionFilter>({ withoutDateOnly: false, search: "" });
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const transactions = useMemo(
+    () => listLegacyAccountTransactions(plenifyService, group.value, 0, shown, filter),
+    [group, shown, filter]
+  );
+  const matching = useMemo(
+    () => countLegacyAccountTransactions(plenifyService, group.value, filter),
+    [group, filter]
+  );
+  const filtering = isFilteringLegacyAccountTransactions(filter);
+
+  const changeFilter = (change: LegacyAccountTransactionFilter) => {
+    setFilter((current) => ({ ...current, ...change }));
+    setShown(PREVIEW_PAGE_SIZE);
+  };
+
+  const deleteMatching = () => {
+    deleteLegacyAccountTransactions(plenifyService, group.value, filter);
+    setConfirmingDelete(false);
+    setFilter({ withoutDateOnly: false, search: "" });
+    setShown(PREVIEW_PAGE_SIZE);
+    onDeleted();
+  };
 
   return (
     <div className={classes.preview}>
+      <div className={classes.filters}>
+        <TextField
+          size="small"
+          label="Search descriptions"
+          value={filter.search}
+          onChange={(event) => changeFilter({ search: event.target.value })}
+        />
+        {group.withoutDate > 0 && (
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={filter.withoutDateOnly}
+                onChange={(event) => changeFilter({ withoutDateOnly: event.target.checked })}
+              />
+            }
+            label="Only Transactions without a valid date"
+          />
+        )}
+        {filtering && matching > 0 && (
+          <Button color="error" onClick={() => setConfirmingDelete(true)}>
+            Delete {plural(matching, "transaction")}
+          </Button>
+        )}
+      </div>
       <table>
         <tbody>
           {transactions.map((transaction) => (
@@ -57,12 +145,20 @@ function GroupPreview({ group }: { group: LegacyAccountGroup }) {
         </tbody>
       </table>
       <div className={classes.muted}>
-        Showing {transactions.length} of {group.count}
+        Showing {transactions.length} of {matching}
       </div>
-      {transactions.length < group.count && (
+      {transactions.length < matching && (
         <Button size="small" onClick={() => setShown((current) => current + PREVIEW_PAGE_SIZE)}>
           Show more
         </Button>
+      )}
+      {confirmingDelete && (
+        <DeleteFilteredDialog
+          count={matching}
+          group={group}
+          onClose={() => setConfirmingDelete(false)}
+          onConfirm={deleteMatching}
+        />
       )}
     </div>
   );
@@ -71,10 +167,12 @@ function GroupPreview({ group }: { group: LegacyAccountGroup }) {
 function GroupDetail({
   group,
   onAssigned,
+  onDeleted,
   onBack,
 }: {
   group: LegacyAccountGroup;
   onAssigned: () => void;
+  onDeleted: () => void;
   onBack: () => void;
 }) {
   const accounts = useMemo(
@@ -109,7 +207,7 @@ function GroupDetail({
           Assign {plural(group.count, "transaction")}
         </Button>
       </div>
-      <GroupPreview group={group} />
+      <GroupPreview group={group} onDeleted={onDeleted} />
     </section>
   );
 }
@@ -185,6 +283,7 @@ function SetUpAccounts() {
               setSelectedValue(null);
               refreshGroups();
             }}
+            onDeleted={refreshGroups}
             onBack={() => setDetailOpen(false)}
           />
         )}

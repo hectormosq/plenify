@@ -2,6 +2,7 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { AccountTarget, createAccount } from "./accounts";
+import { descriptionMatches } from "../models/transaction";
 
 export const UNASSIGNED_GROUP_NAME = "Unassigned";
 
@@ -64,14 +65,35 @@ export interface LegacyAccountTransaction {
   transactionType: string;
 }
 
+export interface LegacyAccountTransactionFilter {
+  withoutDateOnly?: boolean;
+  search?: string;
+}
+
+export const isFilteringLegacyAccountTransactions = ({ withoutDateOnly, search }: LegacyAccountTransactionFilter) =>
+  Boolean(withoutDateOnly || search?.trim());
+
+function legacyAccountTransactionsMatching(
+  service: PlenifyService,
+  value: string,
+  { withoutDateOnly = false, search = "" }: LegacyAccountTransactionFilter
+) {
+  return transactionsWithoutAccount(service).filter(
+    ([, row]) =>
+      normalizeLegacyAccount(row.account) === value &&
+      (!withoutDateOnly || validDate(row.date) === undefined) &&
+      descriptionMatches(String(row.description ?? ""), search)
+  );
+}
+
 export function listLegacyAccountTransactions(
   service: PlenifyService,
   value: string,
   offset: number,
-  limit: number
+  limit: number,
+  filter: LegacyAccountTransactionFilter = {}
 ): LegacyAccountTransaction[] {
-  return transactionsWithoutAccount(service)
-    .filter(([, row]) => normalizeLegacyAccount(row.account) === value)
+  return legacyAccountTransactionsMatching(service, value, filter)
     .map(([id, row]) => {
       const date = validDate(row.date);
       return {
@@ -85,6 +107,25 @@ export function listLegacyAccountTransactions(
     })
     .sort((a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity))
     .slice(offset, offset + limit);
+}
+
+export const countLegacyAccountTransactions = (
+  service: PlenifyService,
+  value: string,
+  filter: LegacyAccountTransactionFilter = {}
+) => legacyAccountTransactionsMatching(service, value, filter).length;
+
+export function deleteLegacyAccountTransactions(
+  service: PlenifyService,
+  value: string,
+  filter: LegacyAccountTransactionFilter
+) {
+  if (!isFilteringLegacyAccountTransactions(filter)) return 0;
+  const transactionIds = legacyAccountTransactionsMatching(service, value, filter).map(([id]) => id);
+  service.store.transaction(() => {
+    for (const transactionId of transactionIds) service.deleteTransaction(transactionId);
+  });
+  return transactionIds.length;
 }
 
 export const legacyAccountId = (value: string) => `legacy-account:${value}`;

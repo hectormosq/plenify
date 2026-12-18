@@ -29,6 +29,15 @@ export interface Transaction {
 
 export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 
+export const isTransactionType = (value: unknown): value is TransactionType =>
+  Object.values<unknown>(TransactionType).includes(value);
+
+const searchableText = (text: string) =>
+  text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/gu, " ").trim().toLocaleLowerCase();
+
+export const descriptionMatches = (description: string, search: string) =>
+  searchableText(description).includes(searchableText(search));
+
 export type TransactionDefaultForm = Omit<Transaction, "amount"> & {
   amount: number | null;
 };

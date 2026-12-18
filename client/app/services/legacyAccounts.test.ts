@@ -4,6 +4,8 @@
 import PlenifyService, { Tables } from "./plenify";
 import {
   assignLegacyAccounts,
+  countLegacyAccountTransactions,
+  deleteLegacyAccountTransactions,
   legacyAccountId,
   listLegacyAccountGroups,
   listLegacyAccountTransactions,
@@ -27,12 +29,19 @@ function makeService() {
 function legacyTransaction(
   service: PlenifyService,
   id: string,
-  over: { account?: string; date?: string; currency?: string; sample?: boolean; amount?: number } = {}
+  over: {
+    account?: string;
+    date?: string | null;
+    currency?: string;
+    sample?: boolean;
+    amount?: number;
+    description?: string;
+  } = {}
 ) {
   service.store.setRow(Tables.transactions, id, {
     ...(over.account !== undefined ? { account: over.account } : {}),
-    date: new Date(over.date ?? "2026-01-10T00:00:00").getTime(),
-    description: `Transaction ${id}`,
+    ...(over.date !== null ? { date: new Date(over.date ?? "2026-01-10T00:00:00").getTime() } : {}),
+    description: over.description ?? `Transaction ${id}`,
     notes: "",
     amount: over.amount ?? 10,
     currency: over.currency ?? "EUR",
@@ -256,5 +265,67 @@ describe("listLegacyAccountTransactions", () => {
       expect.objectContaining({ description: "Transaction mar", amount: 3, currency: "EUR", transactionType: "EXPENSE" })
     );
     expect(secondPage[1].date).toBeUndefined();
+  });
+});
+
+describe("filtering a group's Transactions", () => {
+  function groupWithUndatedRows() {
+    const service = makeService();
+    legacyTransaction(service, "dated-interest", { account: "Savings", description: "Interest earned" });
+    legacyTransaction(service, "undated-interest", { account: "Savings", date: null, description: "Interest earned" });
+    legacyTransaction(service, "undated-transfer", { account: "Savings", date: null, description: "To Pocket" });
+    legacyTransaction(service, "other-group", { account: "Cash", date: null, description: "Interest earned" });
+    return service;
+  }
+
+  const idsOf = (list: { id: string }[]) => list.map(({ id }) => id).sort();
+
+  it("lists only the Transactions without a valid date when asked", () => {
+    const service = groupWithUndatedRows();
+
+    const undated = listLegacyAccountTransactions(service, "savings", 0, 10, { withoutDateOnly: true });
+
+    expect(idsOf(undated)).toEqual(["undated-interest", "undated-transfer"]);
+    expect(countLegacyAccountTransactions(service, "savings", { withoutDateOnly: true })).toBe(2);
+    expect(countLegacyAccountTransactions(service, "savings")).toBe(3);
+  });
+
+  it("searches descriptions ignoring case, accents and repeated spaces", () => {
+    const service = groupWithUndatedRows();
+    legacyTransaction(service, "accented", { account: "Savings", description: "Café  Central" });
+
+    expect(idsOf(listLegacyAccountTransactions(service, "savings", 0, 10, { search: "INTEREST" }))).toEqual([
+      "dated-interest",
+      "undated-interest",
+    ]);
+    expect(idsOf(listLegacyAccountTransactions(service, "savings", 0, 10, { search: "cafe central" }))).toEqual([
+      "accented",
+    ]);
+    expect(
+      idsOf(listLegacyAccountTransactions(service, "savings", 0, 10, { withoutDateOnly: true, search: "interest" }))
+    ).toEqual(["undated-interest"]);
+  });
+
+  it("deletes only the filtered Transactions of the group, with their Categories", () => {
+    const service = groupWithUndatedRows();
+
+    const deleted = deleteLegacyAccountTransactions(service, "savings", { withoutDateOnly: true });
+
+    expect(deleted).toBe(2);
+    expect(Object.keys(tables(service).transactions).sort()).toEqual(["dated-interest", "other-group"]);
+    expect(Object.values(tables(service).transactionCategories).map((row) => (row as { transaction: string }).transaction).sort()).toEqual([
+      "dated-interest",
+      "other-group",
+    ]);
+    expect(listLegacyAccountGroups(service).find((group) => group.value === "savings")).toEqual(
+      expect.objectContaining({ count: 1, withoutDate: 0 })
+    );
+  });
+
+  it("deletes nothing when no filter is set, so a whole group is never deleted by mistake", () => {
+    const service = groupWithUndatedRows();
+
+    expect(deleteLegacyAccountTransactions(service, "savings", { withoutDateOnly: false, search: "  " })).toBe(0);
+    expect(countLegacyAccountTransactions(service, "savings")).toBe(3);
   });
 });

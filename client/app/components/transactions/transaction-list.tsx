@@ -15,7 +15,7 @@ export default function TransactionList(props: {
         transactionList.map((transaction) => (
           <div key={transaction.id} className={classes.row}>
             <div className={classes.descriptionContainer}>
-              <div>{transaction.description}</div>
+              <div>{transaction.description.trim() || "No description"}</div>
               <div className={classes.categories}>
                 {transaction.tags &&
                   transaction.tags.map((tag: string) => {
@@ -29,7 +29,9 @@ export default function TransactionList(props: {
               </div>
             </div>
             <div>{isValidDate(transaction.date) ? moment(transaction.date).fromNow() : "No valid date"}</div>
-            <div>{`${transaction.amount} ${transaction.currency}`}</div>
+            <div>
+              {Number.isFinite(transaction.amount) ? `${transaction.amount} ${transaction.currency}` : "No valid amount"}
+            </div>
             <Link href={`/admin/add/${transaction.id}`}>Edit</Link>
           </div>
         ))
