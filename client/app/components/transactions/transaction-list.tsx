@@ -3,6 +3,7 @@ import moment from "moment";
 import CategoryTag from "../categories/CategoryTag";
 import classes from "./transaction-list.module.css";
 import Link from "next/link";
+import Amount from "../amount/Amount";
 
 export default function TransactionList(props: {
   transactionList: Transaction[];
@@ -30,7 +31,11 @@ export default function TransactionList(props: {
             </div>
             <div>{isValidDate(transaction.date) ? moment(transaction.date).fromNow() : "No valid date"}</div>
             <div>
-              {Number.isFinite(transaction.amount) ? `${transaction.amount} ${transaction.currency}` : "No valid amount"}
+              {Number.isFinite(transaction.amount) ? (
+                <Amount value={transaction.amount} currency={transaction.currency} />
+              ) : (
+                "No valid amount"
+              )}
             </div>
             <Link href={`/admin/add/${transaction.id}`}>Edit</Link>
           </div>

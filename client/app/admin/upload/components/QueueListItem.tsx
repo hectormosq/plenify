@@ -5,6 +5,8 @@ import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import EditIcon from "@mui/icons-material/Edit";
 import dayjs from "dayjs";
 import { TransactionType } from "@/app/models/transaction";
+import { DEFAULT_CURRENCY } from "@/app/models/currencies";
+import Amount from "@/app/components/amount/Amount";
 import { usePlenifyState } from "@/app/hooks/usePlenifyState";
 import { RowStatus } from "../model/reviewQueue";
 import classes from "./QueueListItem.module.scss";
@@ -71,7 +73,7 @@ export default function QueueListItem({
           }
         >
           {isValidAmount
-            ? amount.toLocaleString("es-ES", { style: "currency", currency: "EUR" })
+            ? <Amount value={amount} currency={DEFAULT_CURRENCY} />
             : "Invalid"}
         </Typography>
         <Typography variant="caption" className={classes.subtitle}>

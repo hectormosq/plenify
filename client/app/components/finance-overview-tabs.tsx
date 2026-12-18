@@ -4,6 +4,7 @@ import { PieChart } from "@mui/x-charts";
 import { usePlenifyState } from "../hooks/usePlenifyState";
 import { TabPanel, TabsContainer } from "@app/components/Tabs/Tabs";
 import ChartService from "../services/chart";
+import { useAmountFormat } from "../hooks/useDisplayFormat";
 
 interface FinanceOverviewTabsProps {
   pieWidth: number;
@@ -22,6 +23,7 @@ export default function FinanceOverviewTabs({
 }: Partial<FinanceOverviewTabsProps>) {
   const [activeTab, setActiveTab] = useState(0);
   const { transactions, categories } = usePlenifyState();
+  const formatAmount = useAmountFormat();
 
   const incomesPieChart = useMemo(() => {
     const incomesChartService = new ChartService(
@@ -60,8 +62,8 @@ export default function FinanceOverviewTabs({
       <TabsContainer
       value={activeTab}
       tabs={[
-        `Expenses: ${expensesTotal.toLocaleString()}`,
-        `Incomes: ${incomesTotal.toLocaleString()}`
+        `Expenses: ${formatAmount(expensesTotal)}`,
+        `Incomes: ${formatAmount(incomesTotal)}`
       ]}
       onChange={(_: unknown, newActiveTab: number) => {
         setActiveTab(newActiveTab);

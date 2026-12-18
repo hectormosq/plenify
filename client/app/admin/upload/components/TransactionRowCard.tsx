@@ -14,6 +14,8 @@ import { usePlenifyState } from "@/app/hooks/usePlenifyState";
 import { plenifyService } from "@/app/services";
 import { accountName } from "@/app/services/accounts";
 import { Transaction, TransactionType } from "@/app/models/transaction";
+import { DEFAULT_CURRENCY } from "@/app/models/currencies";
+import Amount from "@/app/components/amount/Amount";
 import { RowState } from "../model/uploadDraft";
 import classes from "./TransactionFormMapper.module.scss";
 
@@ -174,10 +176,7 @@ export default function TransactionRowCard({
                 component="div"
                 className={transaction.transactionType === TransactionType.EXPENSE ? classes['amount--expense'] : classes['amount--income']}
               >
-                {transaction.amount.toLocaleString("es-ES", {
-                  style: "currency",
-                  currency: "EUR",
-                })}
+                <Amount value={transaction.amount} currency={transaction.currency ?? DEFAULT_CURRENCY} />
               </Typography>
             ) : (
               <Typography

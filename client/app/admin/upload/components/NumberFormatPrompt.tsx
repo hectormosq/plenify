@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Box, Button, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
-import { Formats } from "@/app/services/formats";
+import { useAmountFormat } from "@/app/hooks/useDisplayFormat";
 import { NumberFormat, NumberFormatDetection, parseAmount } from "../model/numberFormat";
 
 const formatNames: Record<NumberFormat, string> = {
@@ -58,6 +58,7 @@ function ReadingChoice({
 
 export default function NumberFormatPrompt({ detection, value, onChange }: Props) {
   const [isChanging, setIsChanging] = useState(false);
+  const formatAmount = useAmountFormat();
 
   if (detection.kind === "nothingToDetect") return null;
 
@@ -108,7 +109,7 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
         <ReadingChoice
           readings={allFormats.map((format) => ({
             format,
-            label: Formats.amount(parseAmount(detection.sample, format) ?? NaN),
+            label: formatAmount(parseAmount(detection.sample, format) ?? NaN),
           }))}
           value={value}
           onChange={onChange}
@@ -129,11 +130,11 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
         readings={[
           {
             format: "decimalComma",
-            label: `Like ${detection.decimalCommaExample} → ${Formats.amount(parseAmount(detection.decimalCommaExample, "decimalComma") ?? NaN)}`,
+            label: `Like ${detection.decimalCommaExample} → ${formatAmount(parseAmount(detection.decimalCommaExample, "decimalComma") ?? NaN)}`,
           },
           {
             format: "decimalPoint",
-            label: `Like ${detection.decimalPointExample} → ${Formats.amount(parseAmount(detection.decimalPointExample, "decimalPoint") ?? NaN)}`,
+            label: `Like ${detection.decimalPointExample} → ${formatAmount(parseAmount(detection.decimalPointExample, "decimalPoint") ?? NaN)}`,
           },
         ]}
         value={value}
