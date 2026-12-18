@@ -3,7 +3,15 @@
  */
 import PlenifyService, { Tables } from "./plenify";
 import { assignLegacyAccounts, restoreBackup } from "./legacyAccounts";
-import { groupAccountsByBank, listAccounts, mergeAccounts, mergeTargets, renameAccount, setAccountKind } from "./accounts";
+import {
+  accountsToOffer,
+  groupAccountsByBank,
+  listAccounts,
+  mergeAccounts,
+  mergeTargets,
+  renameAccount,
+  setAccountKind,
+} from "./accounts";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
   createIndexedDbPersister: (store: unknown) => ({
@@ -217,5 +225,64 @@ describe("groupAccountsByBank", () => {
       { bank: "Demo Bank", accounts: [{ name: "Demo current", transactionCount: 0, sample: true }] },
       { bank: undefined, accounts: [{ name: "Wallet", transactionCount: 1, sample: false }] },
     ]);
+  });
+});
+
+describe("saving a Transaction without a currency", () => {
+  it("stores it in its Account's currency", () => {
+    const service = makeService();
+    account(service, "travel", { currency: "USD" });
+    const [id] = Object.keys(
+      service.addTransaction({
+        accountId: "travel",
+        date: new Date("2026-01-10T00:00:00"),
+        description: "Taxi",
+        amount: 12,
+        transactionType: "EXPENSE",
+        tags: [],
+      } as never)
+    );
+    expect(service.store.getCell(Tables.transactions, id, "currency")).toBe("USD");
+  });
+
+  it("keeps it in its Account's currency when it is edited", () => {
+    const service = makeService();
+    account(service, "travel", { currency: "USD" });
+    transaction(service, "t1", "travel");
+    service.updateTransaction({
+      id: "t1",
+      accountId: "travel",
+      date: new Date("2026-01-10T00:00:00"),
+      description: "Taxi",
+      amount: 12,
+      transactionType: "EXPENSE",
+      tags: [],
+    } as never);
+    expect(service.store.getCell(Tables.transactions, "t1", "currency")).toBe("USD");
+  });
+});
+
+describe("accountsToOffer", () => {
+  function service() {
+    const plenify = makeService();
+    account(plenify, "main");
+    account(plenify, "savings");
+    account(plenify, "travel", { currency: "USD" });
+    account(plenify, "demo", { sample: true });
+    return plenify;
+  }
+  const ids = (accounts: { id: string }[]) => accounts.map((account) => account.id).sort();
+
+  it("offers every Account but Sample data ones when adding", () => {
+    expect(ids(accountsToOffer(service()))).toEqual(["main", "savings", "travel"]);
+  });
+
+  it("offers only Accounts in the current Account's currency when editing", () => {
+    expect(ids(accountsToOffer(service(), "travel"))).toEqual(["travel"]);
+    expect(ids(accountsToOffer(service(), "main"))).toEqual(["main", "savings"]);
+  });
+
+  it("keeps a Sample data Account that the Transaction already belongs to", () => {
+    expect(ids(accountsToOffer(service(), "demo"))).toEqual(["demo", "main", "savings"]);
   });
 });

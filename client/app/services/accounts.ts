@@ -32,6 +32,15 @@ export function listAccounts(service: PlenifyService): AccountView[] {
 
 export const listOwnAccounts = (service: PlenifyService) => listAccounts(service).filter((account) => !account.sample);
 
+export function accountsToOffer(service: PlenifyService, currentAccountId?: string) {
+  const accounts = listAccounts(service);
+  const current = accounts.find((account) => account.id === currentAccountId);
+  return accounts.filter(
+    (account) =>
+      (!account.sample || account.id === currentAccountId) && (!current || account.currency === current.currency)
+  );
+}
+
 export interface NewAccount {
   name: string;
   kind: AccountKind;

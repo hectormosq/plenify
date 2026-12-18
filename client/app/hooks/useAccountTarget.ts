@@ -1,42 +1,36 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { plenifyService } from "@app/services";
-import { AccountTarget, accountIdFor, AccountView, defaultAccountTarget, listAccounts } from "@app/services/accounts";
+import { AccountTarget, accountIdFor, accountsToOffer, AccountView, defaultAccountTarget } from "@app/services/accounts";
 import { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 
 export function useAccountTarget(enabled: boolean, suggestedCurrency: string, currentAccountId?: string) {
   const [target, setTarget] = useState<AccountTarget | null>(null);
-  const chosenAccountId = target?.action === "addTo" ? target.accountId : "";
+  const [accounts, setAccounts] = useState<AccountView[]>([]);
 
-  const accounts: AccountView[] = useMemo(
-    () =>
-      enabled
-        ? listAccounts(plenifyService).filter(
-            (account) => !account.sample || account.id === currentAccountId || account.id === chosenAccountId
-          )
-        : [],
-    [enabled, currentAccountId, chosenAccountId]
+  const refreshAccounts = useCallback(
+    () => setAccounts(enabled ? accountsToOffer(plenifyService, currentAccountId) : []),
+    [enabled, currentAccountId]
   );
+  useEffect(refreshAccounts, [refreshAccounts]);
 
   useEffect(() => {
     if (!enabled) return;
     setTarget(
       currentAccountId
         ? { action: "addTo", accountId: currentAccountId }
-        : defaultAccountTarget(
-            listAccounts(plenifyService).filter((account) => !account.sample),
-            suggestedCurrency
-          )
+        : defaultAccountTarget(accountsToOffer(plenifyService), suggestedCurrency)
     );
   }, [enabled, currentAccountId, suggestedCurrency]);
 
   const resolveAccountId = useCallback(() => {
     if (!isCompleteTarget(target)) return undefined;
     const accountId = accountIdFor(plenifyService, target);
+    if (target.action === "create") refreshAccounts();
     setTarget({ action: "addTo", accountId });
     return accountId;
-  }, [target]);
+  }, [target, refreshAccounts]);
 
   return { target, setTarget, accounts, resolveAccountId };
 }

@@ -29,7 +29,8 @@ import {
 import { StyledStepper } from "@/app/components/Stepper/StyledStepper";
 import TransactionFormMapper from "./components/TransactionFormMapper";
 import Loader from "@/app/components/loader";
-import AccountPicker, { isCompleteTarget } from "@/app/components/accounts/AccountPicker";
+import { isCompleteTarget } from "@/app/components/accounts/AccountPicker";
+import AccountSelect from "@/app/components/accounts/AccountSelect";
 import { useAccountSetupGate } from "@/app/hooks/useAccountSetupGate";
 import { useAccountTarget } from "@/app/hooks/useAccountTarget";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
@@ -313,11 +314,11 @@ export default function UploadPage() {
                 <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
                   <Typography variant="subtitle1">Account</Typography>
                   {accountTarget && (
-                    <AccountPicker
+                    <AccountSelect
                       value={accountTarget}
                       onChange={setAccountTarget}
                       accounts={accounts}
-                      suggestedCurrency={DEFAULT_CURRENCY}
+                      newAccountCurrency={DEFAULT_CURRENCY}
                     />
                   )}
                 </Box>
