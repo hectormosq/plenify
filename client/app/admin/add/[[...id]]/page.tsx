@@ -214,6 +214,7 @@ export default function AdminPage() {
                   <label htmlFor="account">Account</label>
                   {accountTarget && (
                     <AccountSelect
+                      id="account"
                       value={accountTarget}
                       onChange={(target) => {
                         setAccountTarget(target);

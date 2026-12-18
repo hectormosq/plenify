@@ -8,7 +8,6 @@ import AccountSelect from "./AccountSelect";
 import { AccountTarget, AccountView } from "@app/services/accounts";
 
 jest.mock("@app/services/plenify", () => ({ Tables: {} }));
-
 const accounts: AccountView[] = [
   { id: "main", name: "Main account", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
   { id: "savings", name: "Savings", kind: "Savings", currency: "EUR", sample: false, createdTs: 1 },
@@ -22,19 +21,23 @@ function Harness({ initial, newAccountCurrency, offered = accounts }: { initial:
   return <AccountSelect value={value} onChange={setValue} accounts={offered} newAccountCurrency={newAccountCurrency} />;
 }
 
-const openOptions = () => {
-  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Account" }));
-  return within(screen.getByRole("listbox"))
+const accountSelect = () => screen.getByRole("combobox", { name: "Account" });
+const options = () =>
+  within(accountSelect())
     .getAllByRole("option")
     .map((option) => option.textContent);
-};
+const choose = (name: string) =>
+  fireEvent.change(accountSelect(), {
+    target: { value: within(accountSelect()).getByRole<HTMLOptionElement>("option", { name }).value },
+  });
 
 describe("AccountSelect", () => {
   it("offers the Accounts and a last New Account… when adding, and asks only for a name", () => {
     render(<Harness initial={{ action: "addTo", accountId: "main" }} newAccountCurrency="EUR" />);
 
-    expect(openOptions()).toEqual(["Main account", "Savings", "New Account…"]);
-    fireEvent.click(screen.getByRole("option", { name: "New Account…" }));
+    expect(options()).toEqual(["Main account", "Savings", "New Account…"]);
+    choose("New Account…");
+    expect(screen.getByLabelText("Account name")).toHaveFocus();
     fireEvent.change(screen.getByLabelText("Account name"), { target: { value: "Holidays" } });
 
     expect(screen.getByText("Current · EUR")).toBeInTheDocument();
@@ -44,9 +47,9 @@ describe("AccountSelect", () => {
   it("offers no way to create an Account when editing", () => {
     render(<Harness initial={{ action: "addTo", accountId: "main" }} />);
 
-    expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent("Main account");
-    expect(openOptions()).toEqual(["Main account", "Savings"]);
-    fireEvent.click(screen.getByRole("option", { name: "Savings" }));
+    expect(accountSelect()).toHaveDisplayValue("Main account");
+    expect(options()).toEqual(["Main account", "Savings"]);
+    choose("Savings");
     expect(chosen).toEqual({ action: "addTo", accountId: "savings" });
   });
 
@@ -55,7 +58,7 @@ describe("AccountSelect", () => {
       <Harness initial={{ action: "create", name: "", kind: "Current", currency: "EUR" }} newAccountCurrency="EUR" offered={[]} />
     );
 
-    expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent("New Account…");
+    expect(accountSelect()).toHaveDisplayValue("New Account…");
     expect(screen.getByLabelText("Account name")).toBeInTheDocument();
   });
 });

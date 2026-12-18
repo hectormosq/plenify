@@ -1,0 +1,29 @@
+@use "@styles/inputs";
+
+.accountSelect {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 16rem;
+  max-width: 24rem;
+}
+
+.field {
+  @include inputs.field;
+  box-sizing: border-box;
+  height: calc(1.4375em + 1rem + 2px);
+  line-height: 1.4375em;
+  color-scheme: light dark;
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: var(--foreground);
+  opacity: 0.7;
+}
+
+.error {
+  font-size: 0.875rem;
+  color: var(--errorColor);
+}
