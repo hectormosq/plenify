@@ -40,13 +40,17 @@ type ReviewQueueSidebarProps = {
   rowStates: Record<number, RowState>;
   activeIndex: number;
   onSelect: (index: number) => void;
+  alreadyUploaded?: ReadonlySet<number>;
 };
+
+const NONE_ALREADY_UPLOADED: ReadonlySet<number> = new Set();
 
 function ReviewQueueSidebar({
   rows,
   rowStates,
   activeIndex,
   onSelect,
+  alreadyUploaded = NONE_ALREADY_UPLOADED,
 }: ReviewQueueSidebarProps) {
   const [tab, setTab] = useState(0);
   const [filter, setFilter] = useState("");
@@ -58,8 +62,8 @@ function ReviewQueueSidebar({
   // pending state used for tab counts and filtering. The "active" row still needs to
   // show up under its real decision's tab, not vanish into a fourth bucket.
   const decisions = useMemo(
-    () => rows.map((row) => computeRowStatus(rowStates[row.index], false)),
-    [rows, rowStates]
+    () => rows.map((row) => computeRowStatus(rowStates[row.index], false, alreadyUploaded.has(row.index))),
+    [rows, rowStates, alreadyUploaded]
   );
 
   const counts = useMemo(() => {
@@ -69,7 +73,7 @@ function ReviewQueueSidebar({
     decisions.forEach((status) => {
       if (status === "saved") saved += 1;
       else if (status === "skipped") skipped += 1;
-      else pending += 1;
+      else if (status === "pending") pending += 1;
     });
     return { all: rows.length, saved, skipped, pending };
   }, [decisions, rows.length]);

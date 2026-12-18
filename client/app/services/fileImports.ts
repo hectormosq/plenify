@@ -90,6 +90,9 @@ const importViewOf = (id: string, row: Record<string, unknown>): ImportView => (
   ...(row.toDate ? { toDate: String(row.toDate) } : {}),
 });
 
+export const importExists = (service: PlenifyService, importId: string | undefined) =>
+  !!importId && service.store.hasRow(Tables.imports, importId);
+
 export function listImports(service: PlenifyService, accountId: string): ImportView[] {
   const sourceId = findFileSource(service, accountId);
   if (!sourceId) return [];
@@ -167,7 +170,7 @@ export function forgetFileRow(service: PlenifyService, importId: string, rowIden
   }
 }
 
-export function rowsAlreadySeen(
+export function rowsAlreadyUploaded(
   service: PlenifyService,
   accountId: string,
   identities: string[],
@@ -203,6 +206,10 @@ export function discardImport(service: PlenifyService, importId: string) {
     store.delRow(Tables.imports, importId);
     service.updateLastUpdated();
   });
+}
+
+export function discardImportIfEmpty(service: PlenifyService, importId: string) {
+  if (recordsOfImport(service, importId).length === 0) discardImport(service, importId);
 }
 
 export function foldFileSourcesOf(service: PlenifyService, accountId: string) {

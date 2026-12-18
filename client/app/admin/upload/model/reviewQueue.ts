@@ -1,6 +1,6 @@
 import { RowState } from "./uploadDraft";
 
-export type RowStatus = "active" | "saved" | "skipped" | "pending";
+export type RowStatus = "active" | "saved" | "skipped" | "pending" | "alreadyUploaded";
 
 /**
  * A row is "saved" once it has a decision recorded (skip=false implies a transaction was
@@ -9,9 +9,10 @@ export type RowStatus = "active" | "saved" | "skipped" | "pending";
  */
 export function computeRowStatus(
   rowState: RowState | undefined,
-  isActive: boolean
+  isActive: boolean,
+  alreadyUploaded = false
 ): RowStatus {
   if (isActive) return "active";
-  if (!rowState) return "pending";
+  if (!rowState) return alreadyUploaded ? "alreadyUploaded" : "pending";
   return rowState.skip ? "skipped" : "saved";
 }

@@ -59,6 +59,8 @@ export default function TransactionFormMapper(
     rowForm,
     currentItem,
     rowSummaries,
+    alreadyUploaded,
+    nothingNew,
     accountId,
     chooseAccount,
     updateRowForm,
@@ -88,7 +90,8 @@ export default function TransactionFormMapper(
 
   const pendingCount = totalRows - reviewedCount;
   const progress = totalRows > 0 ? (reviewedCount / totalRows) * 100 : 100;
-  const hasUnlinkedMatches = currentItem.transactions.length > 0 && !rowForm.linked;
+  const currentRowAlreadyUploaded = alreadyUploaded.has(currentIndex) && !rowStates[currentIndex];
+  const hasUnlinkedMatches = currentItem.transactions.length > 0 && !rowForm.linked && !currentRowAlreadyUploaded;
 
   // The import never ends by itself: once the last row is decided and nothing is
   // pending, offer to finish.
@@ -107,6 +110,7 @@ export default function TransactionFormMapper(
       <ReviewQueueSidebar
         rows={rowSummaries}
         rowStates={rowStates}
+        alreadyUploaded={alreadyUploaded}
         activeIndex={currentIndex}
         onSelect={jumpToRow}
       />
@@ -164,6 +168,18 @@ export default function TransactionFormMapper(
             Row {currentIndex + 1} of {totalRows}
           </Typography>
         </Box>
+
+        {nothingNew ? (
+          <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
+            Nothing new: every row in this file was already uploaded into this Account.
+          </Alert>
+        ) : (
+          currentRowAlreadyUploaded && (
+            <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
+              This row was already uploaded into this Account, so it isn&apos;t saved again.
+            </Alert>
+          )
+        )}
 
         <TransactionRowCard
           transaction={currentItem.processedRow as Transaction}

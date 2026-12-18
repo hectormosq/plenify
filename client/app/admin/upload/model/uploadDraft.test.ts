@@ -96,6 +96,15 @@ describe("uploadDraft", () => {
     expect(loadDraft(draft.draftKey)).toEqual({ ...draft, rowStates });
   });
 
+  it("keeps the Import the review is recording into, so a resumed review adds to the same one", () => {
+    const draft = buildDraft();
+    saveDraft(draft);
+
+    saveDraftProgress(draft.draftKey, { formValues, currentIndex: 0, rowStates: {}, importId: "import-1" });
+
+    expect(loadDraft(draft.draftKey)?.importId).toBe("import-1");
+  });
+
   it("reports when a draft or its progress cannot be stored", () => {
     const draft = buildDraft();
     expect(
