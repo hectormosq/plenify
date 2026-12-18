@@ -13,7 +13,7 @@ import CategorySelector from "@/app/components/categories/CategorySelector";
 import { usePlenifyState } from "@/app/hooks/usePlenifyState";
 import { plenifyService } from "@/app/services";
 import { accountName } from "@/app/services/accounts";
-import { Transaction, TransactionType } from "@/app/models/transaction";
+import { signedAmount, Transaction, TransactionType } from "@/app/models/transaction";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 import Amount from "@/app/components/amount/Amount";
 import { RowState } from "../model/uploadDraft";
@@ -176,7 +176,10 @@ export default function TransactionRowCard({
                 component="div"
                 className={transaction.transactionType === TransactionType.EXPENSE ? classes['amount--expense'] : classes['amount--income']}
               >
-                <Amount value={transaction.amount} currency={transaction.currency ?? DEFAULT_CURRENCY} />
+                <Amount
+                  value={signedAmount(transaction.amount, transaction.transactionType)}
+                  currency={transaction.currency ?? DEFAULT_CURRENCY}
+                />
               </Typography>
             ) : (
               <Typography

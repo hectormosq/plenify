@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import ReviewQueueSidebar, { RowSummary } from "./ReviewQueueSidebar";
 import { RowState } from "../model/uploadDraft";
 import { TransactionType } from "@/app/models/transaction";
+import { Formats } from "@/app/services/formats";
 
 jest.mock("@/app/hooks/usePlenifyState", () => ({
   usePlenifyState: () => ({ categories: {} }),
@@ -76,5 +77,25 @@ describe("ReviewQueueSidebar", () => {
 
     expect(visibleRows()).toContain("Row 15");
     expect(screen.getByRole("tab", { name: "All 25" }).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("Amounts in the review queue", () => {
+  it("shows an expense with a minus sign and an income without one", () => {
+    render(
+      <ReviewQueueSidebar
+        rows={[
+          { ...rows[0], description: "Groceries", amount: 11.5, transactionType: TransactionType.EXPENSE },
+          { ...rows[1], description: "Salary", amount: 20, transactionType: TransactionType.INCOME },
+        ]}
+        rowStates={{}}
+        onSelect={jest.fn()}
+        activeIndex={0}
+      />
+    );
+
+    const texts = Array.from(document.querySelectorAll("p, span")).map((el) => el.textContent);
+    expect(texts).toContain(Formats.amount(-11.5, { currency: "EUR" }));
+    expect(texts).toContain(Formats.amount(20, { currency: "EUR" }));
   });
 });

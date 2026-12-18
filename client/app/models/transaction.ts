@@ -29,7 +29,10 @@ export interface Transaction {
 
 export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 
-export const isTransactionType = (value: unknown): value is TransactionType =>
+export const signedAmount = (amount: number, transactionType: TransactionType | string) =>
+  transactionType === TransactionType.EXPENSE ? -Math.abs(amount) : amount;
+
+export const isTransactionType =(value: unknown): value is TransactionType =>
   Object.values<unknown>(TransactionType).includes(value);
 
 const searchableText = (text: string) =>

@@ -4,7 +4,7 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import EditIcon from "@mui/icons-material/Edit";
 import dayjs from "dayjs";
-import { TransactionType } from "@/app/models/transaction";
+import { signedAmount, TransactionType } from "@/app/models/transaction";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 import Amount from "@/app/components/amount/Amount";
 import { usePlenifyState } from "@/app/hooks/usePlenifyState";
@@ -73,7 +73,7 @@ export default function QueueListItem({
           }
         >
           {isValidAmount
-            ? <Amount value={amount} currency={DEFAULT_CURRENCY} />
+            ? <Amount value={signedAmount(amount, transactionType)} currency={DEFAULT_CURRENCY} />
             : "Invalid"}
         </Typography>
         <Typography variant="caption" className={classes.subtitle}>
