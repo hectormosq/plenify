@@ -1,8 +1,8 @@
 import express from "express";
 import request from "supertest";
-import { createBankRouter, computeDateFrom, carryOverAccountIds } from "../../src/banking/router";
-import { MockProvider } from "../../src/banking/providers/mock/MockProvider";
-import { BankProvider, BankProviderError, PsuHeaders } from "../../src/banking/providers/BankProvider";
+import { createBankRouter, computeDateFrom, carryOverAccountIds } from "../../src/banking/router.js";
+import { MockProvider } from "../../src/banking/providers/mock/MockProvider.js";
+import { BankProvider, BankProviderError, PsuHeaders } from "../../src/banking/providers/BankProvider.js";
 
 const KEY = "test-key";
 const TOKEN_KEY = "token-key-for-tests";
