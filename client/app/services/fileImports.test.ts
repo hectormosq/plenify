@@ -14,7 +14,7 @@ import {
   moveImportToAccount,
   recordFileRow,
   rowIdentities,
-  rowsAlreadySeen,
+  rowsAlreadyUploaded,
   startImport,
 } from "./fileImports";
 import { mergeAccounts } from "./accounts";
@@ -50,7 +50,7 @@ let transactionSeq = 0;
 
 function upload(service: PlenifyService, accountId: string, rows: FileRow[], fileName = "export.csv", now = 1000) {
   const identities = rowIdentities(rows);
-  const seen = rowsAlreadySeen(service, accountId, identities);
+  const seen = rowsAlreadyUploaded(service, accountId, identities);
   const importId = startImport(
     service,
     { accountId, fileName, fileHash: fileContentHash(rows.map((r) => [r.description, String(r.amount)])), rows },
@@ -167,8 +167,8 @@ describe("Uploading files into an Account", () => {
     const service = makeService();
     const { importId } = upload(service, "a1", january);
 
-    expect(rowsAlreadySeen(service, "a1", rowIdentities(january), importId)).toEqual(new Set());
-    expect(rowsAlreadySeen(service, "a1", rowIdentities(january))).toEqual(new Set([0, 1]));
+    expect(rowsAlreadyUploaded(service, "a1", rowIdentities(january), importId)).toEqual(new Set());
+    expect(rowsAlreadyUploaded(service, "a1", rowIdentities(january))).toEqual(new Set([0, 1]));
   });
 
   it("offers a row again once its record is forgotten, as when it is skipped in the review", () => {

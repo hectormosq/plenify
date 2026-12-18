@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { Transaction, TransactionType } from "../models/transaction";
+import { signedAmount, Transaction } from "../models/transaction";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 
@@ -11,12 +11,9 @@ export const manualRecordId = (transactionId: string) => `manual:${transactionId
 
 export const isoDate = (date: Date) => dayjs(date).format("YYYY-MM-DD");
 
-export const signedAmount = (amount: number, transactionType: unknown) =>
-  transactionType === TransactionType.EXPENSE ? -amount : amount;
-
 const snapshotOf = (row: Row) => ({
   date: typeof row.date === "number" && Number.isFinite(row.date) ? isoDate(new Date(row.date)) : "",
-  amount: typeof row.amount === "number" ? signedAmount(row.amount, row.transactionType) : NaN,
+  amount: typeof row.amount === "number" ? signedAmount(row.amount, String(row.transactionType ?? "")) : NaN,
   currency: String(row.currency || DEFAULT_CURRENCY),
   description: String(row.description ?? ""),
 });

@@ -3,6 +3,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import EditIcon from "@mui/icons-material/Edit";
+import DoneAllIcon from "@mui/icons-material/DoneAll";
 import dayjs from "dayjs";
 import { signedAmount, TransactionType } from "@/app/models/transaction";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
@@ -27,6 +28,7 @@ const STATUS_ICON: Record<RowStatus, React.ReactNode> = {
   saved: <CheckCircleIcon fontSize="small" sx={{ color: "var(--incomescolor)" }} />,
   skipped: <CancelIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
   pending: <RadioButtonUncheckedIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
+  alreadyUploaded: <DoneAllIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} titleAccess="Already uploaded" />,
 };
 
 export default function QueueListItem({
