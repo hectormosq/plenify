@@ -7,7 +7,6 @@ export default [
   "app/admin/upload/components/UploadFileConfigForm.tsx",
   "app/admin/upload/hooks/useUploadReview.ts",
   "app/admin/upload/model/fileSignature.ts",
-  "app/admin/upload/model/parseFile.ts",
   "app/admin/upload/model/reviewQueue.ts",
   "app/admin/upload/model/uploadDraft.ts",
   "app/admin/upload/page.tsx",
