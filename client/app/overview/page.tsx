@@ -16,7 +16,8 @@ import {
   YearMonthRecord,
 } from "../models/transaction";
 import CompactTransactionList from "../components/transactions/CompactTransactionList";
-import { Formats } from "../services/formats";
+import Amount from "../components/amount/Amount";
+import { useAmountFormat } from "../hooks/useDisplayFormat";
 import { IconButton } from "@mui/material";
 import { ArrowLeftIcon, ArrowRightIcon } from "@mui/x-date-pickers";
 
@@ -27,6 +28,7 @@ export default function TransactionListPage() {
   const today = dayjs();
   const currentYear = today.year();
   const [selectedYear, setSelectedYear] = useState(currentYear);
+  const formatAmount = useAmountFormat();
   const firstDayOfYear = dayjs().year(selectedYear).startOf("year").toISOString();
   const lastDayOfYear = dayjs().year(selectedYear).endOf("year").toISOString();
 
@@ -86,11 +88,11 @@ export default function TransactionListPage() {
           <div className={pageClasses.summary}>
             <GrandTotalCard
               title="Total Income"
-              description={Formats.amount(overviewService.getTotalIncome())}
+              description={formatAmount(overviewService.getTotalIncome())}
             />
             <GrandTotalCard
               title="Total Expense"
-              description={Formats.amount(overviewService.getTotalExpense())}
+              description={formatAmount(overviewService.getTotalExpense())}
             />
           </div>
 
@@ -127,7 +129,7 @@ export default function TransactionListPage() {
                     const total = transactionsByMonth[key]?.totalIncome || 0;
                     return (
                       <td key={key}>
-                        <div>{total !== 0 ? Formats.amount(total) : ""}</div>
+                        <div>{total !== 0 ? <Amount value={total} /> : ""}</div>
                       </td>
                     );
                   })}
@@ -141,7 +143,7 @@ export default function TransactionListPage() {
                     const total = transactionsByMonth[key]?.totalExpense || 0;
                     return (
                       <td key={key}>
-                        <div>{total !== 0 ? Formats.amount(total) : ""}</div>
+                        <div>{total !== 0 ? <Amount value={total} /> : ""}</div>
                       </td>
                     );
                   })}
@@ -163,7 +165,7 @@ export default function TransactionListPage() {
                                 : pageClasses.negative
                             }
                           >
-                            {total !== 0 ? Formats.amount(total) : ""}
+                            {total !== 0 ? <Amount value={total} /> : ""}
                           </span>
                         </div>
                       </td>
@@ -217,7 +219,7 @@ function totalsAvg(
 function totalsPerCategory(yearMonth: YearMonthRecord) {
   const monthValues = Object.values(yearMonth);
 
-  if (!monthValues.length) return "0.00";
+  if (!monthValues.length) return <Amount value={0} />;
   const total = monthValues.reduce(
     (acc, month) => acc + (month.amount || 0),
     0
@@ -228,9 +230,9 @@ function totalsPerCategory(yearMonth: YearMonthRecord) {
 function printTotalColumns(total: number) {
   return (
     <>
-      <td className={`${pageClasses.overviewColumn}`}>{Formats.amount(total)}</td>
-      <td className={`${pageClasses.overviewColumn}`}>{Formats.amount(total / monthsCount)}</td>
-      <td className={`${pageClasses.overviewColumn}`}>{Formats.amount(total / 12)}</td>
+      <td className={`${pageClasses.overviewColumn}`}><Amount value={total} /></td>
+      <td className={`${pageClasses.overviewColumn}`}><Amount value={total / monthsCount} /></td>
+      <td className={`${pageClasses.overviewColumn}`}><Amount value={total / 12} /></td>
     </>
   );
 }
@@ -418,5 +420,5 @@ function OverviewColumn(
 }
 
 function amountFormat(transaction: hashItem) {
-  return transaction ? Formats.amount(transaction.amount) : "";
+  return transaction ? <Amount value={transaction.amount} /> : "";
 }
