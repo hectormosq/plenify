@@ -22,10 +22,14 @@ jest.mock("@/app/services", () => ({
 const ownAccounts = [
   { id: "acc-1", name: "Checking", kind: "Current", currency: "EUR", sample: false },
   { id: "acc-2", name: "My Bank", kind: "Current", currency: "EUR", sample: false },
+  { id: "acc-usd", name: "Travel", kind: "Current", currency: "USD", sample: false },
 ];
 
 jest.mock("@/app/services/accounts", () => ({
-  listOwnAccounts: () => ownAccounts,
+  accountsToOffer: (_service: unknown, currentAccountId?: string) => {
+    const current = ownAccounts.find((account) => account.id === currentAccountId);
+    return ownAccounts.filter((account) => !current || account.currency === current.currency);
+  },
   accountName: (_service: unknown, accountId: string) =>
     ownAccounts.find((account) => account.id === accountId)?.name ?? "",
 }));
@@ -297,6 +301,22 @@ describe("TransactionFormMapper", () => {
   function chooseAccount(accountId: string) {
     fireEvent.change(screen.getByLabelText("Account"), { target: { value: accountId } });
   }
+
+  const offeredAccounts = () =>
+    Array.from((screen.getByLabelText("Account") as HTMLSelectElement).options, (option) => option.text);
+
+  it("offers only Accounts in the currency of the upload's Account", () => {
+    renderMapper();
+    expect(offeredAccounts()).toEqual(["Checking", "My Bank"]);
+  });
+
+  it("offers every Account to a draft started without one, then only those in the chosen one's currency", () => {
+    renderMapper({ ...formValues, accountId: undefined });
+    expect(offeredAccounts()).toEqual(["Choose an Account", "Checking", "My Bank", "Travel"]);
+
+    chooseAccount("acc-usd");
+    expect(offeredAccounts()).toEqual(["Travel"]);
+  });
 
   it("moves transactions already saved to the chosen Account, changing only the Account", () => {
     renderMapper();
