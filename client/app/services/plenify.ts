@@ -16,6 +16,7 @@ import { v4 } from "uuid";
 import {
   Transaction,
   TransactionByType,
+  TransactionChanges,
   TransactionType,
   UtilsType,
   isTransactionType,
@@ -170,14 +171,45 @@ export default class PlenifyService {
     this.updateLastUpdated();
   }
 
-  updateTransaction(transaction: Transaction) {
-    if (!transaction.id) {
-      throw new Error("Transaction ID is required for update");
+  updateTransaction(changes: TransactionChanges) {
+    const { id, accountId, date, description, notes, amount, transactionType, tags } = changes;
+    const store = this.persister.getStore();
+    if (!store.hasRow(Tables.transactions, id)) {
+      throw new Error(`Transaction ${id} doesn't exist`);
     }
-    const transactionId = transaction.id as string;
+    const currency = changes.currency ?? this.accountCurrency(accountId);
 
-    this.deleteTransactionCategories(transactionId);
-    return this.addTransaction(transaction);
+    store.transaction(() => {
+      store.setPartialRow(Tables.transactions, id, {
+        ...(accountId ? { accountId } : {}),
+        ...(date !== undefined ? { date: date.getTime() } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(notes !== undefined ? { notes } : {}),
+        ...(amount !== undefined ? { amount } : {}),
+        ...(currency !== undefined ? { currency } : {}),
+        ...(transactionType !== undefined ? { transactionType } : {}),
+      });
+      if (accountId) store.delCell(Tables.transactions, id, "account");
+      if (tags) {
+        this.deleteTransactionCategories(id);
+        this.addTransactionCategories(id, tags);
+      }
+      this.updateLastUpdated();
+    });
+
+    return { [id]: changes };
+  }
+
+  private accountCurrency(accountId?: string) {
+    return accountId ? this.store.getCell(Tables.accounts, accountId, "currency") : undefined;
+  }
+
+  private addTransactionCategories(transactionId: string, tags?: string[]) {
+    if (!tags?.length) this.storeDefaultCategory();
+    const categories = tags?.length ? tags : [this.defaultCategoryId!];
+    for (const category of categories) {
+      this.persister.getStore().setRow(Tables.transactionCategories, v4(), { transaction: transactionId, category });
+    }
   }
 
   moveTransactionToAccount(transactionId: string, accountId: string) {
@@ -231,31 +263,22 @@ export default class PlenifyService {
 
   addTransaction(transaction: Transaction) {
     const {
+      id: transactionId = v4(),
+      accountId,
+      sample = false,
       date,
       description,
       notes,
       amount,
+      currency = this.accountCurrency(accountId) ?? DEFAULT_CURRENCY,
       transactionType,
       tags,
       createdTs = new Date().getTime()
     } = transaction;
-    if (!tags?.length) this.storeDefaultCategory();
-    const categories = tags && tags.length ? tags : [this.defaultCategoryId!];
 
-    const transactionId = transaction.id ?? v4();
-    const accountId =
-      transaction.accountId ?? this.store.getCell(Tables.transactions, transactionId, "accountId");
-    const currency =
-      transaction.currency ??
-      (accountId ? this.store.getCell(Tables.accounts, String(accountId), "currency") : undefined) ??
-      DEFAULT_CURRENCY;
-    const sample =
-      transaction.sample ?? this.store.getCell(Tables.transactions, transactionId, "sample") === true;
-    const legacyAccount = accountId ? undefined : this.store.getCell(Tables.transactions, transactionId, "account");
     this.persister.getStore().transaction(() => {
       this.store.setRow(Tables.transactions, transactionId, {
         ...(accountId ? { accountId } : {}),
-        ...(legacyAccount !== undefined ? { account: legacyAccount } : {}),
         sample,
         amount,
         date: date.getTime(),
@@ -265,12 +288,7 @@ export default class PlenifyService {
         transactionType,
         createdTs
       });
-      for (const category of categories) {
-        this.persister.getStore().setRow(Tables.transactionCategories, v4(), {
-          transaction: transactionId,
-          category: category,
-        });
-      }
+      this.addTransactionCategories(transactionId, tags);
       this.updateLastUpdated();
     });
 

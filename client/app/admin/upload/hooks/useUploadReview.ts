@@ -243,10 +243,9 @@ export function useUploadReview(params: UploadReviewParams) {
           ...currentItem.processedRow,
           tags: rowForm.tags,
           notes: rowForm.notes,
-          ...(createdId ? { id: createdId } : {}),
         };
         const result = createdId
-          ? plenifyService.updateTransaction(payload)
+          ? plenifyService.updateTransaction({ ...payload, id: createdId })
           : plenifyService.addTransaction(payload);
         transactionId = createdId ?? Object.keys(result)[0];
       }

@@ -1,5 +1,5 @@
 import { Categories } from "../models/categories";
-import { Transaction, TransactionByType } from "../models/transaction";
+import { Transaction, TransactionByType, TransactionChanges } from "../models/transaction";
 import type { BankSyncSummary, ChosenBankAccounts, ReenabledBankSource } from "../bank/lib/syncBanks";
 
 export interface WithDefaultControllerState {
@@ -13,6 +13,7 @@ export interface WithDefaultControllerState {
   bankSyncAgain?: boolean;
   bankDataVersion?: number;
   shownBankDataVersion?: number;
+  updateFailed?: boolean;
 }
 
 export interface WithCategories {
@@ -67,10 +68,8 @@ export type DeleteTransactionEvent =
       transactionId: string;
     }
   | { type: "CANCEL_DELETE" };
-export type TransactionEvent = {
-  type: "ADD_TRANSACTION" | "UPDATE_TRANSACTION";
-  transaction: Transaction;
-};
+export type AddTransactionEvent = { type: "ADD_TRANSACTION"; transaction: Transaction };
+export type UpdateTransactionEvent = { type: "UPDATE_TRANSACTION"; changes: TransactionChanges };
 
 export type ActiveDateEvent = { type: "SET_ACTIVE_DATE"; activeDate?: string };
 
@@ -89,7 +88,8 @@ export function isSelectTransactionEvent(
 export type ControllerEvent =
   | SelectTransactionEvent
   | DeleteTransactionEvent
-  | TransactionEvent
+  | AddTransactionEvent
+  | UpdateTransactionEvent
   | {
       type: "RESET";
     }

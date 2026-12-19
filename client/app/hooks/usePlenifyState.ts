@@ -6,6 +6,7 @@ import {
   TransactionByType,
   TransactionType,
   UtilsType,
+  TransactionChanges,
 } from "../models/transaction";
 import { Categories } from "../models/categories";
 import { ActiveDateEvent } from "../machines";
@@ -51,6 +52,8 @@ export const usePlenifyState = () => {
       ? (state.context.currentTransaction as Transaction)
       : undefined;
   });
+
+  const updateFailed = useSelector(actor, (state) => !!state.context.updateFailed);
 
   const deleteConfirmation = useSelector(actor, (state) => {
     return state.matches({ app: { transaction: { delete: "confirm" } } })
@@ -136,10 +139,10 @@ export const usePlenifyState = () => {
   );
 
   const updateTransaction = useCallback(
-    (transaction: Transaction) => {
+    (changes: TransactionChanges) => {
       actor.send({
         type: "UPDATE_TRANSACTION",
-        transaction,
+        changes,
       });
     },
     [actor]
@@ -183,6 +186,7 @@ export const usePlenifyState = () => {
     activeToDate,
     categories,
     currentTransaction,
+    updateFailed,
     deleteConfirmation,
     confirmDelete,
     cancelDelete,
