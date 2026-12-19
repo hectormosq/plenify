@@ -70,6 +70,11 @@ export type AccountTarget = ({ action: "create" } & NewAccount) | { action: "add
 export const accountIdFor = (service: PlenifyService, target: AccountTarget) =>
   target.action === "addTo" ? target.accountId : createAccount(service, target);
 
+export const targetCurrency = (target: AccountTarget | null, accounts: AccountView[]) =>
+  target?.action === "create"
+    ? target.currency
+    : accounts.find((account) => account.id === target?.accountId)?.currency ?? DEFAULT_CURRENCY;
+
 export const defaultAccountTarget = (accounts: AccountView[], currency: string): AccountTarget =>
   accounts.length
     ? { action: "addTo", accountId: accounts[0].id }

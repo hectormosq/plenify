@@ -57,6 +57,7 @@ export default function AdminPage() {
     target: accountTarget,
     setTarget: setAccountTarget,
     accounts,
+    currency: accountCurrency,
     resolveAccountId,
   } = useAccountTarget(accountsSetUp, DEFAULT_CURRENCY, currentTransaction?.accountId);
   const [accountError, setAccountError] = useState("");
@@ -242,6 +243,7 @@ export default function AdminPage() {
                       <InputNumber
                         className={classes.form__input}
                         {...field}
+                        prefix={accountCurrency}
                         onChange={(values) => {
                           field.onChange(values.floatValue);
                         }}
