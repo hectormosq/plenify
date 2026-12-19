@@ -3,6 +3,7 @@
  */
 import PlenifyService from "./plenify";
 import { TransactionType } from "../models/transaction";
+import { currency } from "../models/currencies";
 
 // IndexedDB is the external boundary; jsdom has none, so persist in memory.
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
@@ -140,29 +141,128 @@ describe("Transactions with missing cells in a month", () => {
 });
 
 describe("Editing a Transaction", () => {
-  it("keeps its notes and creation time when the edit leaves them out", async () => {
+  const stored = {
+    ...originalTables.transactions.t1,
+    transactionType: "EXPENSE",
+    currency: "USD",
+    notes: "Split with a friend",
+    sample: true,
+  };
+  const withoutLegacyAccount = Object.fromEntries(Object.entries(stored).filter(([cell]) => cell !== "account"));
+  const inAnAccount = { ...withoutLegacyAccount, accountId: "a1" };
+
+  async function serviceWith(t1: object) {
     const service = new PlenifyService();
-    const withNotes = { ...originalTables.transactions.t1, accountId: "a1", notes: "Split with a friend" };
-    await service.importDb(backupOf({ ...originalTables, transactions: { t1: withNotes } }));
-
-    service.updateTransaction({
-      id: "t1",
-      accountId: "a1",
-      transactionType: TransactionType.EXPENSE,
-      date: new Date(withNotes.date),
-      description: "Weekly groceries",
-      amount: 50,
-      tags: ["c1"],
-    });
-
-    const [tables] = JSON.parse(service.exportDb());
-    expect(tables.transactions.t1).toEqual(
-      expect.objectContaining({
-        description: "Weekly groceries",
-        amount: 50,
-        notes: "Split with a friend",
-        createdTs: withNotes.createdTs,
+    service.defaultCategoryId = "c_default";
+    service.categoryList = { c_default: { name: "Others", color: "#999999" } };
+    await service.importDb(
+      backupOf({
+        ...originalTables,
+        transactions: { t1 },
+        categories: { ...originalTables.categories, c2: { name: "Home", color: "#00ff00" } },
+        accounts: {
+          a1: { name: "Main", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
+          travel: { name: "Travel", kind: "Current", currency: "GBP", sample: false, createdTs: 1 },
+        },
       })
     );
+    return service;
+  }
+
+  const storedTransactions = (service: PlenifyService) => JSON.parse(service.exportDb())[0].transactions;
+  const categoriesOf = (service: PlenifyService) =>
+    Object.values<{ transaction: string; category: string }>(JSON.parse(service.exportDb())[0].transactionCategories)
+      .filter(({ transaction }) => transaction === "t1")
+      .map(({ category }) => category);
+
+  it("changes only the given fields", async () => {
+    const service = await serviceWith(inAnAccount);
+
+    service.updateTransaction({ id: "t1", description: "Weekly groceries", date: new Date(1764633600000) });
+
+    expect(storedTransactions(service)).toEqual({
+      t1: { ...inAnAccount, description: "Weekly groceries", date: 1764633600000 },
+    });
+  });
+
+  it("treats a field given as undefined as left out", async () => {
+    const service = await serviceWith(inAnAccount);
+
+    service.updateTransaction({ id: "t1", notes: undefined, amount: undefined, tags: undefined });
+
+    expect(storedTransactions(service)).toEqual({ t1: inAnAccount });
+    expect(categoriesOf(service)).toEqual(["c1"]);
+  });
+
+  it("clears the notes when they are given empty", async () => {
+    const service = await serviceWith(inAnAccount);
+
+    service.updateTransaction({ id: "t1", notes: "" });
+
+    expect(storedTransactions(service).t1.notes).toBe("");
+  });
+
+  it("keeps the creation time and Sample data mark even when the caller carries other values", async () => {
+    const service = await serviceWith(inAnAccount);
+    const fullTransaction = { ...service.getTransaction("t1")!, id: "t1", createdTs: 5, sample: false };
+
+    service.updateTransaction(fullTransaction);
+
+    expect(storedTransactions(service)).toEqual({ t1: inAnAccount });
+  });
+
+  it("keeps the legacy account until the Transaction gets an Account", async () => {
+    const service = await serviceWith(stored);
+
+    service.updateTransaction({ id: "t1", amount: 50 });
+    expect(storedTransactions(service)).toEqual({ t1: { ...stored, amount: 50 } });
+
+    service.updateTransaction({ id: "t1", accountId: "a1" });
+    expect(storedTransactions(service).t1).toEqual({ ...inAnAccount, amount: 50, currency: "EUR" });
+  });
+
+  it("takes the currency of the Account it moves to, unless a currency is given", async () => {
+    const service = await serviceWith(inAnAccount);
+
+    service.updateTransaction({ id: "t1", accountId: "travel" });
+    expect(storedTransactions(service).t1).toMatchObject({ accountId: "travel", currency: "GBP" });
+
+    service.updateTransaction({ id: "t1", accountId: "a1", currency: "USD" as currency });
+    expect(storedTransactions(service).t1).toMatchObject({ accountId: "a1", currency: "USD" as currency });
+  });
+
+  it("replaces the categories when they are given", async () => {
+    const service = await serviceWith(inAnAccount);
+
+    service.updateTransaction({ id: "t1", tags: ["c2"] });
+
+    expect(categoriesOf(service)).toEqual(["c2"]);
+  });
+
+  it("falls back to the Default category when the given categories are empty", async () => {
+    const service = await serviceWith(inAnAccount);
+
+    service.updateTransaction({ id: "t1", tags: [] });
+
+    expect(categoriesOf(service)).toEqual(["c_default"]);
+  });
+
+  it("marks the data as changed", async () => {
+    const service = await serviceWith(inAnAccount);
+    service.setSetting("lastUpdated", 1);
+
+    service.updateTransaction({ id: "t1", amount: 50 });
+
+    expect(service.getSetting("lastUpdated")).toBeGreaterThan(1);
+  });
+
+  it("fails on a Transaction that doesn't exist, without creating it", async () => {
+    const service = await serviceWith(inAnAccount);
+
+    expect(() => service.updateTransaction({ id: "gone", amount: 50, tags: ["c1"] })).toThrow(
+      "Transaction gone doesn't exist"
+    );
+
+    expect(Object.keys(storedTransactions(service))).toEqual(["t1"]);
   });
 });

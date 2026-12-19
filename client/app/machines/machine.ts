@@ -4,7 +4,8 @@ import {
   ControllerEvent,
   isActiveDateEvent,
   SelectTransactionEvent,
-  TransactionEvent,
+  AddTransactionEvent,
+  UpdateTransactionEvent,
   WithActiveDateRange,
 } from "./types";
 import { DEFAULT_CONTEXT } from "./defaults";
@@ -14,6 +15,7 @@ import {
   TransactionByType,
   TransactionType,
   UtilsType,
+  TransactionChanges,
 } from "../models/transaction";
 import dayjs from "dayjs";
 import { BankSyncSummary, removeBankConnection, syncBanks } from "../bank/lib/syncBanks";
@@ -75,11 +77,11 @@ export const machine = setup({
     ),
     updateTransaction: fromPromise(
       async ({
-        input: { transaction },
+        input: { changes },
       }: {
-        input: { transaction: Transaction };
+        input: { changes: TransactionChanges };
       }) => {
-        return plenifyService.updateTransaction(transaction);
+        return plenifyService.updateTransaction(changes);
       }
     ),
     syncBanks: fromPromise(async () => syncBanks(plenifyService)),
@@ -311,9 +313,9 @@ export const machine = setup({
                   invoke: {
                     src: "updateTransaction",
                     input: ({ event }) => {
-                      const { transaction } = event as TransactionEvent;
+                      const { changes } = event as UpdateTransactionEvent;
                       return {
-                        transaction,
+                        changes,
                       };
                     },
                     onDone: {
@@ -333,7 +335,7 @@ export const machine = setup({
               invoke: {
                 src: "addTransaction",
                 input: ({ event }) => {
-                  const { transaction } = event as TransactionEvent;
+                  const { transaction } = event as AddTransactionEvent;
                   return {
                     transaction,
                   };

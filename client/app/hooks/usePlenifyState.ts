@@ -6,6 +6,7 @@ import {
   TransactionByType,
   TransactionType,
   UtilsType,
+  TransactionChanges,
 } from "../models/transaction";
 import { Categories } from "../models/categories";
 import { ActiveDateEvent } from "../machines";
@@ -136,10 +137,10 @@ export const usePlenifyState = () => {
   );
 
   const updateTransaction = useCallback(
-    (transaction: Transaction) => {
+    (changes: TransactionChanges) => {
       actor.send({
         type: "UPDATE_TRANSACTION",
-        transaction,
+        changes,
       });
     },
     [actor]
