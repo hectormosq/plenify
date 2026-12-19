@@ -29,6 +29,9 @@ export interface Transaction {
 
 export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 
+export const signedAmount = (amount: number, transactionType: unknown) =>
+  transactionType === TransactionType.EXPENSE ? -amount : amount;
+
 export const isTransactionType = (value: unknown): value is TransactionType =>
   Object.values<unknown>(TransactionType).includes(value);
 

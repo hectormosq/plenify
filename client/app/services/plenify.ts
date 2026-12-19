@@ -22,6 +22,7 @@ import {
 } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
+import { comesFromASource, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 import dayjs from "dayjs";
 
 const STORE = "plenify";
@@ -34,6 +35,7 @@ export enum Tables {
   sources = "sources",
   sourceRecords = "sourceRecords",
   legacyAccounts = "legacyAccounts",
+  imports = "imports",
 }
 
 // Backups made before Accounts and Sources existed lack the newer tables,
@@ -83,13 +85,18 @@ const tablesSchema = {
     currency: { type: "string" },
     kind: { type: "string" },
     status: { type: "string" },
+    sourceKind: { type: "string" },
     sample: { type: "boolean", default: false },
     cursor: { type: "string" },
     lastSyncTs: { type: "number" },
   },
   [Tables.sourceRecords]: {
+    kind: { type: "string" },
     source: { type: "string" },
     entryReference: { type: "string" },
+    rowIdentity: { type: "string" },
+    import: { type: "string" },
+    date: { type: "string" },
     bookingDate: { type: "string" },
     valueDate: { type: "string" },
     amount: { type: "number" },
@@ -102,6 +109,14 @@ const tablesSchema = {
   [Tables.legacyAccounts]: {
     value: { type: "string" },
     account: { type: "string" },
+  },
+  [Tables.imports]: {
+    source: { type: "string" },
+    fileName: { type: "string" },
+    fileHash: { type: "string" },
+    fromDate: { type: "string" },
+    toDate: { type: "string" },
+    createdTs: { type: "number" },
   },
 } as const;
 
@@ -194,8 +209,11 @@ export default class PlenifyService {
     store.delRow(Tables.transactions, transactionId);
     this.deleteTransactionCategories(transactionId);
     for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
-      if (record.transaction === transactionId) {
+      if (record.transaction !== transactionId) continue;
+      if (comesFromASource(sourceRecordKindOf(record))) {
         store.setPartialRow(Tables.sourceRecords, recordId, { transaction: "", dismissed: true });
+      } else {
+        store.delRow(Tables.sourceRecords, recordId);
       }
     }
     this.updateLastUpdated();
@@ -406,8 +424,13 @@ export default class PlenifyService {
   }
 
   async reset() {
-    this.persister.getStore().delTable(Tables.transactionCategories);
-    this.persister.getStore().delTable(Tables.transactions);
+    const store = this.persister.getStore();
+    store.delTable(Tables.transactionCategories);
+    store.delTable(Tables.transactions);
+    for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
+      if (sourceRecordKindOf(record) !== SourceRecordKind.BANK) store.delRow(Tables.sourceRecords, recordId);
+    }
+    store.delTable(Tables.imports);
     this.updateLastUpdated();
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import classes from "./page.module.scss";
 import {
   Box,
@@ -34,6 +34,10 @@ import AccountSelect from "@/app/components/accounts/AccountSelect";
 import { useAccountSetupGate } from "@/app/hooks/useAccountSetupGate";
 import { useAccountTarget } from "@/app/hooks/useAccountTarget";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
+import { plenifyService } from "@/app/services";
+import { fileContentHash, firstImportOfFile } from "@/app/services/fileImports";
+import { Formats } from "@/app/services/formats";
+import Notice from "@/app/components/Notice/Notice";
 export default function UploadPage() {
   const [rows, setRows] = useState<string[][]>([]);
   const [maxLength, setMaxLength] = useState(0);
@@ -52,6 +56,13 @@ export default function UploadPage() {
   } = useAccountTarget(accountsSetUp, DEFAULT_CURRENCY);
 
   const [step, setStep] = useState(0);
+  const firstUploadOfFile = useMemo(
+    () =>
+      accountTarget?.action === "addTo" && rows.length
+        ? firstImportOfFile(plenifyService, accountTarget.accountId, fileContentHash(rows))
+        : undefined,
+    [accountTarget, rows]
+  );
   const [formState, setFormState] = useState<UploadFileConfigFormState>({
     isValid: false,
   } as UploadFileConfigFormState);
@@ -285,6 +296,14 @@ export default function UploadPage() {
           <Typography variant="body2" sx={{ color: "var(--errorColor)" }}>
             Select a column for Date, Description, and Amount before continuing.
           </Typography>
+        </Box>
+      )}
+      {step === 1 && !isParsingFile && !matchedDraft && firstUploadOfFile && (
+        <Box sx={{ display: "flex", justifyContent: "center", mb: 1 }}>
+          <Notice tone="warning">
+            This file was already uploaded into this Account on {Formats.date(new Date(firstUploadOfFile.createdTs))}.
+            Rows already uploaded won&apos;t be saved again.
+          </Notice>
         </Box>
       )}
       {step === 1 && (

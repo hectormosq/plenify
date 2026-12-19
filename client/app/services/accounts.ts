@@ -2,6 +2,7 @@ import { v4 } from "uuid";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
+import { foldFileSourcesOf } from "./fileImports";
 
 export const ACCOUNT_KINDS = ["Current", "Savings", "Card", "Cash", "Investment"] as const;
 export type AccountKind = (typeof ACCOUNT_KINDS)[number];
@@ -117,6 +118,7 @@ export function mergeAccounts(service: PlenifyService, fromAccountId: string, in
         repointReferences(service, Tables.transactions, "accountId", fromAccountId, intoAccountId);
         repointReferences(service, Tables.sources, "account", fromAccountId, intoAccountId);
         repointReferences(service, Tables.legacyAccounts, "account", fromAccountId, intoAccountId);
+        foldFileSourcesOf(service, intoAccountId);
         service.store.delRow(Tables.accounts, fromAccountId);
         service.updateLastUpdated();
       } catch (error) {

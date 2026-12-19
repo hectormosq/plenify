@@ -3,6 +3,7 @@ import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { AccountTarget, createAccount } from "./accounts";
 import { descriptionMatches } from "../models/transaction";
+import { recordLegacyTransactions } from "./sourceRecords";
 
 export const UNASSIGNED_GROUP_NAME = "Unassigned";
 
@@ -200,6 +201,7 @@ export async function restoreBackup(service: PlenifyService, json: string) {
     }
   });
   reassignKnownLegacyAccounts(service);
+  recordLegacyTransactions(service);
   await service.persister.save();
 }
 

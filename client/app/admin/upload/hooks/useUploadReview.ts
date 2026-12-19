@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { plenifyService } from "@/app/services";
-import { isValidDate, Transaction } from "@/app/models/transaction";
+import { isValidDate, signedAmount, Transaction } from "@/app/models/transaction";
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import {
   DraftProgress,
@@ -15,6 +15,19 @@ import {
 import { FileSignature } from "../model/fileSignature";
 import { processRow } from "../model/processRow";
 import type { RowSummary } from "../components/ReviewQueueSidebar";
+import {
+  FileRow,
+  discardImport as discardRecordedImport,
+  discardImportIfEmpty,
+  fileContentHash,
+  forgetFileRow,
+  importExists,
+  moveImportToAccount,
+  recordFileRow,
+  rowIdentities,
+  rowsAlreadyUploaded,
+  startImport,
+} from "@/app/services/fileImports";
 
 export type UploadReviewParams = {
   fileRows: string[][];
@@ -28,13 +41,23 @@ const emptyRowState: RowState = { skip: false, tags: [], notes: "" };
 
 export type CommitResult = "advanced" | "all-reviewed" | "failed";
 
-function pendingIndexes(rowStates: Record<number, RowState>, totalRows: number) {
+function pendingIndexes(
+  rowStates: Record<number, RowState>,
+  totalRows: number,
+  alreadyUploaded: ReadonlySet<number>
+) {
   const pending: number[] = [];
   for (let index = 0; index < totalRows; index++) {
-    if (!rowStates[index]) pending.push(index);
+    if (!rowStates[index] && !alreadyUploaded.has(index)) pending.push(index);
   }
   return pending;
 }
+
+const fileRowOf = (transaction: Transaction): FileRow => ({
+  date: transaction.date,
+  amount: signedAmount(transaction.amount, transaction.transactionType),
+  description: String(transaction.description ?? ""),
+});
 
 function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -65,11 +88,23 @@ export function useUploadReview(params: UploadReviewParams) {
   const [rowStates, setRowStates] = useState<Record<number, RowState>>({});
   const [rowForm, setRowForm] = useState<RowState>(emptyRowState);
   const [accountId, setAccountId] = useState(formValues.accountId ?? "");
+  const [importId, setImportId] = useState<string | undefined>(undefined);
   const draftCreatedAtRef = useRef<number>(Date.now());
 
   const effectiveFormValues = useMemo(
     () => ({ ...formValues, accountId }),
     [formValues, accountId]
+  );
+
+  const rowsToImport = useMemo(
+    () => fileRows.slice(formValues.selectedRow as number).map((row) => fileRowOf(processRow(row ?? [], formValues))),
+    [fileRows, formValues]
+  );
+  const identities = useMemo(() => rowIdentities(rowsToImport), [rowsToImport]);
+  const fileHash = useMemo(() => fileContentHash(fileRows), [fileRows]);
+  const alreadyUploaded = useMemo(
+    () => (accountId ? rowsAlreadyUploaded(plenifyService, accountId, identities, importId) : new Set<number>()),
+    [accountId, identities, importId]
   );
 
   const persistWarnedRef = useRef(false);
@@ -86,8 +121,8 @@ export function useUploadReview(params: UploadReviewParams) {
     });
   }
 
-  function persistProgress(progress: DraftProgress) {
-    if (!saveDraftProgress(draftKey, progress)) warnNotPersisted();
+  function persistProgress(progress: Omit<DraftProgress, "importId">, currentImportId = importId) {
+    if (!saveDraftProgress(draftKey, { ...progress, importId: currentImportId })) warnNotPersisted();
   }
 
   // Load a previously paused review for this exact file, or start a fresh one.
@@ -97,8 +132,13 @@ export function useUploadReview(params: UploadReviewParams) {
       draftCreatedAtRef.current = existing.createdAt;
       setCurrentIndex(Math.min(existing.currentIndex, Math.max(totalRows - 1, 0)));
       setRowStates(existing.rowStates);
+      setImportId(importExists(plenifyService, existing.importId) ? existing.importId : undefined);
     } else {
       draftCreatedAtRef.current = Date.now();
+      const firstNotUploaded = Array.from({ length: totalRows }, (_, index) => index).find(
+        (index) => !alreadyUploaded.has(index)
+      );
+      setCurrentIndex(firstNotUploaded ?? 0);
       const stored = saveDraft({
         draftKey,
         label: fileSignature.label,
@@ -107,7 +147,7 @@ export function useUploadReview(params: UploadReviewParams) {
         rows: fileRows,
         maxLength,
         formValues,
-        currentIndex: 0,
+        currentIndex: firstNotUploaded ?? 0,
         rowStates: {},
       });
       if (!stored) warnNotPersisted();
@@ -222,8 +262,17 @@ export function useUploadReview(params: UploadReviewParams) {
       return "failed";
     }
 
+    const isAlreadyUploaded = alreadyUploaded.has(currentIndex);
+    if (!skip && isAlreadyUploaded) {
+      setSnackState({ state: true, message: "This row was already uploaded into this Account; it isn't saved again" });
+      return "failed";
+    }
+
+    const rowIdentity = identities[currentIndex];
+    let currentImportId = importId;
     try {
       if (skip) {
+        if (currentImportId) forgetFileRow(plenifyService, currentImportId, rowIdentity);
         // Only remove what this import created - a linked transaction existed before
         // the import, so skipping just leaves it untouched.
         if (createdId) plenifyService.deleteTransaction(createdId);
@@ -234,6 +283,8 @@ export function useUploadReview(params: UploadReviewParams) {
           notes: rowForm.notes,
           id: linkedId,
         });
+        currentImportId = currentImportId ?? startImportOfThisFile();
+        recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), linkedId);
         // The row was saved as a new transaction before being linked to an existing
         // one - drop that copy, or the import leaves a duplicate behind.
         if (createdId && createdId !== linkedId) plenifyService.deleteTransaction(createdId);
@@ -249,6 +300,8 @@ export function useUploadReview(params: UploadReviewParams) {
           ? plenifyService.updateTransaction(payload)
           : plenifyService.addTransaction(payload);
         transactionId = createdId ?? Object.keys(result)[0];
+        currentImportId = currentImportId ?? startImportOfThisFile();
+        recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), transactionId);
       }
     } catch (e) {
       console.error(e);
@@ -259,17 +312,22 @@ export function useUploadReview(params: UploadReviewParams) {
       return "failed";
     }
 
-    const nextRowStates = {
-      ...rowStates,
-      [currentIndex]: { ...rowForm, skip, transactionId, linked: !!linkedId },
-    };
+    setImportId(currentImportId);
+
+    const nextRowStates = isAlreadyUploaded
+      ? rowStates
+      : {
+          ...rowStates,
+          [currentIndex]: { ...rowForm, skip, transactionId, linked: !!linkedId },
+        };
     setRowStates(nextRowStates);
 
     let nextIndex = currentIndex + 1;
+    while (nextIndex < totalRows && alreadyUploaded.has(nextIndex) && !nextRowStates[nextIndex]) nextIndex++;
     let result: CommitResult = "advanced";
     if (nextIndex >= totalRows) {
       // Last row of the file: go back to whatever was jumped over, if anything.
-      const pending = pendingIndexes(nextRowStates, totalRows);
+      const pending = pendingIndexes(nextRowStates, totalRows, alreadyUploaded);
       if (pending.length === 0) {
         nextIndex = currentIndex;
         result = "all-reviewed";
@@ -282,13 +340,20 @@ export function useUploadReview(params: UploadReviewParams) {
       }
     }
 
-    persistProgress({
-      formValues: effectiveFormValues,
-      currentIndex: nextIndex,
-      rowStates: nextRowStates,
-    });
+    persistProgress(
+      {
+        formValues: effectiveFormValues,
+        currentIndex: nextIndex,
+        rowStates: nextRowStates,
+      },
+      currentImportId
+    );
     setCurrentIndex(nextIndex);
     return result;
+  }
+
+  function startImportOfThisFile() {
+    return startImport(plenifyService, { accountId, fileName, fileHash, rows: rowsToImport });
   }
 
   function saveAndNext() {
@@ -347,6 +412,7 @@ export function useUploadReview(params: UploadReviewParams) {
   // Declares the statement done: the draft (and the raw rows it holds) is removed.
   // Everything saved so far is already in PlenifyService.
   function finishImport() {
+    if (importId) discardImportIfEmpty(plenifyService, importId);
     clearDraft(draftKey);
     router.push("/overview");
   }
@@ -361,6 +427,7 @@ export function useUploadReview(params: UploadReviewParams) {
   function discardImport(removeCreated: boolean) {
     if (removeCreated) {
       try {
+        if (importId) discardRecordedImport(plenifyService, importId);
         Object.values(rowStates).forEach((state) => {
           if (state.transactionId && !state.linked) {
             plenifyService.deleteTransaction(state.transactionId);
@@ -384,6 +451,7 @@ export function useUploadReview(params: UploadReviewParams) {
 
     let updatedCount = 0;
     try {
+      if (importId) moveImportToAccount(plenifyService, importId, chosenAccountId);
       Object.values(rowStates).forEach((state) => {
         if (!state.transactionId) return;
         if (plenifyService.moveTransactionToAccount(state.transactionId, chosenAccountId)) {
@@ -410,7 +478,8 @@ export function useUploadReview(params: UploadReviewParams) {
     }
   }
 
-  const reviewedCount = totalRows - pendingIndexes(rowStates, totalRows).length;
+  const reviewedCount = totalRows - pendingIndexes(rowStates, totalRows, alreadyUploaded).length;
+  const nothingNew = totalRows > 0 && alreadyUploaded.size === totalRows;
   const createdCount = Object.values(rowStates).filter(
     (state) => state.transactionId && !state.linked
   ).length;
@@ -435,6 +504,8 @@ export function useUploadReview(params: UploadReviewParams) {
     rowForm,
     currentItem,
     rowSummaries,
+    alreadyUploaded,
+    nothingNew,
     accountId,
     chooseAccount,
     updateRowForm,
