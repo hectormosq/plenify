@@ -13,6 +13,7 @@ export interface WithDefaultControllerState {
   bankSyncAgain?: boolean;
   bankDataVersion?: number;
   shownBankDataVersion?: number;
+  updateFailed?: boolean;
 }
 
 export interface WithCategories {

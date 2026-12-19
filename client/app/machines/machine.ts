@@ -112,6 +112,9 @@ export const machine = setup({
         reenableSource(plenifyService, event.sourceId, event.choice);
       }
     },
+    recordUpdateFailure: assign({ updateFailed: true }),
+    forgetUpdateFailure: assign({ updateFailed: false }),
+    reportError: ({ event }) => console.error((event as unknown as { error: unknown }).error),
     recordBankDataChange: assign({
       bankDataVersion: ({ context }) => (context.bankDataVersion ?? 0) + 1,
     }),
@@ -149,6 +152,7 @@ export const machine = setup({
         RESET: ".reset",
         RESET_CATEGORIES: ".resetCategories",
         SET_ACTIVE_DATE: ".initialized.transactions",
+        EXIT_TRANSACTION: { actions: "forgetUpdateFailure" },
       },
       states: {
         initializing: {
@@ -273,9 +277,12 @@ export const machine = setup({
             loaded: {
               on: {
                 EXIT_TRANSACTION: {
-                  actions: assign({
-                    currentTransaction: () => undefined,
-                  }),
+                  actions: [
+                    "forgetUpdateFailure",
+                    assign({
+                      currentTransaction: () => undefined,
+                    }),
+                  ],
                   target: "#plenify.app.loaded",
                 },
               },
@@ -307,6 +314,7 @@ export const machine = setup({
               },
             },
             update: {
+              entry: "forgetUpdateFailure",
               initial: "saving",
               states: {
                 saving: {
@@ -320,6 +328,10 @@ export const machine = setup({
                     },
                     onDone: {
                       target: "success",
+                    },
+                    onError: {
+                      target: "#plenify.app.initialized.transactions",
+                      actions: ["recordUpdateFailure", "reportError"],
                     },
                   },
                 },

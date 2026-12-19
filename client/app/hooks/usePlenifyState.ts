@@ -53,6 +53,8 @@ export const usePlenifyState = () => {
       : undefined;
   });
 
+  const updateFailed = useSelector(actor, (state) => !!state.context.updateFailed);
+
   const deleteConfirmation = useSelector(actor, (state) => {
     return state.matches({ app: { transaction: { delete: "confirm" } } })
   });
@@ -184,6 +186,7 @@ export const usePlenifyState = () => {
     activeToDate,
     categories,
     currentTransaction,
+    updateFailed,
     deleteConfirmation,
     confirmDelete,
     cancelDelete,
