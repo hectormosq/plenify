@@ -206,15 +206,8 @@ function snapshotOfAbsorbed(service: PlenifyService, transactionId: string): Abs
 const hasOwnCategories = (service: PlenifyService, categories: string[]) =>
   categories.some((category) => category !== service.defaultCategoryId);
 
-function absorbInto(service: PlenifyService, survivorId: string, absorbed: AbsorbedTransaction) {
-  const store = service.store;
-  if (!store.getCell(Tables.transactions, survivorId, "notes") && absorbed.row.notes) {
-    store.setCell(Tables.transactions, survivorId, "notes", String(absorbed.row.notes));
-  }
-  if (!hasOwnCategories(service, categoriesOf(service, survivorId)) && hasOwnCategories(service, absorbed.tags)) {
-    setCategories(service, survivorId, absorbed.tags);
-  }
-  store.delRow(Tables.transactions, absorbed.id);
+function dropAbsorbed(service: PlenifyService, absorbed: AbsorbedTransaction) {
+  service.store.delRow(Tables.transactions, absorbed.id);
   service.deleteTransactionCategories(absorbed.id);
 }
 
@@ -232,7 +225,7 @@ export function joinRecord(
     store.setCell(Tables.sourceRecords, recordId, "transaction", transactionId);
     takeValuesOfJoiningRecord(service, recordId, transactionId);
     dropManualRecordsOf(service, transactionId);
-    if (absorbed) absorbInto(service, transactionId, absorbed);
+    if (absorbed) dropAbsorbed(service, absorbed);
     writeChange(
       service,
       transactionId,

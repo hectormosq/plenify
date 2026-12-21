@@ -176,7 +176,7 @@ describe("joining a candidate", () => {
     ]);
   });
 
-  it("fills the chosen Transaction's empty notes and Categories from the one waiting for review", () => {
+  it("leaves the chosen Transaction's Categories and notes as the user had them, even when empty", () => {
     const service = makeService();
     legacyTransaction(service, "coffee", { tags: [] });
     legacyTransaction(service, "other", { day: "2026-03-11" });
@@ -185,7 +185,7 @@ describe("joining a candidate", () => {
 
     joinCandidate(service, transactionId, "coffee");
 
-    expect(service.getTransaction("coffee")).toEqual(expect.objectContaining({ notes: "from the bank", tags: ["c_fun"] }));
+    expect(service.getTransaction("coffee")).toEqual(expect.objectContaining({ notes: "", tags: ["c_default"] }));
   });
 
   it("brings the Transaction that waited for review back when its record is detached", () => {
