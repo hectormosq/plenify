@@ -5,11 +5,16 @@ export const UNVERSIONED = 0;
 export type DataVersionComparison = "same" | "older" | "newer";
 
 export class BackupVersionError extends Error {
-  constructor(readonly comparison: Exclude<DataVersionComparison, "same">, readonly backupVersion: number) {
+  constructor(
+    readonly comparison: Exclude<DataVersionComparison, "same">,
+    readonly backupVersion: number,
+    message?: string
+  ) {
     super(
-      comparison === "newer"
-        ? `This Backup comes from a newer version of Plenify (data version ${backupVersion}, this app uses ${DATA_VERSION}). Update the app before restoring it.`
-        : `This Backup comes from an older version of Plenify (data version ${backupVersion}, this app uses ${DATA_VERSION}). Confirm the restore to apply it.`
+      message ??
+        (comparison === "newer"
+          ? `This Backup comes from a newer version of Plenify (data version ${backupVersion}, this app uses ${DATA_VERSION}). Update the app before restoring it.`
+          : `This Backup comes from an older version of Plenify (data version ${backupVersion}, this app uses ${DATA_VERSION}). Confirm the restore to apply it.`)
     );
     this.name = "BackupVersionError";
   }
