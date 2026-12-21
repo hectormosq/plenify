@@ -1,7 +1,6 @@
 import dayjs from "dayjs";
 import {
   Box,
-  Button,
   Card,
   CardContent,
   Chip,
@@ -27,8 +26,6 @@ type TransactionRowCardProps = {
   onNotesChange?: (notes: string) => void;
   // The row's recorded decision is "skipped"; saving it again reverses that.
   skipped?: boolean;
-  onConfirmMatch?: () => void;
-  isLinkedMatch?: boolean;
 };
 
 export default function TransactionRowCard({
@@ -38,8 +35,6 @@ export default function TransactionRowCard({
   onTagsChange,
   onNotesChange,
   skipped,
-  onConfirmMatch,
-  isLinkedMatch,
 }: TransactionRowCardProps) {
   const { categories } = usePlenifyState();
 
@@ -49,32 +44,12 @@ export default function TransactionRowCard({
       className={classes.transactionCard}
     >
       <CardContent>
-        {/* Header: Account | match / skipped markers */}
         <div className={classes.cardHeader}>
           <Box display="flex" alignItems="center" gap={1}>
             <Typography variant="body2" className={classes.mutedText}>
               {transaction?.accountId ? accountName(plenifyService, transaction.accountId) : ""}
             </Typography>
-            {onConfirmMatch && (
-              <Chip
-                size="small"
-                label="Possible Match"
-                color="warning"
-                variant="outlined"
-              />
-            )}
           </Box>
-
-          {onConfirmMatch && (
-            <Button
-              size="small"
-              variant={isLinkedMatch ? "contained" : "outlined"}
-              color="warning"
-              onClick={onConfirmMatch}
-            >
-              {isLinkedMatch ? "Linked (click to unlink)" : "This is the same transaction"}
-            </Button>
-          )}
 
           {skipped && (
             <Chip size="small" label="Skipped" variant="outlined" className={classes.dateChip} />

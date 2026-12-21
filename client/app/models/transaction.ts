@@ -13,6 +13,11 @@ export type TransactionByType = Record<
   TransactionType | UtilsType.ALL,
   Transaction[]
 >;
+export enum MatchMark {
+  POSSIBLE_MATCH = "possibleMatch",
+  MATCHED_AUTOMATICALLY = "matchedAutomatically",
+}
+
 export interface Transaction {
   id?: string;
   accountId?: string;
@@ -25,9 +30,10 @@ export interface Transaction {
   currency?: currency;
   tags: string[];
   createdTs?: number;
+  matchMarks?: MatchMark[];
 }
 
-export type TransactionChanges = { id: string } & Partial<Omit<Transaction, "id" | "sample" | "createdTs">>;
+export type TransactionChanges = { id: string } & Partial<Omit<Transaction, "id" | "sample" | "createdTs" | "matchMarks">>;
 
 export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 

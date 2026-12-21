@@ -3,7 +3,7 @@ import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 
-export type ChangeAction = "match" | "undoMatch" | "detach";
+export type ChangeAction = "match" | "undoMatch" | "detach" | "differentMovements" | "undoDifferentMovements";
 
 export interface NewChange {
   automatic: boolean;

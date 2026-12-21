@@ -1,0 +1,176 @@
+"use client";
+
+import { useRef, useState } from "react";
+import Button from "@app/components/buttons/Button";
+import Amount from "@app/components/amount/Amount";
+import CategoryTag from "@app/components/categories/CategoryTag";
+import { plenifyService } from "@app/services";
+import { undoMatch } from "@app/services/matcher";
+import {
+  differentMovementsDecisionOf,
+  joinCandidate,
+  keptAsDifferentMovements,
+  markDifferentMovements,
+  matchesToReview,
+  revertDifferentMovements,
+  reviewOf,
+} from "@app/services/matchesToReview";
+import { isValidDate, MatchMark, signedAmount, Transaction } from "@app/models/transaction";
+import { SourceRecordKind } from "@app/models/sources";
+import { plural } from "@app/components/accounts/wording";
+import { MATCH_MARK_LABELS } from "@app/components/transactions/MatchMarks";
+import classes from "./MatchesToReview.module.scss";
+
+const SOURCE_KIND_TEXT: Record<SourceRecordKind, string> = {
+  [SourceRecordKind.BANK]: "From the bank",
+  [SourceRecordKind.FILE]: "From an uploaded file",
+  [SourceRecordKind.MANUAL]: "Typed by hand",
+  [SourceRecordKind.LEGACY]: "Recorded before Sources",
+};
+
+const descriptionOf = (transaction?: Transaction) => transaction?.description.trim() || "No description";
+
+function TransactionSummary({ transaction, note }: { transaction: Transaction; note?: string }) {
+  return (
+    <>
+      <h4 className={classes.description}>{descriptionOf(transaction)}</h4>
+      <div className={classes.details}>
+        <span>{isValidDate(transaction.date) ? transaction.date.toLocaleDateString() : "No valid date"}</span>
+        <Amount value={signedAmount(transaction.amount, transaction.transactionType)} currency={transaction.currency} />
+      </div>
+      {transaction.notes && <div className={classes.muted}>{transaction.notes}</div>}
+      <div className={classes.categories}>
+        {transaction.tags?.map((tag) => <CategoryTag key={tag} id={tag} />)}
+      </div>
+      {note && <div className={classes.muted}>{note}</div>}
+    </>
+  );
+}
+
+const hasMark = (transaction: Transaction | undefined, mark: MatchMark) => !!transaction?.matchMarks?.includes(mark);
+
+export function MatchDecision({ transactionId, onChanged }: { transactionId: string; onChanged: () => void }) {
+  const [, rerender] = useState(0);
+  const [outcome, setOutcome] = useState<string>();
+  const openedAt = useRef(Date.now());
+  const transaction = plenifyService.getTransaction(transactionId);
+  const [label] = useState(() =>
+    hasMark(transaction, MatchMark.POSSIBLE_MATCH)
+      ? `Possible match: ${descriptionOf(transaction)}`
+      : `Match decision: ${descriptionOf(transaction)}`
+  );
+  const review = hasMark(transaction, MatchMark.POSSIBLE_MATCH) ? reviewOf(plenifyService, transactionId) : undefined;
+  const differentMovements = review ? undefined : differentMovementsDecisionOf(plenifyService, transactionId);
+
+  const decided = (text?: string) => {
+    setOutcome(text);
+    rerender((count) => count + 1);
+    onChanged();
+  };
+  const secondsToDecide = () => Math.round((Date.now() - openedAt.current) / 1000);
+
+  const join = (candidate: Transaction) => {
+    if (joinCandidate(plenifyService, transactionId, candidate.id ?? "", { secondsToDecide: secondsToDecide() })) {
+      decided(`Joined "${descriptionOf(candidate)}": it is now one Transaction.`);
+    }
+  };
+
+  return (
+    <section className={classes.decision} aria-label={label}>
+      {outcome && (
+        <p role="status" className={classes.outcome}>
+          {outcome}
+        </p>
+      )}
+      {!transaction && !outcome && <p className={classes.muted}>This Transaction no longer exists.</p>}
+      {transaction && review && (
+        <>
+          <div className={classes.waiting}>
+            <TransactionSummary transaction={transaction} note={SOURCE_KIND_TEXT[review.sourceKind]} />
+          </div>
+          <p className={classes.muted}>
+            {review.candidates.length
+              ? `May be the same movement as ${plural(review.candidates.length, "Transaction")}, most similar first:`
+              : "No candidate is left for it."}
+          </p>
+          <div className={classes.candidates}>
+            {review.candidates.map((candidate) => (
+              <article key={candidate.id} className={classes.candidate}>
+                <TransactionSummary transaction={candidate} note={candidate.typedByHand ? "Typed by hand: joining it is final" : undefined} />
+                <Button variant="outlined" size="small" onClick={() => join(candidate)}>
+                  Join this one
+                </Button>
+              </article>
+            ))}
+          </div>
+          <Button
+            size="small"
+            onClick={() => {
+              markDifferentMovements(plenifyService, transactionId, { secondsToDecide: secondsToDecide() });
+              decided("Kept as different movements: this pair won't be offered again.");
+            }}
+          >
+            Different movements
+          </Button>
+        </>
+      )}
+      {transaction && hasMark(transaction, MatchMark.MATCHED_AUTOMATICALLY) && (
+        <>
+          <TransactionSummary transaction={transaction} note={MATCH_MARK_LABELS[MatchMark.MATCHED_AUTOMATICALLY]} />
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              undoMatch(plenifyService, transactionId);
+              decided("Match undone: the movement it joined is its own Transaction again.");
+            }}
+          >
+            Undo match
+          </Button>
+        </>
+      )}
+      {transaction && differentMovements && !outcome && (
+        <>
+          <TransactionSummary transaction={transaction} />
+          <p className={classes.muted}>
+            Kept as a different movement from {plural(differentMovements.candidates.length, "Transaction")}.
+          </p>
+        </>
+      )}
+      {transaction && differentMovements && (
+        <Button
+          size="small"
+          onClick={() => {
+            revertDifferentMovements(plenifyService, transactionId);
+            decided(undefined);
+          }}
+        >
+          Undo
+        </Button>
+      )}
+    </section>
+  );
+}
+
+export default function MatchesToReview({ onChanged }: { onChanged: () => void }) {
+  const [transactionIds] = useState(() => matchesToReview(plenifyService));
+  const [keptApartIds] = useState(() => keptAsDifferentMovements(plenifyService));
+
+  return (
+    <section className={classes.section} aria-label="Matches to review">
+      <h3>Matches to review ({transactionIds.length})</h3>
+      {transactionIds.length === 0 && <p className={classes.muted}>No matches to review.</p>}
+      {transactionIds.map((transactionId) => (
+        <MatchDecision key={transactionId} transactionId={transactionId} onChanged={onChanged} />
+      ))}
+      {keptApartIds.length > 0 && (
+        <section className={classes.section} aria-label="Kept as different movements">
+          <h3>Kept as different movements ({keptApartIds.length})</h3>
+          {keptApartIds.map((transactionId) => (
+            <MatchDecision key={transactionId} transactionId={transactionId} onChanged={onChanged} />
+          ))}
+        </section>
+      )}
+    </section>
+  );
+}

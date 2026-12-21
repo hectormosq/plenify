@@ -8,6 +8,7 @@ import { createAccount, listAccounts, mergeAccounts } from "./accounts";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
 import { TransactionType } from "../models/transaction";
 import { recordLegacyTransactions } from "./sourceRecords";
+import { matchesToReview } from "./matchesToReview";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
   createIndexedDbPersister: (store: unknown) => ({
@@ -433,7 +434,7 @@ describe("Sync matches the Transactions an Account already has", () => {
     ]);
   });
 
-  it("creates nothing for a movement with several candidates, and leaves its record waiting on the next Sync", () => {
+  it("keeps a movement with several candidates as its own Transaction marked Possible match, once", () => {
     const service = connectedWithUploadedMonth([
       { id: "uploaded-1", date: new Date(2026, 10, 10) },
       { id: "uploaded-2", date: new Date(2026, 10, 11) },
@@ -442,9 +443,11 @@ describe("Sync matches the Transactions an Account already has", () => {
     expect(applySync(service, response([tx()]), NOW)).toEqual({ created: 0, joined: 0, toReview: 1 });
     expect(applySync(service, response([tx()]), NOW)).toEqual({ created: 0, joined: 0, toReview: 0 });
 
-    expect(novemberTransactions(service)).toHaveLength(2);
-    const bankRecords = Object.values(tables(service).sourceRecords).filter((r) => (r as { entryReference?: string }).entryReference);
-    expect(bankRecords).toEqual([expect.objectContaining({ entryReference: "e1", transaction: "", dismissed: false })]);
+    const waiting = novemberTransactions(service).filter((t) => !t.id?.startsWith("uploaded"));
+    expect(waiting).toEqual([
+      expect.objectContaining({ description: "COMPRA SUPERMERCADO EL PUENTE", matchMarks: ["possibleMatch"] }),
+    ]);
+    expect(matchesToReview(service)).toEqual([waiting[0].id]);
   });
 });
 

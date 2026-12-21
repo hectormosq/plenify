@@ -4,6 +4,7 @@ import CategoryTag from "../categories/CategoryTag";
 import classes from "./transaction-list.module.css";
 import Link from "next/link";
 import Amount from "../amount/Amount";
+import MatchMarks from "./MatchMarks";
 
 export default function TransactionList(props: {
   transactionList: Transaction[];
@@ -17,6 +18,7 @@ export default function TransactionList(props: {
           <div key={transaction.id} className={classes.row}>
             <div className={classes.descriptionContainer}>
               <div>{transaction.description.trim() || "No description"}</div>
+              <MatchMarks transaction={transaction} />
               <div className={classes.categories}>
                 {transaction.tags &&
                   transaction.tags.map((tag: string) => {

@@ -30,6 +30,7 @@ import {
 } from "@/app/services/fileImports";
 import { CandidateTransaction, candidatesForFileRow, joinRecord } from "@/app/services/matcher";
 import { editTransactionByUser } from "@/app/services/userEdits";
+import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
 
 export type UploadReviewParams = {
   fileRows: string[][];
@@ -187,11 +188,9 @@ export function useUploadReview(params: UploadReviewParams) {
     const fileRowIndex = (formValues.selectedRow as number) + currentIndex;
     const row = fileRows[fileRowIndex];
     if (!row || !accountId) return [];
-    return candidatesForFileRow(plenifyService, accountId, fileRowOf(processRow(row, formValues)));
-  }, [fileRows, formValues, currentIndex, accountId]);
+    return candidatesForFileRow(plenifyService, accountId, fileRowOf(processRow(row, formValues)), identities[currentIndex]);
+  }, [fileRows, formValues, currentIndex, accountId, identities]);
 
-  // The transaction this import already created for the current row, if any (as opposed
-  // to a pre-existing one linked via "This is the same transaction").
   const createdId = rowStates[currentIndex]?.linked
     ? undefined
     : rowStates[currentIndex]?.transactionId;
@@ -230,20 +229,6 @@ export function useUploadReview(params: UploadReviewParams) {
 
   function updateRowForm(patch: Partial<RowState>) {
     setRowForm((prev) => ({ ...prev, ...patch }));
-  }
-
-  // "This is the same transaction" on a possible match: loads that record's category/
-  // notes into the current row and links its id, so Save & Next updates it (with the
-  // freshly-parsed date/amount) instead of creating a duplicate. Lets a wrong/outdated
-  // category or note on the old entry get corrected in the same step as confirming it.
-  // Clicking it again on the confirmed match unlinks it, so the row goes back to its own
-  // record (or a new one) and keeps the edited categories/notes.
-  function confirmMatch(match: CandidateTransaction) {
-    if (rowForm.linked && rowForm.transactionId === match.id) {
-      updateRowForm({ linked: false, matchedAutomatically: false, transactionId: createdId });
-      return;
-    }
-    updateRowForm(linkedTo(match, false));
   }
 
   // Records the decision for the open row (save or skip), writes it to PlenifyService and
@@ -323,6 +308,8 @@ export function useUploadReview(params: UploadReviewParams) {
         transactionId = createdId ?? Object.keys(result)[0];
         currentImportId = currentImportId ?? startImportOfThisFile();
         recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), transactionId);
+        if (currentItem.transactions.length) markPossibleMatch(plenifyService, transactionId);
+        else clearPossibleMatch(plenifyService, transactionId);
       }
     } catch (e) {
       console.error(e);
@@ -530,7 +517,6 @@ export function useUploadReview(params: UploadReviewParams) {
     accountId,
     chooseAccount,
     updateRowForm,
-    confirmMatch,
     saveAndNext,
     skipAndNext,
     goPrevious,

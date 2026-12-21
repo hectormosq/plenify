@@ -14,6 +14,7 @@ import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceKind, sourceKindOf, SourceRecordKind } from "../models/sources";
 import { AccountKind, accountName, createAccount, DEFAULT_ACCOUNT_KIND } from "./accounts";
 import { matchNewRecord } from "./matcher";
+import { markPossibleMatch } from "./matchesToReview";
 import { localMidnight } from "./sourceRecords";
 
 
@@ -334,12 +335,18 @@ export function applySync(
         });
         recordByReference.set(row.externalId, newRecordId);
         const { outcome } = matchNewRecord(service, newRecordId);
-        if (outcome === "joined") result.joined++;
-        if (outcome === "toReview") result.toReview++;
-        if (outcome !== "new") continue;
+        if (outcome === "joined") {
+          result.joined++;
+          continue;
+        }
         const transactionId = createTransaction(service, row, { accountId, sample }, categorize);
         store.setCell(Tables.sourceRecords, newRecordId, "transaction", transactionId);
-        result.created++;
+        if (outcome === "toReview") {
+          markPossibleMatch(service, transactionId);
+          result.toReview++;
+        } else {
+          result.created++;
+        }
       }
 
       if (complete) {

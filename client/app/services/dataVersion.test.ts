@@ -15,6 +15,7 @@ jest.mock("tinybase/persisters/persister-indexed-db", () => ({
 const schemaShapeOfEachDataVersion: Record<number, string> = {
   1: "706e1da67c95",
   2: "6f1836b17550",
+  3: "5444aa5339df",
 };
 
 const shapeOf = (schema: unknown) => createHash("sha256").update(JSON.stringify(schema)).digest("hex").slice(0, 12);
