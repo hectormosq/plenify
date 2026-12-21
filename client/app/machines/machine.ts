@@ -4,7 +4,8 @@ import {
   ControllerEvent,
   isActiveDateEvent,
   SelectTransactionEvent,
-  TransactionEvent,
+  AddTransactionEvent,
+  UpdateTransactionEvent,
   WithActiveDateRange,
 } from "./types";
 import { DEFAULT_CONTEXT } from "./defaults";
@@ -14,6 +15,7 @@ import {
   TransactionByType,
   TransactionType,
   UtilsType,
+  TransactionChanges,
 } from "../models/transaction";
 import dayjs from "dayjs";
 import { BankSyncSummary, removeBankConnection, syncBanks } from "../bank/lib/syncBanks";
@@ -75,11 +77,11 @@ export const machine = setup({
     ),
     updateTransaction: fromPromise(
       async ({
-        input: { transaction },
+        input: { changes },
       }: {
-        input: { transaction: Transaction };
+        input: { changes: TransactionChanges };
       }) => {
-        return plenifyService.updateTransaction(transaction);
+        return plenifyService.updateTransaction(changes);
       }
     ),
     syncBanks: fromPromise(async () => syncBanks(plenifyService)),
@@ -110,6 +112,9 @@ export const machine = setup({
         reenableSource(plenifyService, event.sourceId, event.choice);
       }
     },
+    recordUpdateFailure: assign({ updateFailed: true }),
+    forgetUpdateFailure: assign({ updateFailed: false }),
+    reportError: ({ event }) => console.error((event as unknown as { error: unknown }).error),
     recordBankDataChange: assign({
       bankDataVersion: ({ context }) => (context.bankDataVersion ?? 0) + 1,
     }),
@@ -147,6 +152,7 @@ export const machine = setup({
         RESET: ".reset",
         RESET_CATEGORIES: ".resetCategories",
         SET_ACTIVE_DATE: ".initialized.transactions",
+        EXIT_TRANSACTION: { actions: "forgetUpdateFailure" },
       },
       states: {
         initializing: {
@@ -271,9 +277,12 @@ export const machine = setup({
             loaded: {
               on: {
                 EXIT_TRANSACTION: {
-                  actions: assign({
-                    currentTransaction: () => undefined,
-                  }),
+                  actions: [
+                    "forgetUpdateFailure",
+                    assign({
+                      currentTransaction: () => undefined,
+                    }),
+                  ],
                   target: "#plenify.app.loaded",
                 },
               },
@@ -305,19 +314,24 @@ export const machine = setup({
               },
             },
             update: {
+              entry: "forgetUpdateFailure",
               initial: "saving",
               states: {
                 saving: {
                   invoke: {
                     src: "updateTransaction",
                     input: ({ event }) => {
-                      const { transaction } = event as TransactionEvent;
+                      const { changes } = event as UpdateTransactionEvent;
                       return {
-                        transaction,
+                        changes,
                       };
                     },
                     onDone: {
                       target: "success",
+                    },
+                    onError: {
+                      target: "#plenify.app.initialized.transactions",
+                      actions: ["recordUpdateFailure", "reportError"],
                     },
                   },
                 },
@@ -333,7 +347,7 @@ export const machine = setup({
               invoke: {
                 src: "addTransaction",
                 input: ({ event }) => {
-                  const { transaction } = event as TransactionEvent;
+                  const { transaction } = event as AddTransactionEvent;
                   return {
                     transaction,
                   };

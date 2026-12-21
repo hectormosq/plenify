@@ -30,6 +30,7 @@ import { useAccountTarget } from "@app/hooks/useAccountTarget";
 import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
 import TransactionTypeSelector from "@app/components/buttons/TransactionTypeSelector";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 
@@ -48,6 +49,7 @@ export default function AdminPage() {
     idle,
     loading,
     currentTransaction,
+    updateFailed,
   } = usePlenifyState();
 
   const { id } = useParams() as { id: string[] };
@@ -183,6 +185,14 @@ export default function AdminPage() {
 
   return (
     <>
+      {updateFailed && !loading && (
+        <div className={classes.updateFailure} role="alert">
+          {currentTransaction
+            ? "Your changes couldn't be saved. Try again."
+            : "This Transaction no longer exists, so your changes weren't saved."}{" "}
+          <Link href="/transaction-list">Back to the list</Link>
+        </div>
+      )}
       {loading || !accountsSetUp ? (
         <Loader />
       ) : !transactionId || currentTransaction ? (
@@ -378,9 +388,7 @@ export default function AdminPage() {
           </Dialog>
         </div>
       ) : (
-        <>
-          <div>Transaction not Found</div>
-        </>
+        !updateFailed && <div>Transaction not Found</div>
       )}
     </>
   );

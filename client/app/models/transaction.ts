@@ -27,6 +27,8 @@ export interface Transaction {
   createdTs?: number;
 }
 
+export type TransactionChanges = { id: string } & Partial<Omit<Transaction, "id" | "sample" | "createdTs">>;
+
 export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 
 export const signedAmount = (amount: number, transactionType: TransactionType | string) =>

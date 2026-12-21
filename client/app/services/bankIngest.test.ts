@@ -462,7 +462,7 @@ describe("Sync idempotency and user edits", () => {
     applySync(service, response([tx()]), NOW);
     const [created] = novemberTransactions(service);
 
-    service.updateTransaction({ ...created, tags: ["c_work"], notes: "shared with Ana", description: "Weekly shop" });
+    service.updateTransaction({ ...created, id: created.id!, tags: ["c_work"], notes: "shared with Ana", description: "Weekly shop" });
     applySync(service, response([tx({ description: "COMPRA SUPERMERCADO EL PUENTE 2" })]), NOW);
 
     const [after] = novemberTransactions(service);
@@ -720,7 +720,7 @@ describe("Sample data", () => {
     applyDefaultChoices(service, connection, NOW);
     applySync(service, response([tx()]), NOW);
     const [created] = novemberTransactions(service);
-    service.updateTransaction({ ...created, tags: ["c_work"], description: "Weekly shop", amount: 50 });
+    service.updateTransaction({ ...created, id: created.id!, tags: ["c_work"], description: "Weekly shop", amount: 50 });
 
     const restored = makeService();
     await restored.importDb(service.exportDb());
