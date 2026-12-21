@@ -1,31 +1,53 @@
 import { useSelector } from "@xstate/react";
-import { useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
+import { createActor, SnapshotFrom } from "xstate";
 import { usePlenifyContext } from "../context";
 import {
   Transaction,
-  TransactionByType,
   TransactionType,
   UtilsType,
   TransactionChanges,
 } from "../models/transaction";
 import { Categories } from "../models/categories";
-import { ActiveDateEvent } from "../machines";
+import { ActiveDateEvent, DEFAULT_CONTEXT, machine } from "../machines";
 import type { ChosenBankAccounts, ReenabledBankSource } from "../bank/lib/syncBanks";
+
+type PlenifySnapshot = SnapshotFrom<typeof machine>;
+
+const SERVER_RENDERED_SNAPSHOT: PlenifySnapshot = createActor(machine, { input: DEFAULT_CONTEXT }).getSnapshot();
+
+const subscribeToNothing = () => () => {};
+
+const useHydrated = () =>
+  useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  );
+
+const useSelectorMatchingServer = <T>(
+  actor: ReturnType<typeof usePlenifyContext>,
+  selector: (state: PlenifySnapshot) => T
+) => {
+  const hydrated = useHydrated();
+  const selected = useSelector(actor, selector);
+  return hydrated ? selected : selector(SERVER_RENDERED_SNAPSHOT);
+};
 
 export const usePlenifyState = () => {
   const actor = usePlenifyContext();
 
-  const activeFromDate = useSelector(actor, (state) =>
+  const activeFromDate = useSelectorMatchingServer(actor, (state) =>
     state.matches({ app: "loaded" }) ? (state.context.activeFromDate as string) : ""
   );
 
-  const activeToDate = useSelector(actor, (state) =>
+  const activeToDate = useSelectorMatchingServer(actor, (state) =>
     state.matches({ app: "loaded" }) ? (state.context.activeToDate as string) : ""
   );
 
-  const transactions = useSelector(actor, (state) =>
-    state.matches({ app: "loaded" })
-      ? (state.context.transactions as TransactionByType)
+  const transactions = useSelectorMatchingServer(actor, (state) =>
+    state.matches({ app: "loaded" }) && state.context.transactions
+      ? state.context.transactions
       : {
           [TransactionType.INCOME]: [] as Transaction[],
           [TransactionType.EXPENSE]: [] as Transaction[],
@@ -33,37 +55,40 @@ export const usePlenifyState = () => {
         }
   );
 
-  const categories = useSelector(actor, (state) =>
+  const categories = useSelectorMatchingServer(actor, (state) =>
     state.matches({ app: "loaded" }) || state.matches({ app: { transaction: "loaded" } }) || state.matches({ app: { transaction: { delete: "confirm" } } })
-      ? (state.context.categories as Categories)
+      ? (state.context.categories ?? ({} as Categories))
       : ({} as Categories)
   );
 
-  const idle = useSelector(actor, (state) => {
+  const idle = useSelectorMatchingServer(actor, (state) => {
     return state.matches({ app: "loaded" }) ? true : false;
   });
 
-  const loading = useSelector(actor, (state) => {
+  const loading = useSelectorMatchingServer(actor, (state) => {
     return !state.matches({ app: "loaded" }) && !state.matches({ app: { transaction: "loaded" } }) && !state.matches({ app: { transaction: { delete: "confirm" } } }) ? true : false;
   });
 
-  const currentTransaction = useSelector(actor, (state) => {
+  const currentTransaction = useSelectorMatchingServer(actor, (state) => {
     return state.matches({ app: { transaction: "loaded" } }) || state.matches({ app: { transaction: { delete: "confirm" } } })
       ? (state.context.currentTransaction as Transaction)
       : undefined;
   });
 
-  const updateFailed = useSelector(actor, (state) => !!state.context.updateFailed);
+  const failedOperation = useSelectorMatchingServer(actor, (state) => state.context.failedOperation);
 
-  const deleteConfirmation = useSelector(actor, (state) => {
+  const deleteConfirmation = useSelectorMatchingServer(actor, (state) => {
     return state.matches({ app: { transaction: { delete: "confirm" } } })
   });
 
 
-  const storeReady = useSelector(actor, (state) => !state.matches({ app: "initializing" }));
+  const storeReady = useSelectorMatchingServer(
+    actor,
+    (state) => !state.matches({ app: "initializing" }) && !state.matches({ app: "setupFailed" })
+  );
 
-  const bankSyncing = useSelector(actor, (state) => state.matches({ bankSync: "syncing" }));
-  const bankSync = useSelector(actor, (state) => state.context.bankSync);
+  const bankSyncing = useSelectorMatchingServer(actor, (state) => state.matches({ bankSync: "syncing" }));
+  const bankSync = useSelectorMatchingServer(actor, (state) => state.context.bankSync);
 
   const syncBanks = useCallback(() => {
     actor.send({ type: "SYNC_BANKS" });
@@ -148,6 +173,10 @@ export const usePlenifyState = () => {
     [actor]
   );
 
+  const dismissFailure = useCallback(() => {
+    actor.send({ type: "DISMISS_FAILURE" });
+  }, [actor]);
+
   const exitTransaction = useCallback(() => {
     actor.send({
       type: "EXIT_TRANSACTION",
@@ -186,7 +215,8 @@ export const usePlenifyState = () => {
     activeToDate,
     categories,
     currentTransaction,
-    updateFailed,
+    failedOperation,
+    dismissFailure,
     deleteConfirmation,
     confirmDelete,
     cancelDelete,

@@ -5,6 +5,7 @@ import Header from "./components/header";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { actor, PlenifyContext } from "./context";
 import SessionProvider from "./components/SessionProvider";
+import DataOperationFailure from "./components/DataOperationFailure/DataOperationFailure";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import "./styles/styles.scss";
@@ -34,7 +35,7 @@ export default function RootLayout({
             <Header />
             <main>
               <LocalizationProvider dateAdapter={AdapterDayjs}>
-                {children}
+                <DataOperationFailure>{children}</DataOperationFailure>
               </LocalizationProvider>
             </main>
           </PlenifyContext.Provider>

@@ -13,8 +13,20 @@ export interface WithDefaultControllerState {
   bankSyncAgain?: boolean;
   bankDataVersion?: number;
   shownBankDataVersion?: number;
-  updateFailed?: boolean;
+  failedOperation?: DataOperation;
 }
+
+export type DataOperation =
+  | "setup"
+  | "setActiveDates"
+  | "getTransactions"
+  | "getCategories"
+  | "getTransaction"
+  | "addTransaction"
+  | "updateTransaction"
+  | "deleteTransaction"
+  | "reset"
+  | "resetCategories";
 
 export interface WithCategories {
   categories: Categories;
@@ -104,6 +116,7 @@ export type ControllerEvent =
       type: "SYNC_BANKS";
     }
   | { type: "STORE_READY" }
+  | { type: "DISMISS_FAILURE" }
   | ({ type: "BANK_ACCOUNTS_CHOSEN" } & ChosenBankAccounts)
   | ({ type: "BANK_SOURCE_REENABLED" } & ReenabledBankSource)
   | { type: "BANK_CONNECTION_REMOVED"; connectionId: string };

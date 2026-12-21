@@ -9,6 +9,10 @@
   line-height: 1.4;
 }
 
+.error {
+  border-color: var(--errorColor);
+}
+
 .warning {
   border-color: var(--warningColor);
 }

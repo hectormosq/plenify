@@ -2,10 +2,10 @@
  * @jest-environment-options {"customExportConditions": ["node", "require"]}
  */
 import "@testing-library/jest-dom";
-import { createActor } from "xstate";
+import { Actor, createActor, SnapshotFrom, waitFor as waitForMachine } from "xstate";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
 import { TransactionType } from "@app/models/transaction";
@@ -44,18 +44,43 @@ jest.mock("next/navigation", () => {
   return { useRouter: () => router, useParams: () => ({ id: ["t1"] }), usePathname: () => "/admin/add/t1" };
 });
 
-async function openTransaction() {
+type MachineState = SnapshotFrom<typeof machine>;
+
+let actor: Actor<typeof machine>;
+
+async function settle(reached: (state: MachineState) => boolean) {
+  await act(async () => {
+    await waitForMachine(actor, reached);
+  });
+}
+
+const loaded = (state: MachineState) => state.matches({ app: "loaded" });
+const transactionOpen = (state: MachineState) => state.matches({ app: { transaction: "loaded" } });
+const failedTo = (operation: string) => (state: MachineState) => state.context.failedOperation === operation;
+
+async function renderPage() {
+  actor = createActor(machine, { input: {} }).start();
   render(
-    <PlenifyContext.Provider value={createActor(machine, { input: {} }).start()}>
+    <PlenifyContext.Provider value={actor}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <AdminPage />
       </LocalizationProvider>
     </PlenifyContext.Provider>
   );
-  await screen.findByDisplayValue("Groceries");
+  await settle(loaded);
+  await settle(transactionOpen);
 }
 
-const save = () => fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+async function openTransaction() {
+  await renderPage();
+  expect(screen.getByDisplayValue("Groceries")).toBeInTheDocument();
+}
+
+async function saveAndSettle() {
+  fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+  await settle((state) => loaded(state) && failedTo("updateTransaction")(state));
+  await settle(transactionOpen);
+}
 
 describe("Saving a Transaction that can't be updated", () => {
   let reported: jest.SpyInstance;
@@ -90,9 +115,9 @@ describe("Saving a Transaction that can't be updated", () => {
     await openTransaction();
     plenifyService.deleteTransaction("t1");
 
-    save();
+    await saveAndSettle();
 
-    const message = await screen.findByRole("alert");
+    const message = screen.getByRole("alert");
     expect(message).toHaveTextContent("This Transaction no longer exists, so your changes weren't saved.");
     expect(message).not.toHaveTextContent("t1");
     expect(screen.getByRole("link", { name: "Back to the list" })).toHaveAttribute("href", "/transaction-list");
@@ -105,9 +130,36 @@ describe("Saving a Transaction that can't be updated", () => {
       throw new Error("Storage failed");
     });
 
-    save();
+    await saveAndSettle();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Your changes couldn't be saved. Try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Your changes couldn't be saved. Try again.");
     expect(screen.getByDisplayValue("Groceries")).toBeInTheDocument();
+  });
+});
+
+describe("Opening a Transaction that can't be read", () => {
+  let reported: jest.SpyInstance;
+
+  beforeEach(() => {
+    reported = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    plenifyService.store.delTables();
+  });
+
+  afterEach(() => {
+    reported.mockRestore();
+    jest.restoreAllMocks();
+  });
+
+  it("says it couldn't be opened, with a way back to the list", async () => {
+    jest.spyOn(plenifyService, "getTransaction").mockImplementation(() => {
+      throw new Error("Storage failed");
+    });
+
+    await renderPage();
+
+    expect(failedTo("getTransaction")(actor.getSnapshot())).toBe(true);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't open this Transaction.");
+    expect(screen.getByRole("link", { name: "Back to the list" })).toHaveAttribute("href", "/transaction-list");
+    expect(screen.queryByText("Transaction not Found")).not.toBeInTheDocument();
   });
 });

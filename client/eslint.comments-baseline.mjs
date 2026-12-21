@@ -1,5 +1,4 @@
 export default [
-  "app/admin/add/*/page.tsx",
   "app/admin/upload/components/ReviewQueueSidebar.test.tsx",
   "app/admin/upload/components/ReviewQueueSidebar.tsx",
   "app/admin/upload/components/TransactionFormMapper.tsx",
