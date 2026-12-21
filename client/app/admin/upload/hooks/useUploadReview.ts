@@ -399,8 +399,8 @@ export function useUploadReview(params: UploadReviewParams) {
   );
 
   // Every row parsed once per column mapping, for the sidebar list - only processRow
-  // (pure parsing, no I/O). Deliberately does NOT call candidatesForFileRow here: that
-  // TinyBase query is what made the old all-rows-at-once review freeze the tab, and it
+  // (pure parsing, no I/O). Deliberately does NOT call candidatesForFileRow here: scanning every
+  // Transaction per row is what made the old all-rows-at-once review freeze the tab, and it
   // stays scoped to only the single currently-open row (see currentItem above).
   // Uses formValues (stable), NOT effectiveFormValues (re-identified on every keystroke
   // in the Account field) - RowSummary never shows the account, so re-parsing all rows

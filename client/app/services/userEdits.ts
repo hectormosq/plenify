@@ -1,16 +1,13 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { Transaction, TransactionChanges } from "../models/transaction";
+import { parsedJson } from "./changeHistory";
 
 export type EditableField = keyof Omit<TransactionChanges, "id">;
 
 export function editedFieldsOf(service: PlenifyService, transactionId: string): EditableField[] {
-  try {
-    const parsed: unknown = JSON.parse(String(service.store.getCell(Tables.transactions, transactionId, "editedFields") ?? "[]"));
-    return Array.isArray(parsed) ? (parsed as EditableField[]) : [];
-  } catch {
-    return [];
-  }
+  const parsed = parsedJson<unknown>(service.store.getCell(Tables.transactions, transactionId, "editedFields"), []);
+  return Array.isArray(parsed) ? (parsed as EditableField[]) : [];
 }
 
 const comparable = (value: unknown) =>

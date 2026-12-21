@@ -325,8 +325,8 @@ describe("the Change history of match decisions", () => {
         candidates: ["t1"],
         chosen: "t1",
         secondsToDecide: 0,
-        before: { date: localDay("2026-03-11"), description: "coffee" },
-        after: { date: localDay("2026-03-10"), description: "CARD PAYMENT COFFEE CORNER" },
+        before: expect.objectContaining({ date: localDay("2026-03-11"), description: "coffee", tags: ["c_food"] }),
+        after: expect.objectContaining({ date: localDay("2026-03-10"), description: "CARD PAYMENT COFFEE CORNER" }),
       }),
     ]);
   });
@@ -418,13 +418,31 @@ describe("undoing a match and detaching a record", () => {
     expect(changesOf(service, "t1")).toEqual([]);
   });
 
-  it("refuses to detach a record typed by hand", () => {
+  it("makes a match with a Transaction typed by hand final, dropping its Manual record and keeping what the user typed", () => {
     const service = makeService();
     const manualId = manualTransaction(service);
     const recordId = newBankRecord(service);
     joinRecord(service, recordId, manualId, { automatic: false, candidates: [manualId] });
 
-    expect(detachRecord(service, `manual:${manualId}`)).toBeUndefined();
+    expect(service.store.hasRow(Tables.sourceRecords, `manual:${manualId}`)).toBe(false);
+    expect(service.getTransaction(manualId)).toMatchObject({ tags: ["c_food"], transactionType: TransactionType.EXPENSE });
+    expect(detachRecord(service, recordId)).toBeUndefined();
+    expect(transactionOf(service, recordId)).toBe(manualId);
+  });
+
+  it("keeps the Matched automatically mark while another automatic match still stands", () => {
+    const service = makeService();
+    legacyTransaction(service, "t1");
+    const bankRecordId = newBankRecord(service);
+    matchNewRecord(service, bankRecordId);
+    const fileRecordId = newFileRecord(service);
+    matchNewRecord(service, fileRecordId);
+
+    detachRecord(service, fileRecordId);
+
+    expect(service.store.getCell(Tables.transactions, "t1", "matchedAutomatically")).toBe(true);
+    detachRecord(service, bankRecordId);
+    expect(service.store.getCell(Tables.transactions, "t1", "matchedAutomatically")).toBeUndefined();
   });
 });
 
@@ -478,6 +496,16 @@ describe("matching the bank Transactions created before the matcher, once", () =
 
     expect(matchEarlierBankRecords(service)).toBe(0);
     expect(service.store.getRowIds(Tables.transactions).sort()).toEqual(["bank-t", "legacy-1", "legacy-2"]);
+  });
+
+  it("leaves a Legacy Transaction that two earlier bank Transactions could take for review", () => {
+    const service = makeService();
+    legacyTransaction(service, "legacy-t");
+    bankTransactionFromBeforeTheMatcher(service, "bank-1");
+    bankTransactionFromBeforeTheMatcher(service, "bank-2");
+
+    expect(matchEarlierBankRecords(service)).toBe(0);
+    expect(service.store.getRowIds(Tables.transactions).sort()).toEqual(["bank-1", "bank-2", "legacy-t"]);
   });
 
   it("runs only once", () => {
