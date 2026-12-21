@@ -450,13 +450,13 @@ export function useUploadReview(params: UploadReviewParams) {
 
     let updatedCount = 0;
     try {
-      if (importId) moveImportToAccount(plenifyService, importId, chosenAccountId);
       Object.values(rowStates).forEach((state) => {
         if (!state.transactionId) return;
         if (plenifyService.moveTransactionToAccount(state.transactionId, chosenAccountId)) {
           updatedCount += 1;
         }
       });
+      if (importId) moveImportToAccount(plenifyService, importId, chosenAccountId);
     } catch (e) {
       console.error(e);
       setSnackState({
