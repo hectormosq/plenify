@@ -12,12 +12,13 @@
   line-height: 1.4rem;
   text-decoration: none;
   white-space: nowrap;
+  align-self: flex-start;
 }
 
 .possibleMatch {
-  color: var(--warningColor);
+  color: color-mix(in srgb, var(--warningColor) 55%, var(--foreground));
 }
 
 .matchedAutomatically {
-  color: var(--infoColor);
+  color: color-mix(in srgb, var(--infoColor) 70%, var(--foreground));
 }
