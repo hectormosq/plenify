@@ -5,7 +5,7 @@ import Link from "next/link";
 import Button from "@app/components/buttons/Button";
 import Amount from "@app/components/amount/Amount";
 import { plenifyService } from "@app/services";
-import { RestoredRecord, restoreRecord, skippedRecordsOf, skippedSourceName } from "@app/services/skippedRecords";
+import { RestoredRecord, restoreRecord, skippedRecordsOf, sourceNameOf } from "@app/services/skippedRecords";
 import { localMidnight } from "@app/services/sourceRecords";
 import { MATCHES_TO_REVIEW_HREF } from "@app/components/transactions/matchRoutes";
 import classes from "./SkippedRecords.module.scss";
@@ -35,7 +35,7 @@ export default function SkippedRecords({ sourceId }: { sourceId: string }) {
 
   return (
     <section className={classes.section}>
-      <h1>Skipped from {skippedSourceName(plenifyService, sourceId)}</h1>
+      <h1>Skipped from {sourceNameOf(plenifyService, sourceId)}</h1>
       <p className={classes.muted}>
         Movements skipped in an upload or deleted, which no later Sync or upload brings back. Restore one to match it
         again.

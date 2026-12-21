@@ -4,8 +4,7 @@ import { comesFromASource, SourceKind, sourceKindOf, sourceRecordKindOf } from "
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { incomingRecordOf, MatchResult, matchNewRecord, transactionOfOwnRecord } from "./matcher";
 import { markPossibleMatch } from "./matchesToReview";
-import { writeChange } from "./changeHistory";
-import { isDismissed } from "./dismissedRecords";
+import { isDismissed, writeRestoreChange } from "./dismissedRecords";
 
 export interface SkippedRecord {
   recordId: string;
@@ -55,14 +54,14 @@ export function restoreRecord(service: PlenifyService, recordId: string, now = D
           );
     store.setCell(Tables.sourceRecords, recordId, "transaction", transactionId);
     if (match.outcome === "toReview") markPossibleMatch(service, transactionId);
-    writeChange(service, transactionId, "restore", { automatic: false, record: recordId, chosen: transactionId }, now);
+    writeRestoreChange(service, recordId, transactionId, now);
     service.updateLastUpdated();
     restored = { outcome: match.outcome, transactionId, candidates: match.candidates };
   });
   return restored;
 }
 
-export function skippedSourceName(service: PlenifyService, sourceId: string) {
+export function sourceNameOf(service: PlenifyService, sourceId: string) {
   const source = service.store.getRow(Tables.sources, sourceId);
   const accountName = String(service.store.getCell(Tables.accounts, String(source.account ?? ""), "name") ?? "");
   if (sourceKindOf(source) === SourceKind.FILE) return `files uploaded into ${accountName}`;

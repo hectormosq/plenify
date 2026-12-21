@@ -49,7 +49,7 @@ What one Source said about one money movement, kept as it arrived (dates, amount
 _Avoid_: Raw transaction, bank transaction, import row (outside the upload screen)
 
 **Skipped**:
-The Dismissed source records of one Source, listed so the user can restore one; a restored record goes through Match again as if it had just arrived, so it joins a Transaction, waits in Matches to review, or becomes a new Transaction. A Legacy record has no Source, so it stays Dismissed and is listed nowhere.
+The Dismissed source records of one Source, listed so the user can restore one; a restored record goes through Match again, so it joins a Transaction, waits in Matches to review, or becomes a new Transaction. A Legacy record has no Source, so it stays Dismissed and is listed nowhere.
 _Avoid_: Trash, deleted items, ignored (that is a bank Source the user chose not to sync)
 
 **Match**:
@@ -141,7 +141,7 @@ Money lent to or borrowed from a person and expected to come back; both the mone
 _Avoid_: Debt (for money lent), gift
 
 **Change**:
-One action recorded on a Transaction, by the user or by the app: which fields went from what to what, when, and whether it came from a suggestion. An action that touches several Transactions (a Split, both sides of a Transfer) leaves one Change on each. A Change is never edited or removed; undoing an action is a new Change.
+One action recorded on a Transaction, by the user or by the app: which fields went from what to what, when, and whether it came from a suggestion. Dismissing or restoring a Source record is a Change on the Transaction it left or joined; a row skipped before it was ever saved belongs to none, so its Change names only the record. An action that touches several Transactions (a Split, both sides of a Transfer) leaves one Change on each. A Change is never edited or removed; undoing an action is a new Change.
 _Avoid_: Decision log, audit log, event
 
 **Change history**:

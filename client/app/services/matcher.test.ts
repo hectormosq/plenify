@@ -556,7 +556,7 @@ describe("an uploaded row joined by the user", () => {
     skipFileRow(service, importId, "row-1", row);
 
     expect(service.getTransaction("t1")?.date).toEqual(new Date(localDay("2026-03-11")));
-    expect(changesOf(service, "t1").map((change) => change.action)).toEqual(["match", "undoMatch"]);
+    expect(changesOf(service, "t1").map((change) => change.action)).toEqual(["match", "undoMatch", "dismiss"]);
   });
 
   it("gives the Transaction back its values when the row is saved as new afterwards", () => {

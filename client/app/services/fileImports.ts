@@ -5,8 +5,7 @@ import { SourceKind, SourceRecordKind, sourceKindOf } from "../models/sources";
 import { isValidDate } from "../models/transaction";
 import { fileRecordIdOf, isoDate } from "./sourceRecords";
 import { releaseJoinedRecord } from "./matcher";
-import { dismissRecord } from "./dismissedRecords";
-import { writeChange } from "./changeHistory";
+import { dismissRecord, writeRestoreChange } from "./dismissedRecords";
 
 export interface FileRow {
   date: Date;
@@ -139,8 +138,17 @@ function recordsOfImport(service: PlenifyService, importId: string) {
   return Object.entries(service.store.getTable(Tables.sourceRecords)).filter(([, record]) => record.import === importId);
 }
 
-function recordOfRow(service: PlenifyService, importId: string, rowIdentity: string) {
-  return recordsOfImport(service, importId).find(([, record]) => record.rowIdentity === rowIdentity);
+interface FileRowRecord {
+  sourceId: string;
+  recordId: string;
+  existing?: Record<string, unknown>;
+}
+
+function fileRowRecordOf(service: PlenifyService, importId: string, rowIdentity: string): FileRowRecord | undefined {
+  const sourceId = String(service.store.getCell(Tables.imports, importId, "source") ?? "");
+  if (!sourceId) return undefined;
+  const existing = recordsOfImport(service, importId).find(([, record]) => record.rowIdentity === rowIdentity);
+  return { sourceId, recordId: existing?.[0] ?? fileRecordIdOf(sourceId, rowIdentity), existing: existing?.[1] };
 }
 
 const fileRecordCells = (sourceId: string, importId: string, rowIdentity: string, row: FileRow, transactionId: string) => ({
@@ -164,32 +172,27 @@ export function recordFileRow(
   transactionId: string,
   now = Date.now()
 ) {
-  const store = service.store;
-  const sourceId = String(store.getCell(Tables.imports, importId, "source") ?? "");
-  if (!sourceId) return undefined;
-  const existing = recordOfRow(service, importId, rowIdentity);
-  if (existing && existing[1].transaction !== transactionId) releaseJoinedRecord(service, existing[0], now);
-  const recordId = existing?.[0] ?? fileRecordIdOf(sourceId, rowIdentity);
-  const wasDismissed = existing?.[1].dismissed === true;
-  store.setRow(Tables.sourceRecords, recordId, fileRecordCells(sourceId, importId, rowIdentity, row, transactionId));
-  if (wasDismissed) {
-    writeChange(service, transactionId, "restore", { automatic: false, record: recordId, chosen: transactionId }, now);
-  }
+  const fileRowRecord = fileRowRecordOf(service, importId, rowIdentity);
+  if (!fileRowRecord) return undefined;
+  const { sourceId, recordId, existing } = fileRowRecord;
+  if (existing && existing.transaction !== transactionId) releaseJoinedRecord(service, recordId, now);
+  service.store.setRow(Tables.sourceRecords, recordId, fileRecordCells(sourceId, importId, rowIdentity, row, transactionId));
+  if (existing?.dismissed === true) writeRestoreChange(service, recordId, transactionId, now);
   service.updateLastUpdated();
   return recordId;
 }
 
 export function skipFileRow(service: PlenifyService, importId: string, rowIdentity: string, row: FileRow, now = Date.now()) {
+  const fileRowRecord = fileRowRecordOf(service, importId, rowIdentity);
+  if (!fileRowRecord) return undefined;
+  const { sourceId, recordId, existing } = fileRowRecord;
+  if (existing?.dismissed === true) return recordId;
   const store = service.store;
-  const sourceId = String(store.getCell(Tables.imports, importId, "source") ?? "");
-  if (!sourceId) return undefined;
-  const existing = recordOfRow(service, importId, rowIdentity);
-  if (existing?.[1].dismissed === true) return existing[0];
-  const recordId = existing?.[0] ?? fileRecordIdOf(sourceId, rowIdentity);
   store.transaction(() => {
+    const formerTransaction = String(existing?.transaction ?? "");
     if (existing) releaseJoinedRecord(service, recordId, now);
     else store.setRow(Tables.sourceRecords, recordId, fileRecordCells(sourceId, importId, rowIdentity, row, ""));
-    dismissRecord(service, recordId, now);
+    dismissRecord(service, recordId, now, formerTransaction);
     service.updateLastUpdated();
   });
   return recordId;

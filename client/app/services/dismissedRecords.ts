@@ -5,8 +5,15 @@ import { writeChange } from "./changeHistory";
 export const isDismissed = (service: PlenifyService, recordId: string) =>
   service.store.getCell(Tables.sourceRecords, recordId, "dismissed") === true;
 
-export function dismissRecord(service: PlenifyService, recordId: string, now = Date.now()) {
-  const transactionId = String(service.store.getCell(Tables.sourceRecords, recordId, "transaction") ?? "");
+const transactionOfRecord = (service: PlenifyService, recordId: string) =>
+  String(service.store.getCell(Tables.sourceRecords, recordId, "transaction") ?? "");
+
+export function dismissRecord(
+  service: PlenifyService,
+  recordId: string,
+  now = Date.now(),
+  transactionId = transactionOfRecord(service, recordId)
+) {
   service.store.setPartialRow(Tables.sourceRecords, recordId, { transaction: "", dismissed: true });
   writeChange(
     service,
@@ -16,3 +23,6 @@ export function dismissRecord(service: PlenifyService, recordId: string, now = D
     now
   );
 }
+
+export const writeRestoreChange = (service: PlenifyService, recordId: string, transactionId: string, now: number) =>
+  writeChange(service, transactionId, "restore", { automatic: false, record: recordId, chosen: transactionId }, now);
