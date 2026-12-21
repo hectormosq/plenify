@@ -10,6 +10,7 @@ export type RowState = {
   // (confirmed via "This is the same transaction"), false/absent when this import created
   // it. Linked records are updated but never deleted by the review.
   linked?: boolean;
+  matchedAutomatically?: boolean;
 };
 
 export type UploadDraft = {
@@ -50,7 +51,8 @@ function isRowState(value: unknown): value is RowState {
     value.tags.every((tag) => typeof tag === "string") &&
     typeof value.notes === "string" &&
     (value.transactionId === undefined || typeof value.transactionId === "string") &&
-    (value.linked === undefined || typeof value.linked === "boolean")
+    (value.linked === undefined || typeof value.linked === "boolean") &&
+    (value.matchedAutomatically === undefined || typeof value.matchedAutomatically === "boolean")
   );
 }
 

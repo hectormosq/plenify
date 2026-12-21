@@ -4,10 +4,11 @@ import { UploadFileConfigFormValues } from "../model/UploadFile";
 import { computeDraftKey, loadDraft, saveDraft } from "../model/uploadDraft";
 import { TransactionType } from "@/app/models/transaction";
 import * as fileImports from "@/app/services/fileImports";
+import * as matcher from "@/app/services/matcher";
+import * as userEdits from "@/app/services/userEdits";
 
 const mockPush = jest.fn();
 const mockService = {
-  getTransactionByProps: jest.fn(),
   addTransaction: jest.fn(),
   updateTransaction: jest.fn(),
   moveTransactionToAccount: jest.fn(),
@@ -41,7 +42,7 @@ jest.mock("@/app/services/fileImports", () => ({
   rowsAlreadyUploaded: jest.fn(),
   startImport: jest.fn(),
   importExists: jest.fn(),
-  recordFileRow: jest.fn(),
+  recordFileRow: jest.fn(() => "record-1"),
   forgetFileRow: jest.fn(),
   moveImportToAccount: jest.fn(),
   discardImport: jest.fn(),
@@ -49,6 +50,19 @@ jest.mock("@/app/services/fileImports", () => ({
 }));
 
 const mockFileImports = jest.mocked(fileImports);
+
+jest.mock("@/app/services/matcher", () => ({
+  candidatesForFileRow: jest.fn(),
+  joinRecord: jest.fn(),
+}));
+
+const mockMatcher = jest.mocked(matcher);
+
+jest.mock("@/app/services/userEdits", () => ({
+  editTransactionByUser: jest.fn(),
+}));
+
+const mockUserEdits = jest.mocked(userEdits);
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -107,6 +121,7 @@ const existingMatch = {
   notes: "old note",
   amount: 10,
   tags: ["cat-existing"],
+  typedByHand: true,
 };
 
 function renderMapper(values: UploadFileConfigFormValues = formValues) {
@@ -126,7 +141,7 @@ function click(name: string | RegExp) {
 }
 
 function withMatches() {
-  mockService.getTransactionByProps.mockReturnValue({ ALL: [existingMatch] });
+  mockMatcher.candidatesForFileRow.mockReturnValue([existingMatch]);
 }
 
 describe("TransactionFormMapper", () => {
@@ -134,7 +149,8 @@ describe("TransactionFormMapper", () => {
     window.localStorage.clear();
     jest.clearAllMocks();
     let created = 0;
-    mockService.getTransactionByProps.mockReturnValue({ ALL: [] });
+    mockMatcher.candidatesForFileRow.mockReturnValue([]);
+    mockFileImports.recordFileRow.mockReturnValue("record-1");
     mockService.moveTransactionToAccount.mockReturnValue(true);
     mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set());
     mockFileImports.startImport.mockReturnValue("import-1");
@@ -247,7 +263,17 @@ describe("TransactionFormMapper", () => {
     );
   });
 
-  it("links to an existing transaction and updates it instead of adding", () => {
+  it("looks for candidates in the Account of the upload", () => {
+    renderMapper();
+
+    expect(mockMatcher.candidatesForFileRow).toHaveBeenCalledWith(
+      mockService,
+      "acc-1",
+      expect.objectContaining({ description: "Shop A", amount: -10 })
+    );
+  });
+
+  it("joins the existing transaction the user links, with the seconds it took, instead of adding", () => {
     withMatches();
     renderMapper();
 
@@ -256,17 +282,46 @@ describe("TransactionFormMapper", () => {
     click("Save & Next");
 
     expect(mockService.addTransaction).not.toHaveBeenCalled();
-    expect(mockService.updateTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "existing-1",
-        description: "Shop A",
-        tags: ["cat-existing"],
-        notes: "old note",
-      })
-    );
+    expect(mockService.updateTransaction).not.toHaveBeenCalled();
+    expect(mockMatcher.joinRecord).toHaveBeenCalledWith(mockService, "record-1", "existing-1", {
+      automatic: false,
+      candidates: ["existing-1"],
+      secondsToDecide: expect.any(Number),
+    });
+    expect(mockUserEdits.editTransactionByUser).toHaveBeenCalledWith(mockService, {
+      id: "existing-1",
+      tags: ["cat-existing"],
+      notes: "old note",
+    });
     expect(loadDraft(draftKey)?.rowStates[0]).toEqual(
       expect.objectContaining({ transactionId: "existing-1", linked: true, skip: false })
     );
+  });
+
+  it("links the only candidate on its own when it wasn't typed by hand, and joins it as automatic", () => {
+    mockMatcher.candidatesForFileRow.mockReturnValue([{ ...existingMatch, typedByHand: false }]);
+    renderMapper();
+
+    screen.getByRole("button", { name: "Linked (click to unlink)" });
+    click("Save & Next");
+
+    expect(mockService.addTransaction).not.toHaveBeenCalled();
+    expect(mockMatcher.joinRecord).toHaveBeenCalledWith(mockService, "record-1", "existing-1", {
+      automatic: true,
+      candidates: ["existing-1"],
+      secondsToDecide: 0,
+    });
+  });
+
+  it("adds a new transaction when the user unlinks the match made on its own", () => {
+    mockMatcher.candidatesForFileRow.mockReturnValue([{ ...existingMatch, typedByHand: false }]);
+    renderMapper();
+
+    click("Linked (click to unlink)");
+    click("Save as new & Next");
+
+    expect(mockMatcher.joinRecord).not.toHaveBeenCalled();
+    expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: "Shop A" }));
   });
 
   it("removes the copy this import created when the row is linked afterwards", () => {
@@ -280,9 +335,7 @@ describe("TransactionFormMapper", () => {
     click("This is the same transaction");
     click("Save & Next");
 
-    expect(mockService.updateTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "existing-1" })
-    );
+    expect(mockMatcher.joinRecord).toHaveBeenCalledWith(mockService, "record-1", "existing-1", expect.anything());
     expect(mockService.deleteTransaction).toHaveBeenCalledWith("new-1");
     expect(mockService.addTransaction).toHaveBeenCalledTimes(1);
   });
@@ -539,9 +592,9 @@ describe("TransactionFormMapper", () => {
   });
 
   it("discard can also remove what the import created, but never linked transactions", () => {
-    mockService.getTransactionByProps
-      .mockReturnValueOnce({ ALL: [existingMatch] })
-      .mockReturnValue({ ALL: [] });
+    mockMatcher.candidatesForFileRow.mockImplementation((_service, _accountId, row) =>
+      row.description === "Shop A" ? [existingMatch] : []
+    );
     renderMapper();
     click("This is the same transaction");
     click("Save & Next");

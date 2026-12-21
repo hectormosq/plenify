@@ -1,6 +1,7 @@
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import { FileSignature } from "../model/fileSignature";
 import { Transaction } from "@/app/models/transaction";
+import { CandidateTransaction } from "@/app/services/matcher";
 import classes from "./TransactionFormMapper.module.scss";
 import ReviewQueueSidebar from "./ReviewQueueSidebar";
 import TransactionRowCard from "./TransactionRowCard";
@@ -210,7 +211,7 @@ export default function TransactionFormMapper(
             </AccordionSummary>
             <AccordionDetails sx={{ px: 0 }}>
               {currentItem.transactions.map(
-                (transaction: Transaction, tIdx: number) => (
+                (transaction: CandidateTransaction, tIdx: number) => (
                   <Box key={tIdx} sx={{ mb: 1 }}>
                     <TransactionRowCard
                       transaction={transaction}

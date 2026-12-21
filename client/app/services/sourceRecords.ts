@@ -11,6 +11,11 @@ export const manualRecordId = (transactionId: string) => `manual:${transactionId
 
 export const isoDate = (date: Date) => dayjs(date).format("YYYY-MM-DD");
 
+export const localMidnight = (isoDay: string) => {
+  const [y, m, d] = isoDay.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
 const snapshotOf = (row: Row) => ({
   date: typeof row.date === "number" && Number.isFinite(row.date) ? isoDate(new Date(row.date)) : "",
   amount: typeof row.amount === "number" ? signedAmount(row.amount, String(row.transactionType ?? "")) : NaN,

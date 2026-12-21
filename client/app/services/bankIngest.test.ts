@@ -7,6 +7,7 @@ import { AccountChoice, applyAccountChoices, applySync, bankConnectionState, bui
 import { createAccount, listAccounts, mergeAccounts } from "./accounts";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
 import { TransactionType } from "../models/transaction";
+import { recordLegacyTransactions } from "./sourceRecords";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
   createIndexedDbPersister: (store: unknown) => ({
@@ -398,6 +399,52 @@ describe("applySync", () => {
         dismissed: false,
       }),
     ]);
+  });
+});
+
+describe("Sync matches the Transactions an Account already has", () => {
+  function connectedWithUploadedMonth(transactions: { id: string; date: Date }[]) {
+    const service = makeService();
+    applyDefaultChoices(service, connection, NOW);
+    const accountId = accountIdNamed(service, "Demo Bank A · Cuenta corriente")!;
+    for (const { id, date } of transactions) {
+      service.addTransaction({
+        id,
+        accountId,
+        sample: true,
+        date,
+        description: "Supermercado",
+        amount: 42.5,
+        transactionType: TransactionType.EXPENSE,
+        tags: ["c_super"],
+      });
+    }
+    recordLegacyTransactions(service);
+    return service;
+  }
+
+  it("joins an uploaded movement instead of creating it twice", () => {
+    const service = connectedWithUploadedMonth([{ id: "uploaded", date: new Date(2026, 10, 11) }]);
+
+    expect(applySync(service, response([tx()]), NOW)).toEqual({ created: 0, joined: 1, toReview: 0 });
+
+    expect(novemberTransactions(service).map((t) => [t.id, t.description])).toEqual([
+      ["uploaded", "COMPRA SUPERMERCADO EL PUENTE"],
+    ]);
+  });
+
+  it("creates nothing for a movement with several candidates, and leaves its record waiting on the next Sync", () => {
+    const service = connectedWithUploadedMonth([
+      { id: "uploaded-1", date: new Date(2026, 10, 10) },
+      { id: "uploaded-2", date: new Date(2026, 10, 11) },
+    ]);
+
+    expect(applySync(service, response([tx()]), NOW)).toEqual({ created: 0, joined: 0, toReview: 1 });
+    expect(applySync(service, response([tx()]), NOW)).toEqual({ created: 0, joined: 0, toReview: 0 });
+
+    expect(novemberTransactions(service)).toHaveLength(2);
+    const bankRecords = Object.values(tables(service).sourceRecords).filter((r) => (r as { entryReference?: string }).entryReference);
+    expect(bankRecords).toEqual([expect.objectContaining({ entryReference: "e1", transaction: "", dismissed: false })]);
   });
 });
 

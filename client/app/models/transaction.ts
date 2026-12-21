@@ -34,6 +34,8 @@ export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 export const signedAmount = (amount: number, transactionType: TransactionType | string) =>
   transactionType === TransactionType.EXPENSE ? -Math.abs(amount) : amount;
 
+export const transactionTypeOf = (signed: number) => (signed < 0 ? TransactionType.EXPENSE : TransactionType.INCOME);
+
 export const isTransactionType =(value: unknown): value is TransactionType =>
   Object.values<unknown>(TransactionType).includes(value);
 

@@ -28,6 +28,8 @@ import {
   rowsAlreadyUploaded,
   startImport,
 } from "@/app/services/fileImports";
+import { CandidateTransaction, candidatesForFileRow, joinRecord } from "@/app/services/matcher";
+import { editTransactionByUser } from "@/app/services/userEdits";
 
 export type UploadReviewParams = {
   fileRows: string[][];
@@ -59,6 +61,20 @@ const fileRowOf = (transaction: Transaction): FileRow => ({
   description: String(transaction.description ?? ""),
 });
 
+const linkedTo = (match: CandidateTransaction, matchedAutomatically: boolean): RowState => ({
+  skip: false,
+  tags: match.tags ?? [],
+  notes: match.notes ?? "",
+  transactionId: match.id,
+  linked: true,
+  matchedAutomatically,
+});
+
+const automaticMatchAmong = (candidates: CandidateTransaction[]) =>
+  candidates.length === 1 && !candidates[0].typedByHand ? candidates[0] : undefined;
+
+const secondsSince = (startTs: number) => Math.round((Date.now() - startTs) / 1000);
+
 function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
@@ -87,6 +103,8 @@ export function useUploadReview(params: UploadReviewParams) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [rowStates, setRowStates] = useState<Record<number, RowState>>({});
   const [rowForm, setRowForm] = useState<RowState>(emptyRowState);
+  const [openedForm, setOpenedForm] = useState<RowState>(emptyRowState);
+  const rowOpenedAtRef = useRef<number>(Date.now());
   const [accountId, setAccountId] = useState(formValues.accountId ?? "");
   const [importId, setImportId] = useState<string | undefined>(undefined);
   const draftCreatedAtRef = useRef<number>(Date.now());
@@ -165,17 +183,12 @@ export function useUploadReview(params: UploadReviewParams) {
     return { fileRowIndex, row: processRow(row, effectiveFormValues) };
   }, [fileRows, formValues, effectiveFormValues, currentIndex]);
 
-  // Expensive (a TinyBase query scanning the transactions table) - account is never part
-  // of the match criteria (getTransactionByProps only matches on amount/transactionType/
-  // date, see plenify.ts's _executeWhere), so this must depend on formValues, NOT
-  // effectiveFormValues/account, or every keystroke while editing Account would re-run a
-  // duplicate-detection scan for no reason - this was the account-typing freeze.
   const possibleMatches = useMemo(() => {
     const fileRowIndex = (formValues.selectedRow as number) + currentIndex;
     const row = fileRows[fileRowIndex];
-    if (!row) return [];
-    return plenifyService.getTransactionByProps(processRow(row, formValues)).ALL;
-  }, [fileRows, formValues, currentIndex]);
+    if (!row || !accountId) return [];
+    return candidatesForFileRow(plenifyService, accountId, fileRowOf(processRow(row, formValues)));
+  }, [fileRows, formValues, currentIndex, accountId]);
 
   // The transaction this import already created for the current row, if any (as opposed
   // to a pre-existing one linked via "This is the same transaction").
@@ -204,7 +217,11 @@ export function useUploadReview(params: UploadReviewParams) {
   useEffect(() => {
     if (!initialized || !currentItem) return;
     const existing = rowStates[currentIndex];
-    setRowForm(existing ?? emptyRowState);
+    const automaticMatch = alreadyUploaded.has(currentIndex) ? undefined : automaticMatchAmong(currentItem.transactions);
+    const opened = existing ?? (automaticMatch ? linkedTo(automaticMatch, true) : emptyRowState);
+    setRowForm(opened);
+    setOpenedForm(opened);
+    rowOpenedAtRef.current = Date.now();
     // Only when a different row opens (or the draft has just loaded). currentItem is
     // rebuilt on every keystroke in the Account field, and re-seeding then would wipe
     // the notes/categories typed on the open row.
@@ -221,18 +238,12 @@ export function useUploadReview(params: UploadReviewParams) {
   // category or note on the old entry get corrected in the same step as confirming it.
   // Clicking it again on the confirmed match unlinks it, so the row goes back to its own
   // record (or a new one) and keeps the edited categories/notes.
-  function confirmMatch(match: Transaction) {
+  function confirmMatch(match: CandidateTransaction) {
     if (rowForm.linked && rowForm.transactionId === match.id) {
-      updateRowForm({ linked: false, transactionId: createdId });
+      updateRowForm({ linked: false, matchedAutomatically: false, transactionId: createdId });
       return;
     }
-    updateRowForm({
-      skip: false,
-      tags: match.tags ?? [],
-      notes: match.notes ?? "",
-      transactionId: match.id,
-      linked: true,
-    });
+    updateRowForm(linkedTo(match, false));
   }
 
   // Records the decision for the open row (save or skip), writes it to PlenifyService and
@@ -277,14 +288,25 @@ export function useUploadReview(params: UploadReviewParams) {
         // the import, so skipping just leaves it untouched.
         if (createdId) plenifyService.deleteTransaction(createdId);
       } else if (linkedId) {
-        plenifyService.updateTransaction({
-          ...currentItem.processedRow,
-          tags: rowForm.tags,
-          notes: rowForm.notes,
-          id: linkedId,
-        });
         currentImportId = currentImportId ?? startImportOfThisFile();
-        recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), linkedId);
+        const previous = rowStates[currentIndex];
+        const alreadyJoined = !!previous?.linked && previous.transactionId === linkedId;
+        const recordId = recordFileRow(
+          plenifyService,
+          currentImportId,
+          rowIdentity,
+          fileRowOf(currentItem.processedRow),
+          linkedId
+        );
+        if (recordId && !alreadyJoined) {
+          const automatic = !!rowForm.matchedAutomatically;
+          joinRecord(plenifyService, recordId, linkedId, {
+            automatic,
+            candidates: currentItem.transactions.flatMap((candidate) => (candidate.id ? [candidate.id] : [])),
+            secondsToDecide: automatic ? 0 : secondsSince(rowOpenedAtRef.current),
+          });
+        }
+        editTransactionByUser(plenifyService, { id: linkedId, tags: rowForm.tags, notes: rowForm.notes });
         // The row was saved as a new transaction before being linked to an existing
         // one - drop that copy, or the import leaves a duplicate behind.
         if (createdId && createdId !== linkedId) plenifyService.deleteTransaction(createdId);
@@ -377,8 +399,8 @@ export function useUploadReview(params: UploadReviewParams) {
   );
 
   // Every row parsed once per column mapping, for the sidebar list - only processRow
-  // (pure parsing, no I/O). Deliberately does NOT call getTransactionByProps here: that
-  // TinyBase query is what made the old all-rows-at-once review freeze the tab, and it
+  // (pure parsing, no I/O). Deliberately does NOT call candidatesForFileRow here: scanning every
+  // Transaction per row is what made the old all-rows-at-once review freeze the tab, and it
   // stays scoped to only the single currently-open row (see currentItem above).
   // Uses formValues (stable), NOT effectiveFormValues (re-identified on every keystroke
   // in the Account field) - RowSummary never shows the account, so re-parsing all rows
@@ -484,7 +506,7 @@ export function useUploadReview(params: UploadReviewParams) {
   ).length;
 
   // Whether the open row has edits that Save & Next has not written yet.
-  const baseline = rowStates[currentIndex] ?? emptyRowState;
+  const baseline = rowStates[currentIndex] ?? openedForm;
   const isDirty =
     rowForm.notes !== baseline.notes ||
     rowForm.tags.join("|") !== baseline.tags.join("|") ||

@@ -9,10 +9,12 @@ import type {
   BankEntry,
 } from "../bank/lib/wire";
 import { createCategorizer } from "../bank/lib/categorize";
-import { TransactionType } from "../models/transaction";
+import { transactionTypeOf } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceKind, sourceKindOf, SourceRecordKind } from "../models/sources";
 import { AccountKind, accountName, createAccount, DEFAULT_ACCOUNT_KIND } from "./accounts";
+import { matchNewRecord } from "./matcher";
+import { localMidnight } from "./sourceRecords";
 
 
 const DEMO_BANK_PROVIDER = "mock";
@@ -280,13 +282,10 @@ export function restoreSourcesAndBuildSyncRequest(service: PlenifyService, store
   };
 }
 
-const localMidnight = (isoDate: string) => {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  return new Date(y, m - 1, d);
-};
-
 export interface ApplySyncResult {
   created: number;
+  joined: number;
+  toReview: number;
 }
 
 export function applySync(
@@ -296,7 +295,7 @@ export function applySync(
 ): ApplySyncResult {
   const store = service.store;
   const categorize = createCategorizer(service.getCategories());
-  const result: ApplySyncResult = { created: 0 };
+  const result: ApplySyncResult = { created: 0, joined: 0, toReview: 0 };
 
   store.transaction(() => {
     for (const { accountId: bankAccountId, transactions, complete } of response.accounts) {
@@ -324,17 +323,22 @@ export function applySync(
           store.setPartialRow(Tables.sourceRecords, recordId, raw);
           continue;
         }
-        const transactionId = createTransaction(service, row, { accountId, sample }, categorize);
         const newRecordId = v4();
         store.setRow(Tables.sourceRecords, newRecordId, {
           kind: SourceRecordKind.BANK,
           source: sourceId,
           entryReference: row.externalId,
           ...raw,
-          transaction: transactionId,
+          transaction: "",
           dismissed: false,
         });
         recordByReference.set(row.externalId, newRecordId);
+        const { outcome } = matchNewRecord(service, newRecordId);
+        if (outcome === "joined") result.joined++;
+        if (outcome === "toReview") result.toReview++;
+        if (outcome !== "new") continue;
+        const transactionId = createTransaction(service, row, { accountId, sample }, categorize);
+        store.setCell(Tables.sourceRecords, newRecordId, "transaction", transactionId);
         result.created++;
       }
 
@@ -372,7 +376,7 @@ function createTransaction(
     id: transactionId,
     accountId,
     sample,
-    transactionType: row.amount < 0 ? TransactionType.EXPENSE : TransactionType.INCOME,
+    transactionType: transactionTypeOf(row.amount),
     date: localMidnight(row.bookingDate),
     description: row.description,
     amount: Math.abs(row.amount),
