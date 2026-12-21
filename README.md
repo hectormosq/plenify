@@ -13,6 +13,8 @@ _Easily set up a local development environment!_
 
 Environment variables, Google sign-in and Vercel setup: [`docs/configuration.md`](docs/configuration.md).
 
+Every page and how the user moves between them: [`docs/pages.md`](docs/pages.md).
+
 ## Contributing
 All contributions are welcome!
 
