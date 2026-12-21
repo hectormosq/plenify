@@ -30,6 +30,7 @@ import { useAccountTarget } from "@app/hooks/useAccountTarget";
 import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
 import TransactionTypeSelector from "@app/components/buttons/TransactionTypeSelector";
+import Notice from "@app/components/Notice/Notice";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
@@ -49,7 +50,7 @@ export default function AdminPage() {
     idle,
     loading,
     currentTransaction,
-    updateFailed,
+    failedOperation,
   } = usePlenifyState();
 
   const { id } = useParams() as { id: string[] };
@@ -93,12 +94,24 @@ export default function AdminPage() {
     }
   }, [transactionId, selectTransaction, idle]);
 
+  const saveFailed = failedOperation === "addTransaction" || failedOperation === "updateTransaction";
+
   useEffect(() => {
-    if (formState.isSubmitSuccessful && saved.current) {
-      saved.current = false;
-      reset(defaultTransaction);
-    }
-  }, [formState.isSubmitSuccessful, reset, defaultTransaction]);
+    if (!formState.isSubmitSuccessful || !saved.current || loading) return;
+    saved.current = false;
+    if (!saveFailed) reset(defaultTransaction);
+  }, [formState.isSubmitSuccessful, loading, saveFailed, reset, defaultTransaction]);
+
+  const failureMessage =
+    failedOperation === "updateTransaction"
+      ? currentTransaction
+        ? "Your changes couldn't be saved. Try again."
+        : "This Transaction no longer exists, so your changes weren't saved."
+      : failedOperation === "addTransaction"
+        ? "The Transaction wasn't saved. Check it and try again."
+        : failedOperation === "getTransaction"
+          ? "Couldn't open this Transaction."
+          : undefined;
 
   useEffect(() => {
     reset(
@@ -178,7 +191,7 @@ export default function AdminPage() {
       date: date,
       accountId: accountTarget.accountId,
       description: "Fake Transaction " + date.toISOString(),
-      amount: Math.floor(Math.random() * 501), // Random amount between 0 and 500
+      amount: Math.floor(Math.random() * 501),
       tags: tags,
     };
     addTransaction(fakeTransaction);
@@ -186,13 +199,16 @@ export default function AdminPage() {
 
   return (
     <>
-      {updateFailed && !loading && (
-        <div className={classes.updateFailure} role="alert">
-          {currentTransaction
-            ? "Your changes couldn't be saved. Try again."
-            : "This Transaction no longer exists, so your changes weren't saved."}{" "}
-          <Link href="/transaction-list">Back to the list</Link>
-        </div>
+      {failureMessage && !loading && (
+        <Notice tone="error" className={classes.failure}>
+          {failureMessage}
+          {failedOperation !== "addTransaction" && (
+            <>
+              {" "}
+              <Link href="/transaction-list">Back to the list</Link>
+            </>
+          )}
+        </Notice>
       )}
       {loading || !accountsSetUp ? (
         <Loader />
@@ -390,7 +406,7 @@ export default function AdminPage() {
           </Dialog>
         </div>
       ) : (
-        !updateFailed && <div>Transaction not Found</div>
+        !failureMessage && <div>Transaction not Found</div>
       )}
     </>
   );

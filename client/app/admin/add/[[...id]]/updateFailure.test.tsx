@@ -44,7 +44,7 @@ jest.mock("next/navigation", () => {
   return { useRouter: () => router, useParams: () => ({ id: ["t1"] }), usePathname: () => "/admin/add/t1" };
 });
 
-async function openTransaction() {
+function renderPage() {
   render(
     <PlenifyContext.Provider value={createActor(machine, { input: {} }).start()}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -52,6 +52,10 @@ async function openTransaction() {
       </LocalizationProvider>
     </PlenifyContext.Provider>
   );
+}
+
+async function openTransaction() {
+  renderPage();
   await screen.findByDisplayValue("Groceries");
 }
 
@@ -109,5 +113,31 @@ describe("Saving a Transaction that can't be updated", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Your changes couldn't be saved. Try again.");
     expect(screen.getByDisplayValue("Groceries")).toBeInTheDocument();
+  });
+});
+
+describe("Opening a Transaction that can't be read", () => {
+  let reported: jest.SpyInstance;
+
+  beforeEach(() => {
+    reported = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    plenifyService.store.delTables();
+  });
+
+  afterEach(() => {
+    reported.mockRestore();
+    jest.restoreAllMocks();
+  });
+
+  it("says it couldn't be opened, with a way back to the list", async () => {
+    jest.spyOn(plenifyService, "getTransaction").mockImplementation(() => {
+      throw new Error("Storage failed");
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't open this Transaction.");
+    expect(screen.getByRole("link", { name: "Back to the list" })).toHaveAttribute("href", "/transaction-list");
+    expect(screen.queryByText("Transaction not Found")).not.toBeInTheDocument();
   });
 });

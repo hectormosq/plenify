@@ -18,12 +18,8 @@
   margin-bottom: 1rem;
 }
 
-.updateFailure {
+.failure {
   margin-bottom: 1rem;
-  padding: 10px 14px;
-  border: 1px solid var(--errorColor);
-  border-radius: var(--componentRadius);
-  color: var(--foreground);
 
   a {
     text-decoration: underline;

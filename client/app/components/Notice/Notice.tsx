@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 import classes from "./Notice.module.scss";
 
-export type NoticeTone = "warning" | "info";
+export type NoticeTone = "error" | "warning" | "info";
 
 type NoticeProps = {
   tone: NoticeTone;
@@ -12,7 +12,7 @@ type NoticeProps = {
 export default function Notice({ tone, children, className }: NoticeProps) {
   return (
     <div
-      role={tone === "warning" ? "alert" : "status"}
+      role={tone === "info" ? "status" : "alert"}
       className={[classes.notice, classes[tone], className].filter(Boolean).join(" ")}
     >
       {children}
