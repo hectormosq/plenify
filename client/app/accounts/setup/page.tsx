@@ -13,6 +13,8 @@ import {
   FormControlLabel,
   TextField,
 } from "@mui/material";
+import Amount from "@app/components/amount/Amount";
+import { signedAmount } from "@app/models/transaction";
 import { plenifyService } from "@app/services";
 import { AccountTarget, DEFAULT_ACCOUNT_KIND, listOwnAccounts } from "@app/services/accounts";
 import {
@@ -137,8 +139,10 @@ function GroupPreview({ group, onDeleted }: { group: LegacyAccountGroup; onDelet
               <td className={classes.date}>{transaction.date ? formatDate(transaction.date) : "No valid date"}</td>
               <td>{transaction.description}</td>
               <td className={transaction.transactionType === "INCOME" ? classes.income : classes.expense}>
-                {transaction.transactionType === "INCOME" ? "" : "-"}
-                {transaction.amount} {transaction.currency}
+                <Amount
+                  value={signedAmount(transaction.amount, transaction.transactionType)}
+                  currency={transaction.currency}
+                />
               </td>
             </tr>
           ))}

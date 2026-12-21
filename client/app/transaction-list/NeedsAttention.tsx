@@ -13,6 +13,7 @@ import {
   MenuItem,
   TextField,
 } from "@mui/material";
+import Amount from "@app/components/amount/Amount";
 import { plenifyService } from "@app/services";
 import { listOwnAccounts } from "@app/services/accounts";
 import {
@@ -39,8 +40,12 @@ const isFiniteNumber = (value: unknown): value is number => typeof value === "nu
 const dateText = ({ cells }: TransactionNeedingAttention) =>
   isFiniteNumber(cells.date) ? new Date(cells.date).toLocaleDateString() : "No valid date";
 
-const amountText = ({ cells }: TransactionNeedingAttention) =>
-  isFiniteNumber(cells.amount) ? `${cells.amount} ${String(cells.currency ?? "")}` : "No valid amount";
+const StoredAmount = ({ cells }: Pick<TransactionNeedingAttention, "cells">) =>
+  isFiniteNumber(cells.amount) ? (
+    <Amount value={cells.amount} currency={String(cells.currency ?? "")} />
+  ) : (
+    "No valid amount"
+  );
 
 const descriptionText = ({ cells }: TransactionNeedingAttention) =>
   String(cells.description ?? "").trim() || "No description";
@@ -336,7 +341,7 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
                 </td>
                 <td>{dateText(transaction)}</td>
                 <td>{descriptionText(transaction)}</td>
-                <td className={classes.amount}>{amountText(transaction)}</td>
+                <td className={classes.amount}><StoredAmount cells={transaction.cells} /></td>
                 <td>{transaction.accountName}</td>
                 <td>
                   {transaction.problems.map((problem) => (
