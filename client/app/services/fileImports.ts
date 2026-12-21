@@ -3,7 +3,7 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { SourceKind, SourceRecordKind, sourceKindOf } from "../models/sources";
 import { isValidDate } from "../models/transaction";
-import { isoDate } from "./sourceRecords";
+import { fileRecordIdOf, isoDate } from "./sourceRecords";
 import { releaseJoinedRecord } from "./matcher";
 
 export interface FileRow {
@@ -132,8 +132,6 @@ export function startImport(service: PlenifyService, newImport: NewImport, now =
   });
   return importId;
 }
-
-const fileRecordIdOf = (sourceId: string, rowIdentity: string) => `file:${sourceId}:${rowIdentity}`;
 
 function recordsOfImport(service: PlenifyService, importId: string) {
   return Object.entries(service.store.getTable(Tables.sourceRecords)).filter(([, record]) => record.import === importId);

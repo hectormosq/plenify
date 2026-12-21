@@ -20,6 +20,7 @@ import {
   TransactionType,
   UtilsType,
   isTransactionType,
+  MatchMark,
 } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
@@ -39,6 +40,7 @@ export enum Tables {
   legacyAccounts = "legacyAccounts",
   imports = "imports",
   changes = "changes",
+  differentMovements = "differentMovements",
 }
 
 // Backups made before Accounts and Sources existed lack the newer tables,
@@ -62,6 +64,7 @@ export const tablesSchema = {
     transactionType: { type: "string" },
     createdTs: { type: "number" },
     matchedAutomatically: { type: "boolean" },
+    possibleMatch: { type: "boolean" },
     editedFields: { type: "string" },
   },
   [Tables.categories]: {
@@ -135,6 +138,11 @@ export const tablesSchema = {
     after: { type: "string", default: "{}" },
     ts: { type: "number" },
   },
+  [Tables.differentMovements]: {
+    record: { type: "string" },
+    transaction: { type: "string" },
+    ts: { type: "number" },
+  },
 } as const;
 
 export const valuesSchema = {
@@ -144,6 +152,14 @@ export const valuesSchema = {
   lastSyncedRemoteVersion: { type: "number", default: 0 },
   earlierBankRecordsMatched: { type: "boolean", default: false },
 } as const;
+
+function matchMarksOf(transaction: Row): { matchMarks?: MatchMark[] } {
+  const matchMarks = [
+    ...(transaction.possibleMatch === true ? [MatchMark.POSSIBLE_MATCH] : []),
+    ...(transaction.matchedAutomatically === true ? [MatchMark.MATCHED_AUTOMATICALLY] : []),
+  ];
+  return matchMarks.length ? { matchMarks } : {};
+}
 
 export type RestoreOptions = { olderVersionConfirmed?: boolean };
 
@@ -370,6 +386,8 @@ export default class PlenifyService {
         select("amount");
         select("currency");
         select("transactionType");
+        select("matchedAutomatically");
+        select("possibleMatch");
 
         this._executeWhere(normalizedProps, where);
       }
@@ -423,6 +441,8 @@ export default class PlenifyService {
         select("amount");
         select("currency");
         select("transactionType");
+        select("matchedAutomatically");
+        select("possibleMatch");
 
         where((getCell) => {
           const dateCell = getCell("date");
@@ -582,6 +602,7 @@ export default class PlenifyService {
       currency: String(transaction.currency || DEFAULT_CURRENCY) as currency,
       tags: transactionCategoriesGrouped[id],
       transactionType: String(transaction.transactionType ?? "") as TransactionType,
+      ...matchMarksOf(transaction),
     };
   }
 

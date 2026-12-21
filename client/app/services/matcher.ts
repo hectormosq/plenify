@@ -6,13 +6,14 @@ import { Tables } from "./plenify";
 import { signedAmount, Transaction, transactionTypeOf } from "../models/transaction";
 import { currency as Currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceKind, sourceKindOf, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
-import { isoDate, localMidnight } from "./sourceRecords";
+import { fileRecordIdOf, isoDate, localMidnight } from "./sourceRecords";
 import { editedFieldsOf } from "./userEdits";
 import { Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
 export { changesOf } from "./changeHistory";
 
 export interface IncomingRecord {
+  recordId?: string;
   kind: SourceRecordKind;
   sourceId: string;
   accountId: string;
@@ -37,6 +38,7 @@ export interface Decision {
   automatic: boolean;
   candidates: string[];
   secondsToDecide?: number;
+  absorbing?: string;
 }
 
 const cents = (amount: number) => Math.round(amount * 100);
@@ -60,6 +62,7 @@ export function incomingRecordOf(service: PlenifyService, recordId: string): Inc
   const sourceId = String(record.source ?? "");
   const source = service.store.getRow(Tables.sources, sourceId);
   return {
+    recordId,
     kind: sourceRecordKindOf(record),
     sourceId,
     accountId: String(source.account ?? ""),
@@ -93,10 +96,17 @@ const transactionDay = (transaction: Row) => isoDate(new Date(Number(transaction
 
 const daysBetween = (a: string, b: string) => Math.abs(dayjs(a).diff(dayjs(b), "day"));
 
+export const differentMovementsPairId = (recordId: string, transactionId: string) => `${recordId}|${transactionId}`;
+
+const saidToBeDifferent = (service: PlenifyService, incoming: IncomingRecord, transactionId: string) =>
+  !!incoming.recordId &&
+  service.store.hasRow(Tables.differentMovements, differentMovementsPairId(incoming.recordId, transactionId));
+
 export function candidatesFor(service: PlenifyService, incoming: IncomingRecord): Candidate[] {
   const ranked: (Candidate & { similarity: number; dayDistance: number })[] = [];
   for (const [transactionId, transaction] of Object.entries(service.store.getTable(Tables.transactions))) {
     if (transaction.accountId !== incoming.accountId) continue;
+    if (saidToBeDifferent(service, incoming, transactionId)) continue;
     if ((transaction.sample === true) !== incoming.sample) continue;
     if (String(transaction.currency || DEFAULT_CURRENCY) !== incoming.currency) continue;
     const amount = signedAmount(Number(transaction.amount), String(transaction.transactionType ?? ""));
@@ -187,6 +197,27 @@ function refreshMatchedAutomatically(service: PlenifyService, transactionId: str
   }
 }
 
+function snapshotOfAbsorbed(service: PlenifyService, transactionId: string): AbsorbedTransaction {
+  const row = service.store.getRow(Tables.transactions, transactionId);
+  delete row.possibleMatch;
+  return { id: transactionId, row, tags: categoriesOf(service, transactionId) };
+}
+
+const hasOwnCategories = (service: PlenifyService, categories: string[]) =>
+  categories.some((category) => category !== service.defaultCategoryId);
+
+function absorbInto(service: PlenifyService, survivorId: string, absorbed: AbsorbedTransaction) {
+  const store = service.store;
+  if (!store.getCell(Tables.transactions, survivorId, "notes") && absorbed.row.notes) {
+    store.setCell(Tables.transactions, survivorId, "notes", String(absorbed.row.notes));
+  }
+  if (!hasOwnCategories(service, categoriesOf(service, survivorId)) && hasOwnCategories(service, absorbed.tags)) {
+    setCategories(service, survivorId, absorbed.tags);
+  }
+  store.delRow(Tables.transactions, absorbed.id);
+  service.deleteTransactionCategories(absorbed.id);
+}
+
 export function joinRecord(
   service: PlenifyService,
   recordId: string,
@@ -196,10 +227,12 @@ export function joinRecord(
 ) {
   const store = service.store;
   store.transaction(() => {
-    const before = restorableValuesOf(service, transactionId);
+    const absorbed = decision.absorbing ? snapshotOfAbsorbed(service, decision.absorbing) : undefined;
+    const before = { ...restorableValuesOf(service, transactionId), ...(absorbed ? { absorbed } : {}) };
     store.setCell(Tables.sourceRecords, recordId, "transaction", transactionId);
     takeValuesOfJoiningRecord(service, recordId, transactionId);
     dropManualRecordsOf(service, transactionId);
+    if (absorbed) absorbInto(service, transactionId, absorbed);
     writeChange(
       service,
       transactionId,
@@ -349,7 +382,8 @@ export type CandidateTransaction = Transaction & { typedByHand: boolean };
 export function candidatesForFileRow(
   service: PlenifyService,
   accountId: string,
-  row: FileRowToMatch
+  row: FileRowToMatch,
+  rowIdentity?: string
 ): CandidateTransaction[] {
   if (!Number.isFinite(row.date.getTime()) || !Number.isFinite(row.amount)) return [];
   const sources = service.store.getTable(Tables.sources);
@@ -357,6 +391,7 @@ export function candidatesForFileRow(
     Object.keys(sources).find((id) => sourceKindOf(sources[id]) === SourceKind.FILE && sources[id].account === accountId) ?? "";
   const account = service.store.getRow(Tables.accounts, accountId);
   const candidates = candidatesFor(service, {
+    ...(sourceId && rowIdentity ? { recordId: fileRecordIdOf(sourceId, rowIdentity) } : {}),
     kind: SourceRecordKind.FILE,
     sourceId,
     accountId,
@@ -380,10 +415,9 @@ function absorbLegacyTransaction(service: PlenifyService, survivorId: string, le
     ...restorableValuesOf(service, survivorId),
     absorbed: { id: legacyId, row: legacy, tags: legacyCategories },
   };
-  const legacyHasOwnCategories = legacyCategories.some((category) => category !== service.defaultCategoryId);
   if (legacy.notes) store.setCell(Tables.transactions, survivorId, "notes", String(legacy.notes));
   if (legacy.transactionType) store.setCell(Tables.transactions, survivorId, "transactionType", String(legacy.transactionType));
-  if (legacyHasOwnCategories) setCategories(service, survivorId, legacyCategories);
+  if (hasOwnCategories(service, legacyCategories)) setCategories(service, survivorId, legacyCategories);
   const legacyRecordIds = liveRecordsOf(service, legacyId).map(([id]) => id);
   for (const recordId of legacyRecordIds) store.setCell(Tables.sourceRecords, recordId, "transaction", survivorId);
   store.delRow(Tables.transactions, legacyId);

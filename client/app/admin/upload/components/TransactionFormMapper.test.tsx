@@ -6,6 +6,7 @@ import { TransactionType } from "@/app/models/transaction";
 import * as fileImports from "@/app/services/fileImports";
 import * as matcher from "@/app/services/matcher";
 import * as userEdits from "@/app/services/userEdits";
+import * as matchesToReview from "@/app/services/matchesToReview";
 
 const mockPush = jest.fn();
 const mockService = {
@@ -57,6 +58,12 @@ jest.mock("@/app/services/matcher", () => ({
 }));
 
 const mockMatcher = jest.mocked(matcher);
+
+jest.mock("@/app/services/matchesToReview", () => ({
+  markPossibleMatch: jest.fn(),
+}));
+
+const mockMatchesToReview = jest.mocked(matchesToReview);
 
 jest.mock("@/app/services/userEdits", () => ({
   editTransactionByUser: jest.fn(),
@@ -252,41 +259,53 @@ describe("TransactionFormMapper", () => {
     expect(loadDraft(draftKey)?.rowStates[0]?.skip).toBe(true);
   });
 
-  it("adds a new transaction when a row with possible matches is saved as new", () => {
+  it("saves a row with possible matches as its own transaction marked Possible match, without asking", () => {
     withMatches();
     renderMapper();
 
-    click("Save as new & Next");
+    expect(screen.queryByText(/Possible Matches/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "This is the same transaction" })).toBeNull();
+    screen.getByText(/marked Possible match/);
+    click("Save & Next");
 
-    expect(mockService.addTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({ description: "Shop A" })
-    );
+    expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: "Shop A" }));
+    expect(mockFileImports.recordFileRow).toHaveBeenCalledWith(mockService, "import-1", "row-0", expect.anything(), "new-1");
+    expect(mockMatchesToReview.markPossibleMatch).toHaveBeenCalledWith(mockService, "new-1");
+    expect(mockMatcher.joinRecord).not.toHaveBeenCalled();
   });
 
-  it("looks for candidates in the Account of the upload", () => {
+  it("doesn't mark a row without candidates", () => {
+    renderMapper();
+
+    click("Save & Next");
+
+    expect(mockMatchesToReview.markPossibleMatch).not.toHaveBeenCalled();
+  });
+
+  it("looks for candidates in the Account of the upload, for the row's own record", () => {
     renderMapper();
 
     expect(mockMatcher.candidatesForFileRow).toHaveBeenCalledWith(
       mockService,
       "acc-1",
-      expect.objectContaining({ description: "Shop A", amount: -10 })
+      expect.objectContaining({ description: "Shop A", amount: -10 }),
+      "row-0"
     );
   });
 
-  it("joins the existing transaction the user links, with the seconds it took, instead of adding", () => {
-    withMatches();
+  it("joins the only candidate on its own when it wasn't typed by hand, as automatic", () => {
+    mockMatcher.candidatesForFileRow.mockReturnValue([{ ...existingMatch, typedByHand: false }]);
     renderMapper();
 
-    click("This is the same transaction");
-    screen.getByRole("button", { name: "Linked (click to unlink)" });
+    screen.getByText(/Joins "Existing shop entry" on its own/);
     click("Save & Next");
 
     expect(mockService.addTransaction).not.toHaveBeenCalled();
-    expect(mockService.updateTransaction).not.toHaveBeenCalled();
+    expect(mockMatchesToReview.markPossibleMatch).not.toHaveBeenCalled();
     expect(mockMatcher.joinRecord).toHaveBeenCalledWith(mockService, "record-1", "existing-1", {
-      automatic: false,
+      automatic: true,
       candidates: ["existing-1"],
-      secondsToDecide: expect.any(Number),
+      secondsToDecide: 0,
     });
     expect(mockUserEdits.editTransactionByUser).toHaveBeenCalledWith(mockService, {
       id: "existing-1",
@@ -298,76 +317,16 @@ describe("TransactionFormMapper", () => {
     );
   });
 
-  it("links the only candidate on its own when it wasn't typed by hand, and joins it as automatic", () => {
+  it("leaves a transaction joined on its own untouched when the row is skipped", () => {
     mockMatcher.candidatesForFileRow.mockReturnValue([{ ...existingMatch, typedByHand: false }]);
     renderMapper();
 
-    screen.getByRole("button", { name: "Linked (click to unlink)" });
-    click("Save & Next");
-
-    expect(mockService.addTransaction).not.toHaveBeenCalled();
-    expect(mockMatcher.joinRecord).toHaveBeenCalledWith(mockService, "record-1", "existing-1", {
-      automatic: true,
-      candidates: ["existing-1"],
-      secondsToDecide: 0,
-    });
-  });
-
-  it("adds a new transaction when the user unlinks the match made on its own", () => {
-    mockMatcher.candidatesForFileRow.mockReturnValue([{ ...existingMatch, typedByHand: false }]);
-    renderMapper();
-
-    click("Linked (click to unlink)");
-    click("Save as new & Next");
-
-    expect(mockMatcher.joinRecord).not.toHaveBeenCalled();
-    expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: "Shop A" }));
-  });
-
-  it("removes the copy this import created when the row is linked afterwards", () => {
-    withMatches();
-    renderMapper();
-
-    click("Save as new & Next");
-    expect(mockService.addTransaction).toHaveBeenCalledTimes(1);
-
-    click("Previous");
-    click("This is the same transaction");
-    click("Save & Next");
-
-    expect(mockMatcher.joinRecord).toHaveBeenCalledWith(mockService, "record-1", "existing-1", expect.anything());
-    expect(mockService.deleteTransaction).toHaveBeenCalledWith("new-1");
-    expect(mockService.addTransaction).toHaveBeenCalledTimes(1);
-  });
-
-  it("adds a new transaction after unlinking, keeping the copied categories", () => {
-    withMatches();
-    renderMapper();
-
-    click("This is the same transaction");
-    click("Linked (click to unlink)");
-    click("Save as new & Next");
-
-    expect(mockService.updateTransaction).not.toHaveBeenCalled();
-    expect(mockService.addTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({ description: "Shop A", tags: ["cat-existing"] })
-    );
-    expect(loadDraft(draftKey)?.rowStates[0]).toEqual(
-      expect.objectContaining({ transactionId: "new-1", linked: false })
-    );
-  });
-
-  it("leaves a linked transaction untouched when the row is skipped", () => {
-    withMatches();
-    renderMapper();
-
-    click("This is the same transaction");
     click("Skip");
 
     expect(mockService.addTransaction).not.toHaveBeenCalled();
     expect(mockService.updateTransaction).not.toHaveBeenCalled();
     expect(mockService.deleteTransaction).not.toHaveBeenCalled();
-    expect(loadDraft(draftKey)?.rowStates[0]?.linked).toBe(false);
+    expect(mockMatcher.joinRecord).not.toHaveBeenCalled();
   });
 
   function chooseAccount(accountId: string) {
@@ -404,9 +363,8 @@ describe("TransactionFormMapper", () => {
   });
 
   it("moves a linked transaction to the chosen Account without rewriting it", () => {
-    withMatches();
+    mockMatcher.candidatesForFileRow.mockReturnValue([{ ...existingMatch, typedByHand: false }]);
     renderMapper();
-    click("This is the same transaction");
     click("Save & Next");
     mockService.updateTransaction.mockClear();
 
@@ -593,10 +551,9 @@ describe("TransactionFormMapper", () => {
 
   it("discard can also remove what the import created, but never linked transactions", () => {
     mockMatcher.candidatesForFileRow.mockImplementation((_service, _accountId, row) =>
-      row.description === "Shop A" ? [existingMatch] : []
+      row.description === "Shop A" ? [{ ...existingMatch, typedByHand: false }] : []
     );
     renderMapper();
-    click("This is the same transaction");
     click("Save & Next");
     click("Save & Next");
 

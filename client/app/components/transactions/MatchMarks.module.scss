@@ -1,0 +1,23 @@
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.mark {
+  border: 1px solid currentColor;
+  border-radius: var(--buttonRadius);
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  line-height: 1.4rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.possibleMatch {
+  color: var(--warningColor);
+}
+
+.matchedAutomatically {
+  color: var(--infoColor);
+}

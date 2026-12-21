@@ -3,6 +3,7 @@ import classes from "./CompactTransactionList.module.scss";
 import { TransactionService } from "@/app/services/transaction";
 import Link from "next/link";
 import Amount from "@/app/components/amount/Amount";
+import MatchMarks from "./MatchMarks";
 
 export default function CompactTransactionList(props: {
   transactionList: Transaction[];
@@ -13,7 +14,10 @@ export default function CompactTransactionList(props: {
       {transactionList && transactionList.length > 0 ? (
         transactionList.map((transaction) => (
           <div key={transaction.id} className={classes.row}>
-            <Link href={`/admin/add/${transaction.id}`} className={classes.description}>{transaction.description}</Link>
+            <div className={classes.description}>
+              <Link href={`/admin/add/${transaction.id}`}>{transaction.description}</Link>
+              <MatchMarks transaction={transaction} />
+            </div>
             <div className={classes.amount}>
               <Amount value={TransactionService.getAmount(transaction, false)} />
             </div>

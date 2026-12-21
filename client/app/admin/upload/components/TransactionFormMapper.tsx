@@ -1,16 +1,11 @@
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import { FileSignature } from "../model/fileSignature";
 import { Transaction } from "@/app/models/transaction";
-import { CandidateTransaction } from "@/app/services/matcher";
 import classes from "./TransactionFormMapper.module.scss";
 import ReviewQueueSidebar from "./ReviewQueueSidebar";
 import TransactionRowCard from "./TransactionRowCard";
 import { CommitResult, useUploadReview } from "../hooks/useUploadReview";
 import {
-  Accordion,
-  AccordionDetails,
-  Alert,
-  AccordionSummary,
   Box,
   Button,
   Checkbox,
@@ -29,7 +24,6 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useMemo, useState } from "react";
@@ -66,7 +60,6 @@ export default function TransactionFormMapper(
     accountId,
     chooseAccount,
     updateRowForm,
-    confirmMatch,
     saveAndNext,
     skipAndNext,
     goPrevious,
@@ -93,7 +86,10 @@ export default function TransactionFormMapper(
   const pendingCount = totalRows - reviewedCount;
   const progress = totalRows > 0 ? (reviewedCount / totalRows) * 100 : 100;
   const currentRowAlreadyUploaded = alreadyUploaded.has(currentIndex) && !rowStates[currentIndex];
-  const hasUnlinkedMatches = currentItem.transactions.length > 0 && !rowForm.linked && !currentRowAlreadyUploaded;
+  const joinedOnItsOwn = rowForm.linked
+    ? currentItem.transactions.find((transaction) => transaction.id === rowForm.transactionId)
+    : undefined;
+  const becomesPossibleMatch = currentItem.transactions.length > 0 && !rowForm.linked && !currentRowAlreadyUploaded;
 
   // The import never ends by itself: once the last row is decided and nothing is
   // pending, offer to finish.
@@ -192,41 +188,18 @@ export default function TransactionFormMapper(
           onNotesChange={(notes) => updateRowForm({ notes })}
         />
 
-        {hasUnlinkedMatches && (
-          <Alert severity="warning" variant="outlined" sx={{ mt: 2 }}>
-            Saving will add a new transaction. If one of the possible matches below is
-            this same transaction, click &quot;This is the same transaction&quot; to update
-            it instead (e.g. to fix its categories), or skip this row.
-          </Alert>
+        {joinedOnItsOwn && (
+          <Notice tone="info" className={classes.notice}>
+            Joins &quot;{joinedOnItsOwn.description}&quot; on its own, marked Matched automatically. You can undo it
+            from the list of Transactions.
+          </Notice>
         )}
 
-        {currentItem.transactions.length > 0 && (
-          // Keyed by row so it re-opens on each row - the link button is easy to miss
-          // when the panel starts collapsed.
-          <Accordion key={currentIndex} defaultExpanded className={classes.accordion}>
-            <AccordionSummary className={classes.accordionSummary} expandIcon={<ExpandMoreIcon />} sx={{ px: 0 }}>
-              <Typography className={classes.sectionTitle}>
-                Possible Matches ({currentItem.transactions.length})
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails sx={{ px: 0 }}>
-              {currentItem.transactions.map(
-                (transaction: CandidateTransaction, tIdx: number) => (
-                  <Box key={tIdx} sx={{ mb: 1 }}>
-                    <TransactionRowCard
-                      transaction={transaction}
-                      onConfirmMatch={() => confirmMatch(transaction)}
-                      isLinkedMatch={
-                        !!rowForm.linked &&
-                        !!transaction.id &&
-                        rowForm.transactionId === transaction.id
-                      }
-                    />
-                  </Box>
-                )
-              )}
-            </AccordionDetails>
-          </Accordion>
+        {becomesPossibleMatch && (
+          <Notice tone="info" className={classes.notice}>
+            This row may be the same movement as {plural(currentItem.transactions.length, "existing transaction")}. It
+            is saved as its own transaction marked Possible match, and you decide in the list of Transactions.
+          </Notice>
         )}
 
         <Divider sx={{ my: 2 }} />
@@ -249,7 +222,7 @@ export default function TransactionFormMapper(
               disabled={currentRowAlreadyUploaded}
               onClick={() => afterCommit(saveAndNext())}
             >
-              {hasUnlinkedMatches && !createdId ? "Save as new & Next" : "Save & Next"}
+              Save & Next
             </Button>
           )}
         </Box>

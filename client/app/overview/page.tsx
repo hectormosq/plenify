@@ -16,6 +16,7 @@ import {
   YearMonthRecord,
 } from "../models/transaction";
 import CompactTransactionList from "../components/transactions/CompactTransactionList";
+import MatchesToReviewCount from "../components/transactions/MatchesToReviewCount";
 import Amount from "../components/amount/Amount";
 import { useAmountFormat } from "../hooks/useDisplayFormat";
 import { IconButton } from "@mui/material";
@@ -53,7 +54,7 @@ export default function TransactionListPage() {
     }
   };
 
-  const { loading } = usePlenifyState();
+  const { loading, storeReady } = usePlenifyState();
 
   const yearTransactions = plenifyService.getTransactionsByRangeDate(
     firstDayOfYear,
@@ -84,6 +85,7 @@ export default function TransactionListPage() {
               <ArrowRightIcon />
             </IconButton>
           </div>
+          {storeReady && <MatchesToReviewCount />}
           <h2 className={pageClasses.subHeading}>Yearly Summary</h2>
           <div className={pageClasses.summary}>
             <GrandTotalCard

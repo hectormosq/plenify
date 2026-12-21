@@ -8,6 +8,7 @@ import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 
 export const legacyRecordId = (transactionId: string) => `legacy:${transactionId}`;
 export const manualRecordId = (transactionId: string) => `manual:${transactionId}`;
+export const fileRecordIdOf = (sourceId: string, rowIdentity: string) => `file:${sourceId}:${rowIdentity}`;
 
 export const isoDate = (date: Date) => dayjs(date).format("YYYY-MM-DD");
 

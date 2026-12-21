@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import TransactionList from "./transaction-list";
+import CompactTransactionList from "./CompactTransactionList";
 import { Categories } from "@/app/models/categories";
-import { Transaction, TransactionType } from "@/app/models/transaction";
+import { MatchMark, Transaction, TransactionType } from "@/app/models/transaction";
 
 const storedCategories: Categories = {
   "default-id": { name: "default", color: "#651fff" },
@@ -71,5 +72,26 @@ describe("TransactionList", () => {
     expect(screen.getByText("No valid date")).toBeTruthy();
     expect(screen.getByText("No valid amount")).toBeTruthy();
     expect(screen.getByText("No description")).toBeTruthy();
+  });
+
+  it.each([
+    ["list of Transactions", TransactionList],
+    ["compact list of Transactions", CompactTransactionList],
+  ])("marks a Possible match and a Match made automatically in the %s, linking to the decision", (_, List) => {
+    render(
+      <List
+        transactionList={[
+          { ...transactionTagged("waiting", ["food-id"]), matchMarks: [MatchMark.POSSIBLE_MATCH] },
+          { ...transactionTagged("joined", ["food-id"]), matchMarks: [MatchMark.MATCHED_AUTOMATICALLY] },
+          transactionTagged("plain", ["food-id"]),
+        ]}
+      />
+    );
+
+    expect(screen.getByRole("link", { name: "Possible match" }).getAttribute("href")).toBe("/transaction-list?match=waiting");
+    expect(screen.getByRole("link", { name: "Matched automatically" }).getAttribute("href")).toBe(
+      "/transaction-list?match=joined"
+    );
+    expect(screen.getAllByRole("link", { name: /match/i })).toHaveLength(2);
   });
 });
