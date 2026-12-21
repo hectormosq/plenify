@@ -2,10 +2,10 @@
  * @jest-environment-options {"customExportConditions": ["node", "require"]}
  */
 import "@testing-library/jest-dom";
-import { createActor } from "xstate";
+import { Actor, createActor, SnapshotFrom, waitFor as waitForMachine } from "xstate";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
 import { machine } from "@app/machines";
@@ -53,20 +53,48 @@ jest.mock("@app/components/categories/CategorySelector", () => ({
   ),
 }));
 
+type MachineState = SnapshotFrom<typeof machine>;
+
+let actor: Actor<typeof machine>;
+
+async function settle(reached: (state: MachineState) => boolean) {
+  await act(async () => {
+    await waitForMachine(actor, reached);
+  });
+}
+
+const loaded = (state: MachineState) => state.matches({ app: "loaded" });
+const formOpen = (state: MachineState) => state.matches({ app: { transaction: "loaded" } });
+const addFailed = (state: MachineState) => state.context.failedOperation === "addTransaction";
+
 async function typeTransaction() {
+  actor = createActor(machine, { input: {} }).start();
   render(
-    <PlenifyContext.Provider value={createActor(machine, { input: {} }).start()}>
+    <PlenifyContext.Provider value={actor}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <AdminPage />
       </LocalizationProvider>
     </PlenifyContext.Provider>
   );
-  fireEvent.change(await screen.findByPlaceholderText("EUR"), { target: { value: "12.5" } });
+  await settle(loaded);
+  await settle(formOpen);
+  fireEvent.change(screen.getByPlaceholderText("EUR"), { target: { value: "12.5" } });
   fireEvent.change(document.querySelector("input[name=description]") as HTMLInputElement, { target: { value: "Bakery" } });
   fireEvent.click(screen.getByRole("button", { name: "Pick Food" }));
 }
 
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+async function saveAndFail() {
+  save();
+  await settle((state) => formOpen(state) && addFailed(state));
+}
+
+async function saveAndSucceed() {
+  save();
+  await settle((state) => loaded(state) && !addFailed(state));
+  await settle(formOpen);
+}
 
 describe("Adding a Transaction that can't be saved", () => {
   let reported: jest.SpyInstance;
@@ -94,9 +122,9 @@ describe("Adding a Transaction that can't be saved", () => {
       throw new Error("Invalid Transaction");
     });
 
-    save();
+    await saveAndFail();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The Transaction wasn't saved. Check it and try again.");
+    expect(screen.getByRole("alert")).toHaveTextContent("The Transaction wasn't saved. Check it and try again.");
     expect(screen.getByDisplayValue("Bakery")).toBeInTheDocument();
     expect(screen.getByDisplayValue("EUR 12.50")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Food picked" })).toBeInTheDocument();
@@ -108,13 +136,13 @@ describe("Adding a Transaction that can't be saved", () => {
     jest.spyOn(plenifyService, "addTransaction").mockImplementationOnce(() => {
       throw new Error("Invalid Transaction");
     });
-    save();
-    await screen.findByRole("alert");
+    await saveAndFail();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
 
-    save();
+    await saveAndSucceed();
 
-    await waitFor(() => expect(plenifyService.store.getRowIds(Tables.transactions)).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByDisplayValue("Bakery")).not.toBeInTheDocument());
+    expect(plenifyService.store.getRowIds(Tables.transactions)).toHaveLength(1);
+    expect(screen.queryByDisplayValue("Bakery")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
