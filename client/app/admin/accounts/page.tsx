@@ -29,6 +29,8 @@ import {
   setAccountKind,
 } from "@app/services/accounts";
 import { LegacyAccountGroup, listLegacyAccountGroups } from "@app/services/legacyAccounts";
+import { findFileSource } from "@app/services/fileImports";
+import SkippedLink from "@app/sources/skipped/SkippedLink";
 import { ACCOUNT_SETUP_PATH } from "@app/hooks/useAccountSetupGate";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import Loader from "@app/components/loader";
@@ -133,6 +135,7 @@ function AccountRow({
   onChanged: () => void;
   onMerge: () => void;
 }) {
+  const fileSourceId = findFileSource(plenifyService, account.id);
   return (
     <li className={classes.row}>
       <AccountName key={account.name} account={account} onSaved={onChanged} />
@@ -154,6 +157,7 @@ function AccountRow({
       <span className={classes.currency}>{account.currency}</span>
       <span className={classes.count}>{plural(account.transactionCount, "transaction")}</span>
       {account.sample && <Chip size="small" variant="outlined" color="warning" label="Sample data" />}
+      {fileSourceId && <SkippedLink sourceId={fileSourceId} />}
       <Button size="small" className={classes.merge} onClick={onMerge}>
         Merge into…
       </Button>

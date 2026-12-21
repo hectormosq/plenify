@@ -5,6 +5,7 @@ import { SourceKind, SourceRecordKind, sourceKindOf } from "../models/sources";
 import { isValidDate } from "../models/transaction";
 import { fileRecordIdOf, isoDate } from "./sourceRecords";
 import { releaseJoinedRecord } from "./matcher";
+import { dismissRecord, writeRestoreChange } from "./dismissedRecords";
 
 export interface FileRow {
   date: Date;
@@ -137,41 +138,64 @@ function recordsOfImport(service: PlenifyService, importId: string) {
   return Object.entries(service.store.getTable(Tables.sourceRecords)).filter(([, record]) => record.import === importId);
 }
 
+interface FileRowRecord {
+  sourceId: string;
+  recordId: string;
+  existing?: Record<string, unknown>;
+}
+
+function fileRowRecordOf(service: PlenifyService, importId: string, rowIdentity: string): FileRowRecord | undefined {
+  const sourceId = String(service.store.getCell(Tables.imports, importId, "source") ?? "");
+  if (!sourceId) return undefined;
+  const existing = recordsOfImport(service, importId).find(([, record]) => record.rowIdentity === rowIdentity);
+  return { sourceId, recordId: existing?.[0] ?? fileRecordIdOf(sourceId, rowIdentity), existing: existing?.[1] };
+}
+
+const fileRecordCells = (sourceId: string, importId: string, rowIdentity: string, row: FileRow, transactionId: string) => ({
+  kind: SourceRecordKind.FILE,
+  source: sourceId,
+  import: importId,
+  rowIdentity,
+  date: isValidDate(row.date) ? isoDate(row.date) : "",
+  amount: row.amount,
+  ...(row.currency ? { currency: row.currency } : {}),
+  description: row.description,
+  transaction: transactionId,
+  dismissed: false,
+});
+
 export function recordFileRow(
   service: PlenifyService,
   importId: string,
   rowIdentity: string,
   row: FileRow,
-  transactionId: string
+  transactionId: string,
+  now = Date.now()
 ) {
-  const store = service.store;
-  const sourceId = String(store.getCell(Tables.imports, importId, "source") ?? "");
-  if (!sourceId) return undefined;
-  const existing = recordsOfImport(service, importId).find(([, record]) => record.rowIdentity === rowIdentity);
-  if (existing && existing[1].transaction !== transactionId) releaseJoinedRecord(service, existing[0]);
-  const recordId = existing?.[0] ?? fileRecordIdOf(sourceId, rowIdentity);
-  store.setRow(Tables.sourceRecords, recordId, {
-    kind: SourceRecordKind.FILE,
-    source: sourceId,
-    import: importId,
-    rowIdentity,
-    date: isValidDate(row.date) ? isoDate(row.date) : "",
-    amount: row.amount,
-    ...(row.currency ? { currency: row.currency } : {}),
-    description: row.description,
-    transaction: transactionId,
-    dismissed: false,
-  });
+  const fileRowRecord = fileRowRecordOf(service, importId, rowIdentity);
+  if (!fileRowRecord) return undefined;
+  const { sourceId, recordId, existing } = fileRowRecord;
+  if (existing && existing.transaction !== transactionId) releaseJoinedRecord(service, recordId, now);
+  service.store.setRow(Tables.sourceRecords, recordId, fileRecordCells(sourceId, importId, rowIdentity, row, transactionId));
+  if (existing?.dismissed === true) writeRestoreChange(service, recordId, transactionId, now);
   service.updateLastUpdated();
   return recordId;
 }
 
-export function forgetFileRow(service: PlenifyService, importId: string, rowIdentity: string) {
-  for (const [recordId, record] of recordsOfImport(service, importId)) {
-    if (record.rowIdentity !== rowIdentity) continue;
-    releaseJoinedRecord(service, recordId);
-    service.store.delRow(Tables.sourceRecords, recordId);
-  }
+export function skipFileRow(service: PlenifyService, importId: string, rowIdentity: string, row: FileRow, now = Date.now()) {
+  const fileRowRecord = fileRowRecordOf(service, importId, rowIdentity);
+  if (!fileRowRecord) return undefined;
+  const { sourceId, recordId, existing } = fileRowRecord;
+  if (existing?.dismissed === true) return recordId;
+  const store = service.store;
+  store.transaction(() => {
+    const formerTransaction = String(existing?.transaction ?? "");
+    if (existing) releaseJoinedRecord(service, recordId, now);
+    else store.setRow(Tables.sourceRecords, recordId, fileRecordCells(sourceId, importId, rowIdentity, row, ""));
+    dismissRecord(service, recordId, now, formerTransaction);
+    service.updateLastUpdated();
+  });
+  return recordId;
 }
 
 export function rowsAlreadyUploaded(

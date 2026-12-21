@@ -281,7 +281,7 @@ function bringBackAbsorbed(service: PlenifyService, absorbed: AbsorbedTransactio
   return absorbed.id;
 }
 
-function transactionOfOwnRecord(service: PlenifyService, recordId: string, from: Row, now: number) {
+export function transactionOfOwnRecord(service: PlenifyService, recordId: string, from: Row, now: number) {
   const record = service.store.getRow(Tables.sourceRecords, recordId);
   const amount = Number(record.amount);
   const transactionId = v4();
@@ -355,12 +355,12 @@ export function releaseJoinedRecord(service: PlenifyService, recordId: string, n
   });
 }
 
-export function matchNewRecord(service: PlenifyService, recordId: string): MatchResult {
+export function matchNewRecord(service: PlenifyService, recordId: string, now = Date.now()): MatchResult {
   const candidates = candidatesFor(service, incomingRecordOf(service, recordId));
   const ids = candidates.map((candidate) => candidate.transactionId);
   if (candidates.length === 0) return { outcome: "new", candidates: [] };
   if (candidates.length > 1 || candidates[0].typedByHand) return { outcome: "toReview", candidates: ids };
-  joinRecord(service, recordId, ids[0], { automatic: true, candidates: ids });
+  joinRecord(service, recordId, ids[0], { automatic: true, candidates: ids }, now);
   return { outcome: "joined", transactionId: ids[0], candidates: ids };
 }
 

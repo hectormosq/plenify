@@ -44,7 +44,7 @@ jest.mock("@/app/services/fileImports", () => ({
   startImport: jest.fn(),
   importExists: jest.fn(),
   recordFileRow: jest.fn(() => "record-1"),
-  forgetFileRow: jest.fn(),
+  skipFileRow: jest.fn(),
   moveImportToAccount: jest.fn(),
   discardImport: jest.fn(),
   discardImportIfEmpty: jest.fn(),
@@ -640,14 +640,43 @@ describe("TransactionFormMapper", () => {
     expect(loadDraft(draftKey)?.importId).toBe("import-1");
   });
 
-  it("forgets the row's record when a saved row is skipped", () => {
+  it("keeps the row's record Dismissed when a saved row is skipped", () => {
     renderMapper();
     click("Save & Next");
     click("Previous");
 
     click("Remove & skip");
 
-    expect(mockFileImports.forgetFileRow).toHaveBeenCalledWith(mockService, "import-1", "row-0");
+    expect(mockFileImports.skipFileRow).toHaveBeenCalledWith(
+      mockService,
+      "import-1",
+      "row-0",
+      expect.objectContaining({ amount: -10, description: "Shop A" })
+    );
+  });
+
+  it("starts the Import to keep a row Dismissed when it is skipped before anything is saved", () => {
+    renderMapper();
+
+    click("Skip");
+
+    expect(mockFileImports.startImport).toHaveBeenCalledTimes(1);
+    expect(mockFileImports.skipFileRow).toHaveBeenCalledWith(
+      mockService,
+      "import-1",
+      "row-0",
+      expect.objectContaining({ description: "Shop A" })
+    );
+  });
+
+  it("keeps no Dismissed record for a row already uploaded before", () => {
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set([1]));
+    renderMapper();
+    click("jump to 1");
+
+    click("Skip");
+
+    expect(mockFileImports.skipFileRow).not.toHaveBeenCalled();
   });
 
   it("opens on the first row not uploaded before and passes over those that were", () => {
