@@ -22,4 +22,10 @@ describe("computeRowStatus", () => {
     expect(computeRowStatus(savedState, true)).toBe("active");
     expect(computeRowStatus(skippedState, true)).toBe("active");
   });
+
+  it("returns alreadyUploaded for an undecided row an earlier Import already brought in", () => {
+    expect(computeRowStatus(undefined, false, true)).toBe("alreadyUploaded");
+    expect(computeRowStatus(savedState, false, true)).toBe("saved");
+    expect(computeRowStatus(undefined, true, true)).toBe("active");
+  });
 });

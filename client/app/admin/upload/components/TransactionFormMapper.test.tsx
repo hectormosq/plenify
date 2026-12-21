@@ -3,6 +3,7 @@ import TransactionFormMapper from "./TransactionFormMapper";
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import { computeDraftKey, loadDraft, saveDraft } from "../model/uploadDraft";
 import { TransactionType } from "@/app/models/transaction";
+import * as fileImports from "@/app/services/fileImports";
 
 const mockPush = jest.fn();
 const mockService = {
@@ -33,6 +34,21 @@ jest.mock("@/app/services/accounts", () => ({
   accountName: (_service: unknown, accountId: string) =>
     ownAccounts.find((account) => account.id === accountId)?.name ?? "",
 }));
+
+jest.mock("@/app/services/fileImports", () => ({
+  rowIdentities: (rows: unknown[]) => rows.map((_, index) => `row-${index}`),
+  fileContentHash: () => "file-hash",
+  rowsAlreadyUploaded: jest.fn(),
+  startImport: jest.fn(),
+  importExists: jest.fn(),
+  recordFileRow: jest.fn(),
+  forgetFileRow: jest.fn(),
+  moveImportToAccount: jest.fn(),
+  discardImport: jest.fn(),
+  discardImportIfEmpty: jest.fn(),
+}));
+
+const mockFileImports = jest.mocked(fileImports);
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -120,6 +136,9 @@ describe("TransactionFormMapper", () => {
     let created = 0;
     mockService.getTransactionByProps.mockReturnValue({ ALL: [] });
     mockService.moveTransactionToAccount.mockReturnValue(true);
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set());
+    mockFileImports.startImport.mockReturnValue("import-1");
+    mockFileImports.importExists.mockReturnValue(true);
     mockService.addTransaction.mockImplementation(() => {
       created += 1;
       return { [`new-${created}`]: {} };
@@ -567,5 +586,104 @@ describe("TransactionFormMapper", () => {
     screen.getByText("Could not save this transaction: boom");
     expect(loadDraft(draftKey)?.rowStates[0]).toBeUndefined();
     consoleError.mockRestore();
+  });
+
+  it("records each saved row in one Import of the file, started on the first save", () => {
+    renderMapper();
+    expect(mockFileImports.startImport).not.toHaveBeenCalled();
+
+    click("Save & Next");
+    click("Save & Next");
+
+    expect(mockFileImports.startImport).toHaveBeenCalledTimes(1);
+    expect(mockFileImports.startImport).toHaveBeenCalledWith(
+      mockService,
+      expect.objectContaining({ accountId: "acc-1", fileName: "statement.csv", fileHash: "file-hash" })
+    );
+    expect(mockFileImports.recordFileRow).toHaveBeenCalledWith(
+      mockService,
+      "import-1",
+      "row-0",
+      expect.objectContaining({ amount: -10, description: "Shop A" }),
+      "new-1"
+    );
+    expect(mockFileImports.recordFileRow).toHaveBeenCalledWith(
+      mockService,
+      "import-1",
+      "row-1",
+      expect.objectContaining({ amount: -20, description: "Shop B" }),
+      "new-2"
+    );
+    expect(loadDraft(draftKey)?.importId).toBe("import-1");
+  });
+
+  it("forgets the row's record when a saved row is skipped", () => {
+    renderMapper();
+    click("Save & Next");
+    click("Previous");
+
+    click("Remove & skip");
+
+    expect(mockFileImports.forgetFileRow).toHaveBeenCalledWith(mockService, "import-1", "row-0");
+  });
+
+  it("opens on the first row not uploaded before and passes over those that were", () => {
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set([0, 2]));
+    renderMapper();
+    screen.getByText(/Row 2 of 3/);
+
+    click("Save & Next");
+
+    expect(mockService.addTransaction).toHaveBeenCalledTimes(1);
+    expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: "Shop B" }));
+    screen.getByText("Finish import?");
+  });
+
+  it("never saves a row that was already uploaded", () => {
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set([1]));
+    renderMapper();
+    click("jump to 1");
+    screen.getByText(/already uploaded into this Account, so it isn't saved again/);
+
+    expect(screen.getByRole("button", { name: "Save & Next" }).hasAttribute("disabled")).toBe(true);
+    click("Skip");
+
+    expect(mockService.addTransaction).not.toHaveBeenCalled();
+    screen.getByText(/Row 3 of 3/);
+  });
+
+  it("says nothing new when every row was already uploaded", () => {
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set([0, 1, 2]));
+    renderMapper();
+
+    screen.getByText("Nothing new: every row in this file was already uploaded into this Account.");
+    screen.getByText(/3 of 3 reviewed/);
+    expect(screen.queryByRole("button", { name: "Save & Next" })).toBeNull();
+
+    click("Finish import");
+
+    screen.getByText("Finish import?");
+  });
+
+  it("moves the Import along when the Account is changed", () => {
+    renderMapper();
+    click("Save & Next");
+
+    fireEvent.change(screen.getByLabelText("Account"), { target: { value: "acc-2" } });
+
+    expect(mockFileImports.moveImportToAccount).toHaveBeenCalledWith(mockService, "import-1", "acc-2");
+  });
+
+  it("removes the Import with its records when the import is discarded with what it created", () => {
+    renderMapper();
+    click("Save & Next");
+    click("Import actions");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Discard import…" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Also remove the 1 transaction this import created" })
+    );
+    click("Discard");
+
+    expect(mockFileImports.discardImport).toHaveBeenCalledWith(mockService, "import-1");
   });
 });

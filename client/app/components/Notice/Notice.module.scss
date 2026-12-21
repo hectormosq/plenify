@@ -1,0 +1,18 @@
+.notice {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--componentRadius);
+  color: var(--foreground);
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.warning {
+  border-color: var(--warningColor);
+}
+
+.info {
+  border-color: var(--infoColor);
+}

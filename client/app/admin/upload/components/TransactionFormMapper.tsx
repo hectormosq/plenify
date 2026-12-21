@@ -34,6 +34,7 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useMemo, useState } from "react";
 import { plenifyService } from "@/app/services";
 import { accountsToOffer } from "@/app/services/accounts";
+import Notice from "@/app/components/Notice/Notice";
 
 type TransactionFormMapperProps = {
   fileRows: string[][];
@@ -59,6 +60,8 @@ export default function TransactionFormMapper(
     rowForm,
     currentItem,
     rowSummaries,
+    alreadyUploaded,
+    nothingNew,
     accountId,
     chooseAccount,
     updateRowForm,
@@ -88,7 +91,8 @@ export default function TransactionFormMapper(
 
   const pendingCount = totalRows - reviewedCount;
   const progress = totalRows > 0 ? (reviewedCount / totalRows) * 100 : 100;
-  const hasUnlinkedMatches = currentItem.transactions.length > 0 && !rowForm.linked;
+  const currentRowAlreadyUploaded = alreadyUploaded.has(currentIndex) && !rowStates[currentIndex];
+  const hasUnlinkedMatches = currentItem.transactions.length > 0 && !rowForm.linked && !currentRowAlreadyUploaded;
 
   // The import never ends by itself: once the last row is decided and nothing is
   // pending, offer to finish.
@@ -107,6 +111,7 @@ export default function TransactionFormMapper(
       <ReviewQueueSidebar
         rows={rowSummaries}
         rowStates={rowStates}
+        alreadyUploaded={alreadyUploaded}
         activeIndex={currentIndex}
         onSelect={jumpToRow}
       />
@@ -165,6 +170,18 @@ export default function TransactionFormMapper(
           </Typography>
         </Box>
 
+        {nothingNew ? (
+          <Notice tone="info" className={classes.notice}>
+            Nothing new: every row in this file was already uploaded into this Account.
+          </Notice>
+        ) : (
+          currentRowAlreadyUploaded && (
+            <Notice tone="info" className={classes.notice}>
+              This row was already uploaded into this Account, so it isn&apos;t saved again.
+            </Notice>
+          )
+        )}
+
         <TransactionRowCard
           transaction={currentItem.processedRow as Transaction}
           actions
@@ -221,9 +238,19 @@ export default function TransactionFormMapper(
           <Button variant="outlined" onClick={() => afterCommit(skipAndNext())}>
             {createdId ? "Remove & skip" : "Skip"}
           </Button>
-          <Button variant="contained" onClick={() => afterCommit(saveAndNext())}>
-            {hasUnlinkedMatches && !createdId ? "Save as new & Next" : "Save & Next"}
-          </Button>
+          {nothingNew ? (
+            <Button variant="contained" onClick={() => openDialog("finish")}>
+              Finish import
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              disabled={currentRowAlreadyUploaded}
+              onClick={() => afterCommit(saveAndNext())}
+            >
+              {hasUnlinkedMatches && !createdId ? "Save as new & Next" : "Save & Next"}
+            </Button>
+          )}
         </Box>
 
         <Dialog open={dialog === "finish"} onClose={() => setDialog(null)}>

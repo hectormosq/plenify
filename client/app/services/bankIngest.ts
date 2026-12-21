@@ -11,6 +11,7 @@ import type {
 import { createCategorizer } from "../bank/lib/categorize";
 import { TransactionType } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
+import { SourceKind, sourceKindOf, SourceRecordKind } from "../models/sources";
 import { AccountKind, accountName, createAccount, DEFAULT_ACCOUNT_KIND } from "./accounts";
 
 
@@ -143,6 +144,7 @@ const sourceRow = (
   currency: bankAccount.currency,
   kind: bankAccount.kind ?? DEFAULT_ACCOUNT_KIND,
   status,
+  sourceKind: SourceKind.BANK,
   sample: isDemoBank(connection),
 });
 
@@ -325,6 +327,7 @@ export function applySync(
         const transactionId = createTransaction(service, row, { accountId, sample }, categorize);
         const newRecordId = v4();
         store.setRow(Tables.sourceRecords, newRecordId, {
+          kind: SourceRecordKind.BANK,
           source: sourceId,
           entryReference: row.externalId,
           ...raw,
@@ -394,18 +397,20 @@ export interface BankSourceView {
 
 export function listBankSources(service: PlenifyService): BankSourceView[] {
   const store = service.store;
-  return Object.entries(store.getTable(Tables.sources)).map(([id, s]) => ({
-    id,
-    bankAccountId: String(s.bankAccountId ?? ""),
-    kind: String(s.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
-    connectionId: String(s.connectionId ?? ""),
-    institution: String(s.institution ?? ""),
-    name: String(s.name ?? ""),
-    ibanMasked: String(s.ibanMasked ?? ""),
-    status: String(s.status ?? "") as SourceStatus,
-    ...(s.lastSyncTs ? { lastSyncTs: Number(s.lastSyncTs) } : {}),
-    accountName: String(store.getCell(Tables.accounts, String(s.account), "name") ?? ""),
-  }));
+  return Object.entries(store.getTable(Tables.sources))
+    .filter(([, s]) => sourceKindOf(s) === SourceKind.BANK)
+    .map(([id, s]) => ({
+      id,
+      bankAccountId: String(s.bankAccountId ?? ""),
+      kind: String(s.kind || DEFAULT_ACCOUNT_KIND) as AccountKind,
+      connectionId: String(s.connectionId ?? ""),
+      institution: String(s.institution ?? ""),
+      name: String(s.name ?? ""),
+      ibanMasked: String(s.ibanMasked ?? ""),
+      status: String(s.status ?? "") as SourceStatus,
+      ...(s.lastSyncTs ? { lastSyncTs: Number(s.lastSyncTs) } : {}),
+      accountName: String(store.getCell(Tables.accounts, String(s.account), "name") ?? ""),
+    }));
 }
 
 export interface InstitutionNotConnectedHere {

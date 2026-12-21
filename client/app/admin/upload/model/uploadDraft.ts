@@ -22,9 +22,10 @@ export type UploadDraft = {
   formValues: UploadFileConfigFormValues;
   currentIndex: number;
   rowStates: Record<number, RowState>;
+  importId?: string;
 };
 
-export type DraftProgress = Pick<UploadDraft, "formValues" | "currentIndex" | "rowStates">;
+export type DraftProgress = Pick<UploadDraft, "formValues" | "currentIndex" | "rowStates" | "importId">;
 
 type DraftMeta = Omit<UploadDraft, "rows">;
 
@@ -62,8 +63,9 @@ export function parseDraft(meta: unknown, rows: unknown): UploadDraft | null {
   if (!isRecord(meta)) return null;
   if (!Array.isArray(rows) || !rows.every((row) => Array.isArray(row))) return null;
 
-  const { draftKey, label, createdAt, fileName, maxLength, formValues, currentIndex, rowStates } = meta;
+  const { draftKey, label, createdAt, fileName, maxLength, formValues, currentIndex, rowStates, importId } = meta;
   if (
+    (importId !== undefined && typeof importId !== "string") ||
     typeof draftKey !== "string" ||
     typeof label !== "string" ||
     typeof createdAt !== "number" ||
@@ -106,6 +108,7 @@ export function parseDraft(meta: unknown, rows: unknown): UploadDraft | null {
     formValues: formValues as UploadFileConfigFormValues,
     currentIndex: Math.min(Math.max(Math.trunc(currentIndex), 0), totalRows - 1),
     rowStates: parsedRowStates,
+    ...(importId ? { importId } : {}),
   };
 }
 
