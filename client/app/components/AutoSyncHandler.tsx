@@ -30,7 +30,7 @@ export default function AutoSyncHandler() {
       }
       
       // 3. Upload
-      await driveService.uploadBackup(accessToken, file?.id);
+      await driveService.uploadBackup(accessToken, file);
       console.log("[AutoSync] Sync completed successfully.");
     } catch (error) {
       console.error("[AutoSync] Failed:", error);

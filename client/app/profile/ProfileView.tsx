@@ -23,8 +23,14 @@ import Card from "../components/Card/Card";
 import Button from "../components/buttons/Button";
 import BankConnectionsCard from "./BankConnectionsCard";
 
-import { driveService, SyncStatus } from "../services/driveService";
+import { DownloadedBackup, driveBackupDataVersion, driveService, SyncStatus } from "../services/driveService";
 import { plenifyService } from "../services/index";
+import { backupDataVersion, compareWithDataVersion } from "../services/dataVersion";
+import type { RestoreOptions } from "../services/plenify";
+import RestoreBackupDialog from "../components/RestoreBackupDialog/RestoreBackupDialog";
+import Notice from "../components/Notice/Notice";
+
+type PulledBackup = { backup: DownloadedBackup; dataVersion: number };
 
 export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
   const { data: session } = useSession();
@@ -34,12 +40,16 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [driveBackupIsNewer, setDriveBackupIsNewer] = useState(false);
+  const [pulledBackup, setPulledBackup] = useState<PulledBackup | null>(null);
 
   const checkSyncStatus = useCallback(async () => {
     if (!session?.accessToken) return;
     try {
         const cloudFile = await driveService.findBackupFile(session.accessToken);
         const localLastUpdated = plenifyService.getSetting("lastUpdated") as number || 0;
+
+        setDriveBackupIsNewer(!!cloudFile && compareWithDataVersion(driveBackupDataVersion(cloudFile)) === "newer");
 
         if (!cloudFile) {
             setSyncStatus("local_ahead"); // Assuming we have local data to push
@@ -118,7 +128,7 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
           }
 
           // 3. Upload (Create or Update)
-          await driveService.uploadBackup(session.accessToken, existingFile?.id);
+          await driveService.uploadBackup(session.accessToken, existingFile);
           
           await checkSyncStatus(); // Refresh status
           setSuccessMsg("Successfully pushed data to Google Drive.");
@@ -145,15 +155,38 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
               throw new Error("No backup file found on Google Drive.");
           }
 
-          // 2. Download and Restore
-          await driveService.downloadBackup(session.accessToken, existingFile.id);
-          
-          await checkSyncStatus(); // Refresh status
-          setSuccessMsg("Successfully pulled and restored data from Google Drive.");
+          const backup = await driveService.downloadBackup(session.accessToken, existingFile.id);
+          const dataVersion = backupDataVersion(backup.content);
+          if (compareWithDataVersion(dataVersion) === "same") {
+              await restorePulledBackup(backup, { olderVersionConfirmed: false });
+          } else {
+              setPulledBackup({ backup, dataVersion });
+          }
       } catch (err: unknown) {
           console.error(err);
           const errorMessage = err instanceof Error ? err.message : "Failed to pull from cloud.";
           setError(errorMessage);
+      } finally {
+          setLoading(false);
+      }
+  };
+
+  const restorePulledBackup = async (backup: DownloadedBackup, options: RestoreOptions) => {
+      await driveService.restoreDownloadedBackup(backup, options);
+      await checkSyncStatus();
+      setSuccessMsg("Successfully pulled and restored data from Google Drive.");
+  };
+
+  const handleConfirmPulledBackup = async (options: RestoreOptions) => {
+      if (!pulledBackup) return;
+      const { backup } = pulledBackup;
+      setPulledBackup(null);
+      setLoading(true);
+      try {
+          await restorePulledBackup(backup, options);
+      } catch (err: unknown) {
+          console.error(err);
+          setError(err instanceof Error ? err.message : "Failed to pull from cloud.");
       } finally {
           setLoading(false);
       }
@@ -230,6 +263,12 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
             </Typography>
         }
       >
+          {driveBackupIsNewer && (
+            <Notice tone="warning" className={classes.notice}>
+              The Drive Backup comes from a newer version of Plenify. Update the app before pushing or pulling: this
+              version would drop the data it does not know, so it does not push over it.
+            </Notice>
+          )}
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           {successMsg && <Alert severity="success" sx={{ mb: 2 }}>{successMsg}</Alert>}
           
@@ -255,6 +294,16 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
           </Stack>
 
       </Card>
+
+      {pulledBackup && (
+        <RestoreBackupDialog
+          open
+          source="your Google Drive Backup"
+          backupVersion={pulledBackup.dataVersion}
+          onConfirm={handleConfirmPulledBackup}
+          onCancel={() => setPulledBackup(null)}
+        />
+      )}
 
       {bankEnabled && <BankConnectionsCard />}
     </Box>

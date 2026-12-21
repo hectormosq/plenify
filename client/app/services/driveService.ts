@@ -1,8 +1,23 @@
 import { Value } from "tinybase";
 import { plenifyService } from "./index";
 import { restoreBackup } from "./legacyAccounts";
+import type { RestoreOptions } from "./plenify";
+import { BackupVersionError, compareWithDataVersion, DATA_VERSION, dataVersionOfValues } from "./dataVersion";
 
 const FILE_NAME = "plenify_backup.json.enc";
+
+export type DriveBackupFile = {
+  id: string;
+  modifiedTime: string;
+  appProperties?: { lastUpdated?: string; dataVersion?: string };
+};
+
+export type DownloadedBackup = { content: string; lastUpdated: number };
+
+export function driveBackupDataVersion(file: DriveBackupFile) {
+  const recorded = file.appProperties?.dataVersion;
+  return dataVersionOfValues(recorded === undefined ? {} : { dataVersion: Number(recorded) });
+}
 
 export type SyncStatus = "synced" | "local_ahead" | "local_behind" | "unknown";
 
@@ -24,7 +39,7 @@ export class DriveService {
    * Search for the backup file on Google Drive.
    * Returns metadata if found, null otherwise.
    */
-  async findBackupFile(accessToken: string): Promise<{ id: string; modifiedTime: string; appProperties?: { lastUpdated?: string } } | null> {
+  async findBackupFile(accessToken: string): Promise<DriveBackupFile | null> {
     const q = encodeURIComponent(`name = '${FILE_NAME}' and trashed = false`);
     const response = await fetch(
       `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id, modifiedTime, appProperties)&spaces=drive`,
@@ -45,7 +60,18 @@ export class DriveService {
   /**
    * Upload (Create or Update) the backup file to Google Drive.
    */
-  async uploadBackup(accessToken: string, fileId?: string): Promise<string> {
+  async uploadBackup(accessToken: string, existingFile?: DriveBackupFile | null): Promise<string> {
+    const fileId = existingFile?.id;
+    if (existingFile) {
+      const driveVersion = driveBackupDataVersion(existingFile);
+      if (compareWithDataVersion(driveVersion) === "newer") {
+        throw new BackupVersionError(
+          "newer",
+          driveVersion,
+          `The Drive Backup comes from a newer version of Plenify (data version ${driveVersion}, this app uses ${DATA_VERSION}). Update the app before pushing to it, or this version would drop the data it does not know.`
+        );
+      }
+    }
     // 1. Get current data
     const rawData = plenifyService.exportDb(); 
     const lastUpdated = plenifyService.getSetting("lastUpdated") || Date.now();
@@ -54,7 +80,8 @@ export class DriveService {
       name: FILE_NAME,
       mimeType: "application/json",
       appProperties: {
-        lastUpdated: lastUpdated.toString()
+        lastUpdated: lastUpdated.toString(),
+        dataVersion: DATA_VERSION.toString(),
       }
     };
 
@@ -95,10 +122,7 @@ export class DriveService {
     return data.id;
   }
 
-  /**
-   * Download and restore the backup file.
-   */
-  async downloadBackup(accessToken: string, fileId: string): Promise<void> {
+  async downloadBackup(accessToken: string, fileId: string): Promise<DownloadedBackup> {
     // 1. Get file metadata first to get lastUpdated
     const fileMetadata = await this.findBackupFile(accessToken);
     const remoteLastUpdated = fileMetadata?.appProperties?.lastUpdated 
@@ -114,13 +138,12 @@ export class DriveService {
 
     if (!response.ok) throw new Error("Failed to download file");
     
-    const content = await response.text();
-    
-    // RESTORE DB
-    await restoreBackup(plenifyService, content);
-    
-    // Success: Update anchor timestamp to match the downloaded file
-    plenifyService.setSetting("lastSyncedRemoteVersion", remoteLastUpdated);
+    return { content: await response.text(), lastUpdated: remoteLastUpdated };
+  }
+
+  async restoreDownloadedBackup(backup: DownloadedBackup, options: RestoreOptions = {}): Promise<void> {
+    await restoreBackup(plenifyService, backup.content, options);
+    plenifyService.setSetting("lastSyncedRemoteVersion", backup.lastUpdated);
   }
 
   // --- SYNC LOGIC ---

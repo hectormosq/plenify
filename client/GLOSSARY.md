@@ -88,6 +88,10 @@ _Avoid_: Refresh (that is the button), import (that is for files), background up
 The encrypted copy of a user's data in their own Google Drive, through which their devices share the same data: each device merges it into what it holds instead of replacing one with the other. It never holds Bank connections or a device's own settings.
 _Avoid_: Sync (that is for bank data), cloud sync, export (that is the manual file download)
 
+**Data version**:
+The number of the shape of the stored data, raised whenever that shape changes and recorded in every Backup and downloaded file; restoring one of another Data version warns first, and one from a newer version is refused until the app is updated. A Backup without one counts as the oldest.
+_Avoid_: Schema version, app version, backup version
+
 **Stated balance**:
 An Account's balance known on a date, either reported by the bank on sync or typed by the user. The Account's balance is its latest Stated balance plus the Transactions after it.
 _Avoid_: Bank balance, opening balance (it is only the first one)

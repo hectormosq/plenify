@@ -18,41 +18,26 @@ import {
   MenuItem,
   ListItemIcon,
   ListItemText,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
   Button,
   Avatar,
   Tooltip
 } from "@mui/material";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { plenifyService } from "../../services";
 import { restoreBackup } from "../../services/legacyAccounts";
+import { backupDataVersion } from "../../services/dataVersion";
+import type { RestoreOptions } from "../../services/plenify";
+import RestoreBackupDialog from "../RestoreBackupDialog/RestoreBackupDialog";
 import { signIn, signOut, useSession } from "next-auth/react";
 import BankSyncIndicator from "../../bank/components/BankSyncIndicator";
 
-const darkTheme = createTheme({
-  palette: {
-    mode: 'dark',
-    background: {
-      default: '#0a0a0a',
-      paper: '#1a1f25',
-    },
-    text: {
-      primary: '#ededed',
-    }
-  },
-});
+type PickedBackup = { name: string; content: string; dataVersion: number };
 
 export default function Header() {
   const { data: session } = useSession();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [userMenuAnchorEl, setUserMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importFile, setImportFile] = useState<File | null>(null);
+  const [pickedBackup, setPickedBackup] = useState<PickedBackup | null>(null);
 
   const settingsOpen = Boolean(anchorEl);
   const userMenuOpen = Boolean(userMenuAnchorEl);
@@ -88,29 +73,28 @@ export default function Header() {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/json';
-    input.onchange = (e) => {
+    input.onchange = async (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
-      if (file) {
-        setImportFile(file);
-        setImportDialogOpen(true);
+      if (!file) return;
+      try {
+        const content = await file.text();
+        setPickedBackup({ name: file.name, content, dataVersion: backupDataVersion(content) });
+      } catch (error) {
+        console.error("Import failed:", error);
+        alert(error instanceof Error ? error.message : "Failed to read the backup file");
       }
     };
     input.click();
   };
 
-  const handleImportConfirm = async () => {
-    if (!importFile) return;
+  const handleImportConfirm = async (options: RestoreOptions) => {
+    if (!pickedBackup) return;
     try {
-      const text = await importFile.text();
-      await restoreBackup(plenifyService, text);
-      setImportDialogOpen(false);
-      setImportFile(null);
+      await restoreBackup(plenifyService, pickedBackup.content, options);
+      setPickedBackup(null);
 
       alert("Database restored successfully!");
 
-      // Ideally trigger a reload or context refresh if needed, 
-      // but TinyBase might reactively update UI if observers are set.
-      // However, a hard reload ensures state consistency for now.
       window.location.reload();
     } catch (error) {
       console.error("Import failed:", error);
@@ -119,8 +103,7 @@ export default function Header() {
   };
 
   const handleImportClose = () => {
-    setImportDialogOpen(false);
-    setImportFile(null);
+    setPickedBackup(null);
   };
 
   return (
@@ -266,27 +249,15 @@ export default function Header() {
         </Box>
       </Box>
 
-      {/* Import Dialog */}
-      <ThemeProvider theme={darkTheme}>
-        <Dialog open={importDialogOpen} onClose={handleImportClose}>
-          <DialogTitle>Restore Database</DialogTitle>
-          <DialogContent>
-            <DialogContentText>
-              You are about to restore data from <strong>{importFile?.name}</strong>.
-              <br /><br />
-              This action will <strong>REPLACE</strong> all current data on this device with the backup.
-              <br />
-              Are you sure you want to proceed?
-            </DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={handleImportClose}>Cancel</Button>
-            <Button onClick={handleImportConfirm} color="error" autoFocus>
-              Restore
-            </Button>
-          </DialogActions>
-        </Dialog>
-      </ThemeProvider>
+      {pickedBackup && (
+        <RestoreBackupDialog
+          open
+          source={pickedBackup.name}
+          backupVersion={pickedBackup.dataVersion}
+          onConfirm={handleImportConfirm}
+          onCancel={handleImportClose}
+        />
+      )}
       <nav>
         <Drawer
           open={mobileOpen}

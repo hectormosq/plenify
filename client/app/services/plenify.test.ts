@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import PlenifyService from "./plenify";
+import { DATA_VERSION } from "./dataVersion";
 import { TransactionType } from "../models/transaction";
 import { currency } from "../models/currencies";
 
@@ -30,13 +31,13 @@ const originalTables = {
   transactionCategories: { tc1: { transaction: "t1", category: "c1" } },
 };
 
-const backupOf = (tables: object) => JSON.stringify([tables, {}]);
+const backupOf = (tables: object) => JSON.stringify([tables, { dataVersion: DATA_VERSION }]);
 
 describe("PlenifyService backup restore", () => {
   it("restores a backup made before the bank tables existed", async () => {
     const service = new PlenifyService();
 
-    await service.importDb(backupOf(originalTables));
+    await service.importDb(JSON.stringify([originalTables, {}]), { olderVersionConfirmed: true });
 
     const [tables] = JSON.parse(service.exportDb());
     expect(tables.transactions.t1.description).toBe("Groceries");
