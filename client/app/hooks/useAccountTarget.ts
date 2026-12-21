@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { plenifyService } from "@app/services";
-import { AccountTarget, accountIdFor, accountsToOffer, AccountView, defaultAccountTarget } from "@app/services/accounts";
+import {
+  AccountTarget,
+  accountIdFor,
+  accountsToOffer,
+  AccountView,
+  defaultAccountTarget,
+  targetCurrency,
+} from "@app/services/accounts";
 import { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 
 export function useAccountTarget(enabled: boolean, suggestedCurrency: string, currentAccountId?: string) {
@@ -32,5 +39,5 @@ export function useAccountTarget(enabled: boolean, suggestedCurrency: string, cu
     return accountId;
   }, [target, refreshAccounts]);
 
-  return { target, setTarget, accounts, resolveAccountId };
+  return { target, setTarget, accounts, currency: targetCurrency(target, accounts), resolveAccountId };
 }

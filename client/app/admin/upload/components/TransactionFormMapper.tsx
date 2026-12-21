@@ -33,7 +33,7 @@ import CreditCardIcon from "@mui/icons-material/CreditCard";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useMemo, useState } from "react";
 import { plenifyService } from "@/app/services";
-import { listOwnAccounts } from "@/app/services/accounts";
+import { accountsToOffer } from "@/app/services/accounts";
 
 type TransactionFormMapperProps = {
   fileRows: string[][];
@@ -77,7 +77,7 @@ export default function TransactionFormMapper(
     snackState,
     closeSnack,
   } = useUploadReview(props);
-  const accounts = useMemo(() => listOwnAccounts(plenifyService), []);
+  const accounts = useMemo(() => accountsToOffer(plenifyService, accountId), [accountId]);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<"finish" | "discard" | null>(null);
   const [removeCreated, setRemoveCreated] = useState(false);
