@@ -3,7 +3,14 @@ import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 
-export type ChangeAction = "match" | "undoMatch" | "detach" | "differentMovements" | "undoDifferentMovements";
+export type ChangeAction =
+  | "match"
+  | "undoMatch"
+  | "detach"
+  | "differentMovements"
+  | "undoDifferentMovements"
+  | "dismiss"
+  | "restore";
 
 export interface NewChange {
   automatic: boolean;
@@ -65,9 +72,15 @@ export function writeChange(
   });
 }
 
-export function changesOf(service: PlenifyService, transactionId: string): Change[] {
+function changesWhere(service: PlenifyService, keep: (row: Row) => boolean): Change[] {
   return Object.entries(service.store.getTable(Tables.changes))
-    .filter(([, row]) => row.transaction === transactionId)
+    .filter(([, row]) => keep(row))
     .map(([id, row]) => changeOf(id, row))
     .sort((a, b) => a.ts - b.ts);
 }
+
+export const changesOf = (service: PlenifyService, transactionId: string) =>
+  changesWhere(service, (row) => row.transaction === transactionId);
+
+export const changesOfRecord = (service: PlenifyService, recordId: string) =>
+  changesWhere(service, (row) => row.record === recordId);

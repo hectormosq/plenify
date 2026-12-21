@@ -20,10 +20,10 @@ import {
   discardImport as discardRecordedImport,
   discardImportIfEmpty,
   fileContentHash,
-  forgetFileRow,
   importExists,
   moveImportToAccount,
   recordFileRow,
+  skipFileRow,
   rowIdentities,
   rowsAlreadyUploaded,
   startImport,
@@ -268,7 +268,11 @@ export function useUploadReview(params: UploadReviewParams) {
     let currentImportId = importId;
     try {
       if (skip) {
-        if (currentImportId) forgetFileRow(plenifyService, currentImportId, rowIdentity);
+        const fileRow = fileRowOf(currentItem.processedRow);
+        if (!isAlreadyUploaded && accountId && Number.isFinite(fileRow.amount)) {
+          currentImportId = currentImportId ?? startImportOfThisFile();
+          skipFileRow(plenifyService, currentImportId, rowIdentity, fileRow);
+        }
         // Only remove what this import created - a linked transaction existed before
         // the import, so skipping just leaves it untouched.
         if (createdId) plenifyService.deleteTransaction(createdId);

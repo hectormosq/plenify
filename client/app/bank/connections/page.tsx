@@ -16,6 +16,7 @@ import AccountChoiceEditor, { isCompleteChoice } from "../components/AccountChoi
 import type { ReenabledBankSource } from "../lib/syncBanks";
 import { DEMO_PROVIDER } from "../lib/controlPanelLinking";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
+import SkippedLink from "@app/sources/skipped/SkippedLink";
 import classes from "../bank.module.scss";
 
 // Countries the bank-data provider covers (EEA). The default comes from the
@@ -127,7 +128,7 @@ export default function BankConnectionsPage() {
                     .filter((s) => s.connectionId === t.connectionId)
                     .map((s) => (
                       <div key={s.id} className={classes.subtext}>
-                        {sourceLabel(s)}
+                        {sourceLabel(s)} <SkippedLink sourceId={s.id} />
                         {s.status === "ignored" && reenabling?.sourceId !== s.id && (
                           <Button
                             size="small"
@@ -241,7 +242,7 @@ export default function BankConnectionsPage() {
               <div className={classes.description}>{group.institution}</div>
               {group.sources.map((s) => (
                 <div key={s.id} className={classes.subtext}>
-                  {sourceLabel(s)}
+                  {sourceLabel(s)} <SkippedLink sourceId={s.id} />
                 </div>
               ))}
               <div className={classes.subtext}>

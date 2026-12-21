@@ -5,7 +5,7 @@ import PlenifyService, { Tables } from "./plenify";
 import { addManualTransaction, recordLegacyTransactions } from "./sourceRecords";
 import { changesOf, detachRecord, joinRecord, matchEarlierBankRecords, matchNewRecord, undoMatch } from "./matcher";
 import { editTransactionByUser } from "./userEdits";
-import { forgetFileRow, recordFileRow, startImport } from "./fileImports";
+import { recordFileRow, skipFileRow, startImport } from "./fileImports";
 import { TransactionType } from "../models/transaction";
 import { SourceKind, SourceRecordKind } from "../models/sources";
 
@@ -538,8 +538,9 @@ describe("matching the bank Transactions created before the matcher, once", () =
 });
 
 describe("an uploaded row joined by the user", () => {
+  const row = { date: new Date(localDay("2026-03-10")), amount: -2.5, description: "Coffee corner file row" };
+
   function uploadedRowJoining(service: PlenifyService, transactionId: string) {
-    const row = { date: new Date(localDay("2026-03-10")), amount: -2.5, description: "Coffee corner file row" };
     const importId = startImport(service, { accountId: "a1", fileName: "march.csv", fileHash: "hash", rows: [row] });
     const recordId = recordFileRow(service, importId, "row-1", row, transactionId)!;
     joinRecord(service, recordId, transactionId, { automatic: false, candidates: [transactionId], secondsToDecide: 4 });
@@ -552,7 +553,7 @@ describe("an uploaded row joined by the user", () => {
     const importId = uploadedRowJoining(service, "t1");
     expect(service.getTransaction("t1")?.date).toEqual(new Date(localDay("2026-03-10")));
 
-    forgetFileRow(service, importId, "row-1");
+    skipFileRow(service, importId, "row-1", row);
 
     expect(service.getTransaction("t1")?.date).toEqual(new Date(localDay("2026-03-11")));
     expect(changesOf(service, "t1").map((change) => change.action)).toEqual(["match", "undoMatch"]);

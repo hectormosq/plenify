@@ -9,12 +9,12 @@ import {
   fileSourceFor,
   findFileSource,
   firstImportOfFile,
-  forgetFileRow,
   listImports,
   moveImportToAccount,
   recordFileRow,
   rowIdentities,
   rowsAlreadyUploaded,
+  skipFileRow,
   startImport,
 } from "./fileImports";
 import { mergeAccounts } from "./accounts";
@@ -171,13 +171,40 @@ describe("Uploading files into an Account", () => {
     expect(rowsAlreadyUploaded(service, "a1", rowIdentities(january))).toEqual(new Set([0, 1]));
   });
 
-  it("offers a row again once its record is forgotten, as when it is skipped in the review", () => {
+  it("doesn't offer a skipped row again when the same file is uploaded again", () => {
+    const service = makeService();
+    const importId = startImport(service, { accountId: "a1", fileName: "export.csv", fileHash: "h", rows: january });
+
+    skipFileRow(service, importId, rowIdentities(january)[0], january[0]);
+
+    expect(upload(service, "a1", january).created).toEqual(["Salary"]);
+  });
+
+  it("keeps a skipped row as a Dismissed File record that belongs to no Transaction", () => {
     const service = makeService();
     const { importId } = upload(service, "a1", january);
+    const coffee = Object.values(service.store.getTable(Tables.sourceRecords))[0];
+    service.store.delRow(Tables.transactions, String(coffee.transaction));
 
-    forgetFileRow(service, importId, rowIdentities(january)[0]);
+    skipFileRow(service, importId, rowIdentities(january)[0], january[0]);
 
-    expect(upload(service, "a1", january).created).toEqual(["Coffee"]);
+    expect(Object.values(service.store.getTable(Tables.sourceRecords))).toContainEqual(
+      expect.objectContaining({ kind: SourceRecordKind.FILE, description: "Coffee", amount: -2.5, transaction: "", dismissed: true })
+    );
+  });
+
+  it("brings a row skipped in the review back once it is saved in the same review", () => {
+    const service = makeService();
+    const importId = startImport(service, { accountId: "a1", fileName: "export.csv", fileHash: "h", rows: january });
+    const identity = rowIdentities(january)[0];
+    skipFileRow(service, importId, identity, january[0]);
+    service.store.setRow(Tables.transactions, "t-coffee", { accountId: "a1", description: "Coffee" });
+
+    recordFileRow(service, importId, identity, january[0], "t-coffee");
+
+    expect(Object.values(service.store.getTable(Tables.sourceRecords))).toEqual([
+      expect.objectContaining({ transaction: "t-coffee", dismissed: false }),
+    ]);
   });
 
   it("keeps a row seen once its Transaction is deleted, so it does not come back", () => {

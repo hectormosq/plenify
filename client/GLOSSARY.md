@@ -48,6 +48,10 @@ _Avoid_: Origin, feed, provider (the provider is the service behind a bank conne
 What one Source said about one money movement, kept as it arrived (dates, amount, description, counterparty) and linked to the Transaction it belongs to. Every Transaction has at least one, and at most one per Source; one typed by hand has a Manual one, and those recorded before Sources existed have a Legacy one. A Dismissed source record belongs to no Transaction: the user skipped or deleted it, so it is not offered again.
 _Avoid_: Raw transaction, bank transaction, import row (outside the upload screen)
 
+**Skipped**:
+The Dismissed source records of one Source, listed so the user can restore one; a restored record goes through Match again as if it had just arrived, so it joins a Transaction, waits in Matches to review, or becomes a new Transaction. A Legacy record has no Source, so it stays Dismissed and is listed nowhere.
+_Avoid_: Trash, deleted items, ignored (that is a bank Source the user chose not to sync)
+
 **Match**:
 Recognising that a new Source record and an existing Transaction are the same money movement, so the record joins that Transaction instead of creating another. Clear-cut matches between bank and file happen on their own; doubtful ones, and any against a Transaction typed by hand, wait for the user.
 _Avoid_: Duplicate (for a matched movement), merge (in user-facing language)

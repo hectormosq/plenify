@@ -24,7 +24,8 @@ import {
 } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
-import { comesFromASource, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
+import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
+import { dismissRecord } from "./dismissedRecords";
 import dayjs from "dayjs";
 import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
 
@@ -273,19 +274,18 @@ export default class PlenifyService {
     return true;
   }
 
-  deleteTransaction(transactionId: string) {
+  deleteTransaction(transactionId: string, now = Date.now()) {
     const store = this.persister.getStore();
-    store.delRow(Tables.transactions, transactionId);
-    this.deleteTransactionCategories(transactionId);
-    for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
-      if (record.transaction !== transactionId) continue;
-      if (comesFromASource(sourceRecordKindOf(record))) {
-        store.setPartialRow(Tables.sourceRecords, recordId, { transaction: "", dismissed: true });
-      } else {
-        store.delRow(Tables.sourceRecords, recordId);
+    store.transaction(() => {
+      store.delRow(Tables.transactions, transactionId);
+      this.deleteTransactionCategories(transactionId);
+      for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
+        if (record.transaction !== transactionId) continue;
+        if (sourceRecordKindOf(record) === SourceRecordKind.MANUAL) store.delRow(Tables.sourceRecords, recordId);
+        else dismissRecord(this, recordId, now);
       }
-    }
-    this.updateLastUpdated();
+      this.updateLastUpdated();
+    });
   }
 
   deleteTransactionCategories(transactionId: string) {
