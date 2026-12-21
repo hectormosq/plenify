@@ -24,6 +24,8 @@ import { isBankSyncStale, lastBankSync } from "../bank/lib/lastBankSync";
 import { applyAccountChoices, reenableSource } from "../services/bankIngest";
 import { reassignKnownLegacyAccounts } from "../services/legacyAccounts";
 import { addManualTransaction, recordLegacyTransactions } from "../services/sourceRecords";
+import { matchEarlierBankRecords } from "../services/matcher";
+import { editTransactionByUser } from "../services/userEdits";
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Sync failed");
 
@@ -45,6 +47,7 @@ export const machine = setup({
       await plenifyService.setup();
       reassignKnownLegacyAccounts(plenifyService);
       recordLegacyTransactions(plenifyService);
+      matchEarlierBankRecords(plenifyService);
     }),
     reset: fromPromise(async () => {
       return plenifyService.reset();
@@ -91,7 +94,7 @@ export const machine = setup({
       }: {
         input: { changes: TransactionChanges };
       }) => {
-        return plenifyService.updateTransaction(changes);
+        return editTransactionByUser(plenifyService, changes);
       }
     ),
     syncBanks: fromPromise(async () => syncBanks(plenifyService)),

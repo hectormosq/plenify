@@ -38,6 +38,7 @@ export enum Tables {
   sourceRecords = "sourceRecords",
   legacyAccounts = "legacyAccounts",
   imports = "imports",
+  changes = "changes",
 }
 
 // Backups made before Accounts and Sources existed lack the newer tables,
@@ -60,6 +61,8 @@ export const tablesSchema = {
     currency: { type: "string", default: DEFAULT_CURRENCY },
     transactionType: { type: "string" },
     createdTs: { type: "number" },
+    matchedAutomatically: { type: "boolean" },
+    editedFields: { type: "string" },
   },
   [Tables.categories]: {
     name: { type: "string" },
@@ -120,6 +123,18 @@ export const tablesSchema = {
     toDate: { type: "string" },
     createdTs: { type: "number" },
   },
+  [Tables.changes]: {
+    transaction: { type: "string" },
+    action: { type: "string" },
+    automatic: { type: "boolean", default: false },
+    record: { type: "string" },
+    candidates: { type: "string", default: "[]" },
+    chosen: { type: "string" },
+    secondsToDecide: { type: "number", default: 0 },
+    before: { type: "string", default: "{}" },
+    after: { type: "string", default: "{}" },
+    ts: { type: "number" },
+  },
 } as const;
 
 export const valuesSchema = {
@@ -127,6 +142,7 @@ export const valuesSchema = {
   autoSync: { type: "boolean", default: false },
   lastUpdated: { type: "number", default: 0 },
   lastSyncedRemoteVersion: { type: "number", default: 0 },
+  earlierBankRecordsMatched: { type: "boolean", default: false },
 } as const;
 
 export type RestoreOptions = { olderVersionConfirmed?: boolean };

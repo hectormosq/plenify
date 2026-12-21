@@ -4,6 +4,7 @@ import { Tables } from "./plenify";
 import { SourceKind, SourceRecordKind, sourceKindOf } from "../models/sources";
 import { isValidDate } from "../models/transaction";
 import { isoDate } from "./sourceRecords";
+import { releaseJoinedRecord } from "./matcher";
 
 export interface FileRow {
   date: Date;
@@ -147,9 +148,11 @@ export function recordFileRow(
 ) {
   const store = service.store;
   const sourceId = String(store.getCell(Tables.imports, importId, "source") ?? "");
-  if (!sourceId) return;
+  if (!sourceId) return undefined;
   const existing = recordsOfImport(service, importId).find(([, record]) => record.rowIdentity === rowIdentity);
-  store.setRow(Tables.sourceRecords, existing?.[0] ?? fileRecordIdOf(sourceId, rowIdentity), {
+  if (existing && existing[1].transaction !== transactionId) releaseJoinedRecord(service, existing[0]);
+  const recordId = existing?.[0] ?? fileRecordIdOf(sourceId, rowIdentity);
+  store.setRow(Tables.sourceRecords, recordId, {
     kind: SourceRecordKind.FILE,
     source: sourceId,
     import: importId,
@@ -162,11 +165,14 @@ export function recordFileRow(
     dismissed: false,
   });
   service.updateLastUpdated();
+  return recordId;
 }
 
 export function forgetFileRow(service: PlenifyService, importId: string, rowIdentity: string) {
   for (const [recordId, record] of recordsOfImport(service, importId)) {
-    if (record.rowIdentity === rowIdentity) service.store.delRow(Tables.sourceRecords, recordId);
+    if (record.rowIdentity !== rowIdentity) continue;
+    releaseJoinedRecord(service, recordId);
+    service.store.delRow(Tables.sourceRecords, recordId);
   }
 }
 
