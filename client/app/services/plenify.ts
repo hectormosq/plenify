@@ -180,8 +180,8 @@ export default class PlenifyService {
   }
 
   async resetCategories() {
-    this.persister.getStore().delTable(Tables.categories);
     const categories = await this.fetchCategories();
+    this.persister.getStore().delTable(Tables.categories);
     this.persister.getStore().setTable(Tables.categories, categories);
     this.updateLastUpdated();
   }

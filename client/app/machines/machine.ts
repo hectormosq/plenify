@@ -7,6 +7,7 @@ import {
   AddTransactionEvent,
   UpdateTransactionEvent,
   WithActiveDateRange,
+  DataOperation,
 } from "./types";
 import { DEFAULT_CONTEXT } from "./defaults";
 import { plenifyService } from "../services";
@@ -25,6 +26,13 @@ import { reassignKnownLegacyAccounts } from "../services/legacyAccounts";
 import { addManualTransaction, recordLegacyTransactions } from "../services/sourceRecords";
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Sync failed");
+
+const TRANSACTION_PAGE_OPERATIONS: readonly DataOperation[] = ["getTransaction", "addTransaction", "updateTransaction"];
+
+const failed = (operation: DataOperation) =>
+  [{ type: "recordFailure", params: { operation } }, "reportError"] as const;
+
+const starting = (operation: DataOperation) => ({ type: "forgetFailure", params: { operations: [operation] } }) as const;
 
 export const machine = setup({
   types: {
@@ -114,8 +122,12 @@ export const machine = setup({
         reenableSource(plenifyService, event.sourceId, event.choice);
       }
     },
-    recordUpdateFailure: assign({ updateFailed: true }),
-    forgetUpdateFailure: assign({ updateFailed: false }),
+    recordFailure: assign((_, { operation }: { operation: DataOperation }) => ({ failedOperation: operation })),
+    forgetFailure: assign(({ context }, { operations }: { operations: readonly DataOperation[] }) => ({
+      failedOperation:
+        context.failedOperation && operations.includes(context.failedOperation) ? undefined : context.failedOperation,
+    })),
+    forgetAnyFailure: assign({ failedOperation: undefined }),
     reportError: ({ event }) => console.error((event as unknown as { error: unknown }).error),
     recordBankDataChange: assign({
       bankDataVersion: ({ context }) => (context.bankDataVersion ?? 0) + 1,
@@ -154,7 +166,8 @@ export const machine = setup({
         RESET: ".reset",
         RESET_CATEGORIES: ".resetCategories",
         SET_ACTIVE_DATE: ".initialized.transactions",
-        EXIT_TRANSACTION: { actions: "forgetUpdateFailure" },
+        EXIT_TRANSACTION: { actions: { type: "forgetFailure", params: { operations: TRANSACTION_PAGE_OPERATIONS } } },
+        DISMISS_FAILURE: { actions: "forgetAnyFailure" },
       },
       states: {
         initializing: {
@@ -164,6 +177,23 @@ export const machine = setup({
               target: "initialized",
               actions: raise({ type: "STORE_READY" }),
             },
+            onError: {
+              target: "setupFailed",
+              actions: failed("setup"),
+            },
+          },
+        },
+
+        setupFailed: {
+          on: {
+            ADD_TRANSACTION: {},
+            DELETE_TRANSACTION: {},
+            GET_TRANSACTION: {},
+            UPDATE_TRANSACTION: {},
+            RESET: {},
+            RESET_CATEGORIES: {},
+            SET_ACTIVE_DATE: {},
+            DISMISS_FAILURE: {},
           },
         },
 
@@ -177,6 +207,7 @@ export const machine = setup({
                   initial: "activeDates",
                   states: {
                     activeDates: {
+                      entry: starting("setActiveDates"),
                       invoke: {
                         src: "setActiveDates",
                         input: ({
@@ -207,6 +238,10 @@ export const machine = setup({
                             },
                           }),
                           target: "loading",
+                        },
+                        onError: {
+                          target: "loaded",
+                          actions: failed("setActiveDates"),
                         },
                       },
                     },
@@ -250,6 +285,7 @@ export const machine = setup({
               initial: "loading",
               states: {
                 loading: {
+                  entry: starting("getCategories"),
                   invoke: {
                     src: "getCategories",
                     onDone: {
@@ -259,6 +295,10 @@ export const machine = setup({
                           return "output" in event ? event.output : {};
                         },
                       }),
+                    },
+                    onError: {
+                      target: "loaded",
+                      actions: failed("getCategories"),
                     },
                   },
                 },
@@ -280,7 +320,7 @@ export const machine = setup({
               on: {
                 EXIT_TRANSACTION: {
                   actions: [
-                    "forgetUpdateFailure",
+                    { type: "forgetFailure", params: { operations: TRANSACTION_PAGE_OPERATIONS } },
                     assign({
                       currentTransaction: () => undefined,
                     }),
@@ -293,6 +333,7 @@ export const machine = setup({
               initial: "loading",
               states: {
                 loading: {
+                  entry: starting("getTransaction"),
                   invoke: {
                     src: "getTransaction",
                     input: ({ event }) => {
@@ -311,12 +352,16 @@ export const machine = setup({
                       }),
                       target: "#plenify.app.transaction.loaded",
                     },
+                    onError: {
+                      target: "#plenify.app.transaction.loaded",
+                      actions: [...failed("getTransaction"), assign({ currentTransaction: () => undefined })],
+                    },
                   },
                 },
               },
             },
             update: {
-              entry: "forgetUpdateFailure",
+              entry: starting("updateTransaction"),
               initial: "saving",
               states: {
                 saving: {
@@ -333,7 +378,7 @@ export const machine = setup({
                     },
                     onError: {
                       target: "#plenify.app.initialized.transactions",
-                      actions: ["recordUpdateFailure", "reportError"],
+                      actions: failed("updateTransaction"),
                     },
                   },
                 },
@@ -346,6 +391,7 @@ export const machine = setup({
             },
 
             add: {
+              entry: starting("addTransaction"),
               invoke: {
                 src: "addTransaction",
                 input: ({ event }) => {
@@ -356,6 +402,10 @@ export const machine = setup({
                 },
                 onDone: {
                   target: "#plenify.app.initialized.transactions",
+                },
+                onError: {
+                  target: "#plenify.app.transaction.loaded",
+                  actions: failed("addTransaction"),
                 },
               },
             },
@@ -369,6 +419,7 @@ export const machine = setup({
                   },
                 },
                 deleting: {
+                  entry: starting("deleteTransaction"),
                   invoke: {
                     src: "deleteTransaction",
                     input: ({ event }) => {
@@ -379,6 +430,10 @@ export const machine = setup({
                     },
                     onDone: {
                       target: "#plenify.app.initialized.transactions",
+                    },
+                    onError: {
+                      target: "#plenify.app.loaded",
+                      actions: failed("deleteTransaction"),
                     },
                   },
                 },
@@ -399,18 +454,28 @@ export const machine = setup({
         },
 
         reset: {
+          entry: starting("reset"),
           invoke: {
             src: "reset",
             onDone: {
               target: "#plenify.app.initialized",
             },
+            onError: {
+              target: "#plenify.app.initialized",
+              actions: failed("reset"),
+            },
           },
         },
         resetCategories: {
+          entry: starting("resetCategories"),
           invoke: {
             src: "resetCategories",
             onDone: {
               target: "#plenify.app",
+            },
+            onError: {
+              target: "#plenify.app.loaded",
+              actions: failed("resetCategories"),
             },
           },
         },

@@ -3,7 +3,6 @@ import { useCallback } from "react";
 import { usePlenifyContext } from "../context";
 import {
   Transaction,
-  TransactionByType,
   TransactionType,
   UtilsType,
   TransactionChanges,
@@ -24,8 +23,8 @@ export const usePlenifyState = () => {
   );
 
   const transactions = useSelector(actor, (state) =>
-    state.matches({ app: "loaded" })
-      ? (state.context.transactions as TransactionByType)
+    state.matches({ app: "loaded" }) && state.context.transactions
+      ? state.context.transactions
       : {
           [TransactionType.INCOME]: [] as Transaction[],
           [TransactionType.EXPENSE]: [] as Transaction[],
@@ -35,7 +34,7 @@ export const usePlenifyState = () => {
 
   const categories = useSelector(actor, (state) =>
     state.matches({ app: "loaded" }) || state.matches({ app: { transaction: "loaded" } }) || state.matches({ app: { transaction: { delete: "confirm" } } })
-      ? (state.context.categories as Categories)
+      ? (state.context.categories ?? ({} as Categories))
       : ({} as Categories)
   );
 
@@ -53,14 +52,17 @@ export const usePlenifyState = () => {
       : undefined;
   });
 
-  const updateFailed = useSelector(actor, (state) => !!state.context.updateFailed);
+  const failedOperation = useSelector(actor, (state) => state.context.failedOperation);
 
   const deleteConfirmation = useSelector(actor, (state) => {
     return state.matches({ app: { transaction: { delete: "confirm" } } })
   });
 
 
-  const storeReady = useSelector(actor, (state) => !state.matches({ app: "initializing" }));
+  const storeReady = useSelector(
+    actor,
+    (state) => !state.matches({ app: "initializing" }) && !state.matches({ app: "setupFailed" })
+  );
 
   const bankSyncing = useSelector(actor, (state) => state.matches({ bankSync: "syncing" }));
   const bankSync = useSelector(actor, (state) => state.context.bankSync);
@@ -148,6 +150,10 @@ export const usePlenifyState = () => {
     [actor]
   );
 
+  const dismissFailure = useCallback(() => {
+    actor.send({ type: "DISMISS_FAILURE" });
+  }, [actor]);
+
   const exitTransaction = useCallback(() => {
     actor.send({
       type: "EXIT_TRANSACTION",
@@ -186,7 +192,8 @@ export const usePlenifyState = () => {
     activeToDate,
     categories,
     currentTransaction,
-    updateFailed,
+    failedOperation,
+    dismissFailure,
     deleteConfirmation,
     confirmDelete,
     cancelDelete,
