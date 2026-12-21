@@ -34,6 +34,7 @@ describe("the failure of a data operation", () => {
 
   it.each([
     ["setActiveDates", "Couldn't show that month. Reload the page and try again."],
+    ["getTransactions", "Couldn't load your Transactions. Reload the page."],
     ["getCategories", "Couldn't load your Categories. Reload the page."],
     ["deleteTransaction", "The Transaction wasn't deleted. Open it and try again."],
     ["reset", "Your data wasn't fully deleted. Reload the page to see what's left, then try again."],

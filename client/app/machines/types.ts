@@ -19,6 +19,7 @@ export interface WithDefaultControllerState {
 export type DataOperation =
   | "setup"
   | "setActiveDates"
+  | "getTransactions"
   | "getCategories"
   | "getTransaction"
   | "addTransaction"

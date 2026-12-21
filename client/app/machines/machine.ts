@@ -246,6 +246,7 @@ export const machine = setup({
                       },
                     },
                     loading: {
+                      entry: starting("getTransactions"),
                       invoke: {
                         src: "getTransactions",
                         input: ({ context }) => {
@@ -269,7 +270,10 @@ export const machine = setup({
                             },
                           }),
                         },
-                        onError: "loaded",
+                        onError: {
+                          target: "loaded",
+                          actions: [...failed("getTransactions"), assign({ transactions: () => undefined })],
+                        },
                       },
                     },
 

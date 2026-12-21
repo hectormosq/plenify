@@ -4,7 +4,7 @@
 import { createActor, fromPromise, waitFor } from "xstate";
 import { plenifyService } from "../services";
 import { Tables } from "../services/plenify";
-import { Transaction, TransactionType } from "../models/transaction";
+import { Transaction, TransactionType, UtilsType } from "../models/transaction";
 import { machine } from "./machine";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
@@ -155,6 +155,30 @@ describe("A data operation that fails", () => {
 
     expect(actor.getSnapshot().context.failedOperation).toBeUndefined();
     expect(actor.getSnapshot().context.activeFromDate).toBeDefined();
+  });
+
+  it("getTransactions: leaves the app loaded without stale Transactions, and is forgotten when they load", async () => {
+    plenifyService.addTransaction(transaction);
+    const actor = await loadedApp();
+    actor.send({ type: "SET_ACTIVE_DATE", activeDate: "2026-01-10T00:00:00" });
+    await waitFor(actor, (state) => state.matches({ app: "loaded" }));
+    expect(actor.getSnapshot().context.transactions?.[UtilsType.ALL]).toHaveLength(1);
+    jest.spyOn(plenifyService, "getTransactionsByRangeDate").mockImplementationOnce(() => {
+      throw failure;
+    });
+
+    actor.send({ type: "SET_ACTIVE_DATE", activeDate: "2026-02-10T00:00:00" });
+    await waitFor(actor, (state) => state.matches({ app: "loaded" }));
+    expect(actor.getSnapshot().context.failedOperation).toBe("getTransactions");
+    expect(actor.getSnapshot().context.transactions).toBeUndefined();
+    expect(reported).toHaveBeenCalledTimes(1);
+    expect(reported).toHaveBeenCalledWith(failure);
+
+    actor.send({ type: "SET_ACTIVE_DATE", activeDate: "2026-01-10T00:00:00" });
+    await waitFor(actor, (state) => state.matches({ app: "loaded" }));
+
+    expect(actor.getSnapshot().context.failedOperation).toBeUndefined();
+    expect(actor.getSnapshot().context.transactions?.[UtilsType.ALL]).toHaveLength(1);
   });
 
   it("getCategories: leaves the app loaded and accepting new Transactions", async () => {
