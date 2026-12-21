@@ -61,6 +61,7 @@ const mockMatcher = jest.mocked(matcher);
 
 jest.mock("@/app/services/matchesToReview", () => ({
   markPossibleMatch: jest.fn(),
+  clearPossibleMatch: jest.fn(),
 }));
 
 const mockMatchesToReview = jest.mocked(matchesToReview);
@@ -280,6 +281,18 @@ describe("TransactionFormMapper", () => {
     click("Save & Next");
 
     expect(mockMatchesToReview.markPossibleMatch).not.toHaveBeenCalled();
+  });
+
+  it("clears the Possible match of a saved row whose candidates are gone when it is saved again", () => {
+    withMatches();
+    renderMapper();
+    click("Save & Next");
+    mockMatcher.candidatesForFileRow.mockReturnValue([]);
+    click("Previous");
+
+    click("Save & Next");
+
+    expect(mockMatchesToReview.clearPossibleMatch).toHaveBeenCalledWith(mockService, "new-1");
   });
 
   it("looks for candidates in the Account of the upload, for the row's own record", () => {

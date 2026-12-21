@@ -30,7 +30,7 @@ import {
 } from "@/app/services/fileImports";
 import { CandidateTransaction, candidatesForFileRow, joinRecord } from "@/app/services/matcher";
 import { editTransactionByUser } from "@/app/services/userEdits";
-import { markPossibleMatch } from "@/app/services/matchesToReview";
+import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
 
 export type UploadReviewParams = {
   fileRows: string[][];
@@ -191,8 +191,6 @@ export function useUploadReview(params: UploadReviewParams) {
     return candidatesForFileRow(plenifyService, accountId, fileRowOf(processRow(row, formValues)), identities[currentIndex]);
   }, [fileRows, formValues, currentIndex, accountId, identities]);
 
-  // The transaction this import already created for the current row, if any (as opposed
-  // to a pre-existing one linked via "This is the same transaction").
   const createdId = rowStates[currentIndex]?.linked
     ? undefined
     : rowStates[currentIndex]?.transactionId;
@@ -311,6 +309,7 @@ export function useUploadReview(params: UploadReviewParams) {
         currentImportId = currentImportId ?? startImportOfThisFile();
         recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), transactionId);
         if (currentItem.transactions.length) markPossibleMatch(plenifyService, transactionId);
+        else clearPossibleMatch(plenifyService, transactionId);
       }
     } catch (e) {
       console.error(e);

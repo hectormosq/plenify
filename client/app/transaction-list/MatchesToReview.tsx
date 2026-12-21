@@ -9,6 +9,7 @@ import { undoMatch } from "@app/services/matcher";
 import {
   differentMovementsDecisionOf,
   joinCandidate,
+  keptAsDifferentMovements,
   markDifferentMovements,
   matchesToReview,
   revertDifferentMovements,
@@ -17,6 +18,7 @@ import {
 import { isValidDate, MatchMark, signedAmount, Transaction } from "@app/models/transaction";
 import { SourceRecordKind } from "@app/models/sources";
 import { plural } from "@app/components/accounts/wording";
+import { MATCH_MARK_LABELS } from "@app/components/transactions/MatchMarks";
 import classes from "./MatchesToReview.module.scss";
 
 const SOURCE_KIND_TEXT: Record<SourceRecordKind, string> = {
@@ -48,7 +50,7 @@ function TransactionSummary({ transaction, note }: { transaction: Transaction; n
 const hasMark = (transaction: Transaction | undefined, mark: MatchMark) => !!transaction?.matchMarks?.includes(mark);
 
 export function MatchDecision({ transactionId, onChanged }: { transactionId: string; onChanged: () => void }) {
-  const [, setDecisions] = useState(0);
+  const [, rerender] = useState(0);
   const [outcome, setOutcome] = useState<string>();
   const openedAt = useRef(Date.now());
   const transaction = plenifyService.getTransaction(transactionId);
@@ -62,7 +64,7 @@ export function MatchDecision({ transactionId, onChanged }: { transactionId: str
 
   const decided = (text?: string) => {
     setOutcome(text);
-    setDecisions((count) => count + 1);
+    rerender((count) => count + 1);
     onChanged();
   };
   const secondsToDecide = () => Math.round((Date.now() - openedAt.current) / 1000);
@@ -114,7 +116,7 @@ export function MatchDecision({ transactionId, onChanged }: { transactionId: str
       )}
       {transaction && hasMark(transaction, MatchMark.MATCHED_AUTOMATICALLY) && (
         <>
-          <TransactionSummary transaction={transaction} note="Matched automatically" />
+          <TransactionSummary transaction={transaction} note={MATCH_MARK_LABELS[MatchMark.MATCHED_AUTOMATICALLY]} />
           <Button
             variant="outlined"
             size="small"
@@ -125,6 +127,14 @@ export function MatchDecision({ transactionId, onChanged }: { transactionId: str
           >
             Undo match
           </Button>
+        </>
+      )}
+      {transaction && differentMovements && !outcome && (
+        <>
+          <TransactionSummary transaction={transaction} />
+          <p className={classes.muted}>
+            Kept as a different movement from {plural(differentMovements.candidates.length, "Transaction")}.
+          </p>
         </>
       )}
       {transaction && differentMovements && (
@@ -144,6 +154,7 @@ export function MatchDecision({ transactionId, onChanged }: { transactionId: str
 
 export default function MatchesToReview({ onChanged }: { onChanged: () => void }) {
   const [transactionIds] = useState(() => matchesToReview(plenifyService));
+  const [keptApartIds] = useState(() => keptAsDifferentMovements(plenifyService));
 
   return (
     <section className={classes.section} aria-label="Matches to review">
@@ -152,6 +163,14 @@ export default function MatchesToReview({ onChanged }: { onChanged: () => void }
       {transactionIds.map((transactionId) => (
         <MatchDecision key={transactionId} transactionId={transactionId} onChanged={onChanged} />
       ))}
+      {keptApartIds.length > 0 && (
+        <section className={classes.section} aria-label="Kept as different movements">
+          <h3>Kept as different movements ({keptApartIds.length})</h3>
+          {keptApartIds.map((transactionId) => (
+            <MatchDecision key={transactionId} transactionId={transactionId} onChanged={onChanged} />
+          ))}
+        </section>
+      )}
     </section>
   );
 }

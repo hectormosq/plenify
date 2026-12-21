@@ -7,6 +7,7 @@ import { candidatesFor, candidatesForFileRow, changesOf, detachRecord, incomingR
 import { recordFileRow, startImport } from "./fileImports";
 import {
   differentMovementsDecisionOf,
+  keptAsDifferentMovements,
   joinCandidate,
   markDifferentMovements,
   markPossibleMatch,
@@ -254,6 +255,7 @@ describe("different movements", () => {
       }),
     ]);
     expect(differentMovementsDecisionOf(service, transactionId)).toEqual(expect.objectContaining({ ts: 2000 }));
+    expect(keptAsDifferentMovements(service)).toEqual([transactionId]);
   });
 
   it("never offers that pair again, while a new candidate still is", () => {
@@ -274,6 +276,7 @@ describe("different movements", () => {
     expect(matchesToReview(service)).toEqual([transactionId]);
     expect(candidateIds(service, transactionId)).toEqual(["coffee", "other"]);
     expect(differentMovementsDecisionOf(service, transactionId)).toBeUndefined();
+    expect(keptAsDifferentMovements(service)).toEqual([]);
     expect(changesOf(service, transactionId).map((change) => change.action)).toEqual([
       "differentMovements",
       "undoDifferentMovements",

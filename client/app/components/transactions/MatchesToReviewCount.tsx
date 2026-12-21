@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { plenifyService } from "@/app/services";
 import { matchesToReview } from "@/app/services/matchesToReview";
-import { MATCHES_TO_REVIEW_HREF } from "./MatchMarks";
+import { MATCHES_TO_REVIEW_HREF } from "./matchRoutes";
 import classes from "./MatchMarks.module.scss";
 
 export default function MatchesToReviewCount() {

@@ -22,6 +22,10 @@ export function markPossibleMatch(service: PlenifyService, transactionId: string
   service.store.setCell(Tables.transactions, transactionId, "possibleMatch", true);
 }
 
+export function clearPossibleMatch(service: PlenifyService, transactionId: string) {
+  service.store.delCell(Tables.transactions, transactionId, "possibleMatch");
+}
+
 export const matchesToReview = (service: PlenifyService) =>
   Object.entries(service.store.getTable(Tables.transactions))
     .filter(([, transaction]) => transaction.possibleMatch === true)
@@ -93,7 +97,7 @@ export function markDifferentMovements(
         ts: now,
       });
     }
-    store.delCell(Tables.transactions, transactionId, "possibleMatch");
+    clearPossibleMatch(service, transactionId);
     writeChange(
       service,
       transactionId,
@@ -131,4 +135,14 @@ export function revertDifferentMovements(service: PlenifyService, transactionId:
     );
     service.updateLastUpdated();
   });
+}
+
+export function keptAsDifferentMovements(service: PlenifyService) {
+  const store = service.store;
+  const waitingIds = new Set(
+    Object.values(store.getTable(Tables.differentMovements)).map((pair) =>
+      String(store.getCell(Tables.sourceRecords, String(pair.record), "transaction") ?? "")
+    )
+  );
+  return [...waitingIds].filter((transactionId) => transactionId && differentMovementsDecisionOf(service, transactionId));
 }

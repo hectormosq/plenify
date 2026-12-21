@@ -112,6 +112,20 @@ describe("Matches to review on the List page", () => {
     expect(within(card).getAllByRole("article")).toHaveLength(2);
   });
 
+  it("lists movements kept apart earlier, so the decision can be reverted after leaving", () => {
+    waitingForReview();
+    const { unmount } = render(<MatchesToReview onChanged={jest.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Different movements" }));
+    unmount();
+
+    render(<MatchesToReview onChanged={jest.fn()} />);
+
+    expect(screen.getByText("Matches to review (0)")).toBeInTheDocument();
+    const kept = screen.getByRole("region", { name: "Kept as different movements" });
+    fireEvent.click(within(kept).getByRole("button", { name: "Undo" }));
+    expect(matchesToReview(plenifyService)).toEqual(["waiting"]);
+  });
+
   it("says when nothing waits for review", () => {
     render(<MatchesToReview onChanged={jest.fn()} />);
 

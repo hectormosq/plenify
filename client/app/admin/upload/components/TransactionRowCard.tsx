@@ -44,7 +44,6 @@ export default function TransactionRowCard({
       className={classes.transactionCard}
     >
       <CardContent>
-        {/* Header: Account | skipped marker */}
         <div className={classes.cardHeader}>
           <Box display="flex" alignItems="center" gap={1}>
             <Typography variant="body2" className={classes.mutedText}>
