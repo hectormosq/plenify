@@ -129,8 +129,8 @@ describe("Legacy records for Transactions recorded before Sources", () => {
       {},
     ]);
 
-    await restoreBackup(service, olderBackup);
-    await restoreBackup(service, olderBackup);
+    await restoreBackup(service, olderBackup, { olderVersionConfirmed: true });
+    await restoreBackup(service, olderBackup, { olderVersionConfirmed: true });
 
     expect(recordsOf(service, "t1")).toEqual([expect.objectContaining({ kind: SourceRecordKind.LEGACY, amount: -42.5 })]);
   });

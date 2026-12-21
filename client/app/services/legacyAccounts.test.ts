@@ -191,7 +191,7 @@ describe("restoring a Backup made before Accounts", () => {
 
   it("reassigns values already set up without creating Accounts twice, and lists only values never seen", async () => {
     const service = makeService();
-    await restoreBackup(service, olderBackup());
+    await restoreBackup(service, olderBackup(), { olderVersionConfirmed: true });
     assignLegacyAccounts(service, {
       visa: { action: "create", name: "Visa", kind: "Card", currency: "EUR" },
       "": { action: "create", name: "Wallet", kind: "Cash", currency: "EUR" },
@@ -203,7 +203,8 @@ describe("restoring a Backup made before Accounts", () => {
       reloaded,
       olderBackup({
         t3: { date: 1767999600000, account: "Amex", description: "Hotel", notes: "", amount: 90, currency: "EUR", transactionType: "EXPENSE", createdTs: 1 },
-      })
+      }),
+      { olderVersionConfirmed: true }
     );
 
     const { accounts, transactions } = tables(reloaded);

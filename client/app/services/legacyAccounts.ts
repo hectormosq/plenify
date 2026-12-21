@@ -1,4 +1,5 @@
 import type PlenifyService from "./plenify";
+import type { RestoreOptions } from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { AccountTarget, createAccount } from "./accounts";
@@ -182,7 +183,7 @@ export function reassignKnownLegacyAccounts(service: PlenifyService) {
   return moved;
 }
 
-export async function restoreBackup(service: PlenifyService, json: string) {
+export async function restoreBackup(service: PlenifyService, json: string, options: RestoreOptions = {}) {
   const store = service.store;
   const records = store.getTable(Tables.legacyAccounts);
   const accounts = Object.fromEntries(
@@ -191,7 +192,7 @@ export async function restoreBackup(service: PlenifyService, json: string) {
       return store.hasRow(Tables.accounts, accountId) ? [[accountId, store.getRow(Tables.accounts, accountId)]] : [];
     })
   );
-  await service.importDb(json);
+  await service.importDb(json, options);
   store.transaction(() => {
     for (const [accountId, account] of Object.entries(accounts)) {
       if (!store.hasRow(Tables.accounts, accountId)) store.setRow(Tables.accounts, accountId, account);

@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import PlenifyService from "./plenify";
+import { DATA_VERSION } from "./dataVersion";
 import { AccountChoice, applyAccountChoices, applySync, bankConnectionState, buildSyncRequest, disconnectSources, listBankSources, proposeAccounts, reenableSource, restoreSourcesAndBuildSyncRequest, sourcesNotConnectedHere } from "./bankIngest";
 import { createAccount, listAccounts, mergeAccounts } from "./accounts";
 import type { BankConnection, BankSyncResponse, BankEntry } from "../bank/lib/wire";
@@ -996,7 +997,7 @@ describe("Sync into a store whose Categories lack the Default category", () => {
     const service = new PlenifyService();
     await service.setup();
     await service.importDb(
-      JSON.stringify([{ transactions: {}, categories: userCategories, transactionCategories: {} }, {}])
+      JSON.stringify([{ transactions: {}, categories: userCategories, transactionCategories: {} }, { dataVersion: DATA_VERSION }])
     );
 
     const [tag] = unmatchedTransactionAfterSync(service).tags;

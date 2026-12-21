@@ -25,6 +25,7 @@ import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
 import { comesFromASource, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 import dayjs from "dayjs";
+import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
 
 const STORE = "plenify";
 
@@ -47,7 +48,7 @@ const REQUIRED_BACKUP_TABLES = [
   Tables.transactionCategories,
 ];
 
-const tablesSchema = {
+export const tablesSchema = {
   [Tables.transactions]: {
     date: { type: "number" },
     account: { type: "string" },
@@ -121,11 +122,14 @@ const tablesSchema = {
   },
 } as const;
 
-const valuesSchema = {
+export const valuesSchema = {
+  dataVersion: { type: "number", default: DATA_VERSION },
   autoSync: { type: "boolean", default: false },
   lastUpdated: { type: "number", default: 0 },
   lastSyncedRemoteVersion: { type: "number", default: 0 },
 } as const;
+
+export type RestoreOptions = { olderVersionConfirmed?: boolean };
 
 export default class PlenifyService {
   store: MergeableStore;
@@ -168,6 +172,7 @@ export default class PlenifyService {
       {},
     ]);
     await this.persister.startAutoSave();
+    this.store.setValue("dataVersion", DATA_VERSION);
     this.storeDefaultCategory();
   }
 
@@ -473,12 +478,14 @@ export default class PlenifyService {
     link.click();
   }
 
-  async importDb(json: string) {
+  async importDb(json: string, { olderVersionConfirmed = false }: RestoreOptions = {}) {
     const data = JSON.parse(json);
     
+    assertRestorable(backupDataVersion(json), olderVersionConfirmed);
     this._validateSchema(data);
 
     this.persister.getStore().setJson(json);
+    this.store.setValue("dataVersion", DATA_VERSION);
     this.storeDefaultCategory();
     // Ensure persistence
     await this.persister.save();
