@@ -52,4 +52,4 @@ console.log(`
 Worktree ready: ${worktreePath} on ${branch}, from origin/main.
 The .env files were copied without the real-bank variables, so every user gets the mock bank.
 Manual checks: cd "${worktreePath}" && npm run dev:sandbox  (client :3001, server :3201)
-When the branch is merged: delete the folder, then run "git worktree prune" and "git branch -d ${branch}".`);
+When the branch is merged: npm run worktree:clean`);

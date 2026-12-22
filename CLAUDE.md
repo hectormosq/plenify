@@ -9,6 +9,7 @@ npm run dev:windows        # client :3000 + server :3200; output also in artifac
 npm run dev:sandbox        # client :3001 + server :3201 with the mock bank and its own IndexedDB; safe for agents, runs beside dev:windows
 npm run sandbox:stop       # kills the sandbox's whole process tree; stopping its terminal or task leaves next/tsx listening on Windows
 npm run worktree -- 125 remove-connection   # ../plenify-125 on feat/125-remove-connection from origin/main, .env files copied without the real bank, npm i
+npm run worktree:clean     # lists merged worktrees and branches; -- --yes removes them. Keeps anything uncommitted, locked or without a merged pull request
 npm run check              # what CI runs on every pull request: lint, typecheck, test, build:client; run it before pushing
 npm run test               # client then server; test:client and test:server run one
 npm run typecheck          # client (ignores stale .next/types) then server; typecheck:client and typecheck:server run one
