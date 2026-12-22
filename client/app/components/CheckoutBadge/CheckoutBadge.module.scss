@@ -1,0 +1,17 @@
+.badge {
+  position: fixed;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 1000;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--buttonRadius);
+  background: var(--componentBackground);
+  color: var(--componentForeground);
+  font-size: 0.75rem;
+  pointer-events: none;
+
+  &[data-behind="true"] {
+    border-color: var(--warningColor);
+  }
+}

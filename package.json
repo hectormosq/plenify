@@ -31,6 +31,7 @@
     "dev:sandbox": "node scripts/dev-sandbox.mjs",
     "sandbox:stop": "node scripts/sandbox-stop.mjs",
     "worktree": "node scripts/worktree.mjs",
+    "worktree:clean": "node scripts/worktree-clean.mjs",
     "roadmap": "node scripts/roadmap.mjs",
     "start": "concurrently -n \"client,server\" -c \"bgMagenta,bgCyan\" \"npm run start:client\" \"npm run start:server\"",
     "start:client": "cd client && npm i && npm run start",
