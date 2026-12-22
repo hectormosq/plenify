@@ -30,6 +30,7 @@ interface ContrastData {
 }
 
 async function unreadablePairsOn(page: Page, screen: string) {
+  await page.mouse.move(0, 0);
   await page.goto(screen);
   await page.waitForLoadState("networkidle");
   await page.evaluate(axe.source);
