@@ -74,12 +74,18 @@ function describeItem({ text, number, issue }) {
   return number ? `not in the milestone: ${text}` : `NO ISSUE ${text}`;
 }
 
+function outOfScopeSectionOf(body) {
+  return body.split(/^## /m).find((section) => /^Out of scope\b/.test(section)) ?? "";
+}
+
 function decisionsWithoutBuildIssue(map) {
+  const outOfScope = outOfScopeSectionOf(map.body);
   const lines = map.body.split(/\r?\n/);
   const lineOf = (number) => lines.find((line) => new RegExp(`^- \\[.*?\\]\\(\\S*/issues/${number}\\)`).test(line)) ?? "";
   return map.subIssues.nodes
     .filter((ticket) => ticket.state === "CLOSED")
     .filter((ticket) => labelsOf(ticket).some((label) => DECISION_LABELS.includes(label)))
+    .filter((ticket) => !outOfScope.includes(`/issues/${ticket.number})`))
     .filter((ticket) => !BUILT_BY.test(lineOf(ticket.number)));
 }
 
