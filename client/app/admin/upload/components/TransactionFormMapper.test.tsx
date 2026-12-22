@@ -5,6 +5,7 @@ import { computeDraftKey, loadDraft, saveDraft } from "../model/uploadDraft";
 import { TransactionType } from "@/app/models/transaction";
 import * as fileImports from "@/app/services/fileImports";
 import * as matcher from "@/app/services/matcher";
+import * as coverage from "@/app/services/coverage";
 import * as userEdits from "@/app/services/userEdits";
 import * as matchesToReview from "@/app/services/matchesToReview";
 
@@ -63,6 +64,13 @@ jest.mock("@/app/services/matchesToReview", () => ({
   markPossibleMatch: jest.fn(),
   clearPossibleMatch: jest.fn(),
 }));
+
+jest.mock("@/app/services/coverage", () => ({
+  flagIfMissingFromCoveringSource: jest.fn(),
+  clearMissingFromCoveringSource: jest.fn(),
+}));
+
+const mockCoverage = jest.mocked(coverage);
 
 const mockMatchesToReview = jest.mocked(matchesToReview);
 
@@ -272,6 +280,7 @@ describe("TransactionFormMapper", () => {
     expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: "Shop A" }));
     expect(mockFileImports.recordFileRow).toHaveBeenCalledWith(mockService, "import-1", "row-0", expect.anything(), "new-1");
     expect(mockMatchesToReview.markPossibleMatch).toHaveBeenCalledWith(mockService, "new-1");
+    expect(mockCoverage.flagIfMissingFromCoveringSource).not.toHaveBeenCalled();
     expect(mockMatcher.joinRecord).not.toHaveBeenCalled();
   });
 
@@ -293,6 +302,26 @@ describe("TransactionFormMapper", () => {
     click("Save & Next");
 
     expect(mockMatchesToReview.clearPossibleMatch).toHaveBeenCalledWith(mockService, "new-1");
+  });
+
+  it("checks a row saved with no candidate against the periods other Sources cover", () => {
+    renderMapper();
+
+    click("Save & Next");
+
+    expect(mockCoverage.flagIfMissingFromCoveringSource).toHaveBeenCalledWith(mockService, "record-1");
+  });
+
+  it("records in the Import how many of the file's rows were already seen", () => {
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set([0, 1]));
+    renderMapper();
+
+    click("Save & Next");
+
+    expect(mockFileImports.startImport).toHaveBeenCalledWith(
+      mockService,
+      expect.objectContaining({ alreadySeenCount: 2 })
+    );
   });
 
   it("looks for candidates in the Account of the upload, for the row's own record", () => {
@@ -723,7 +752,7 @@ describe("TransactionFormMapper", () => {
 
     fireEvent.change(screen.getByLabelText("Account"), { target: { value: "acc-2" } });
 
-    expect(mockFileImports.moveImportToAccount).toHaveBeenCalledWith(mockService, "import-1", "acc-2");
+    expect(mockFileImports.moveImportToAccount).toHaveBeenCalledWith(mockService, "import-1", "acc-2", 0);
   });
 
   it("removes the Import with its records when the import is discarded with what it created", () => {

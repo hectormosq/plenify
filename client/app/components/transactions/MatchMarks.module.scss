@@ -22,3 +22,7 @@
 .matchedAutomatically {
   color: color-mix(in srgb, var(--infoColor) 70%, var(--foreground));
 }
+
+.missingFromCoveringSource {
+  color: color-mix(in srgb, var(--errorColor) 60%, var(--foreground));
+}

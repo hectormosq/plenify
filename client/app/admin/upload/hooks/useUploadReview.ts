@@ -30,6 +30,7 @@ import {
 } from "@/app/services/fileImports";
 import { CandidateTransaction, candidatesForFileRow, joinRecord } from "@/app/services/matcher";
 import { editTransactionByUser } from "@/app/services/userEdits";
+import { clearMissingFromCoveringSource, flagIfMissingFromCoveringSource } from "@/app/services/coverage";
 import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
 
 export type UploadReviewParams = {
@@ -311,9 +312,20 @@ export function useUploadReview(params: UploadReviewParams) {
           : plenifyService.addTransaction(payload);
         transactionId = createdId ?? Object.keys(result)[0];
         currentImportId = currentImportId ?? startImportOfThisFile();
-        recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), transactionId);
-        if (currentItem.transactions.length) markPossibleMatch(plenifyService, transactionId);
-        else clearPossibleMatch(plenifyService, transactionId);
+        const recordId = recordFileRow(
+          plenifyService,
+          currentImportId,
+          rowIdentity,
+          fileRowOf(currentItem.processedRow),
+          transactionId
+        );
+        if (currentItem.transactions.length) {
+          markPossibleMatch(plenifyService, transactionId);
+          clearMissingFromCoveringSource(plenifyService, transactionId);
+        } else {
+          clearPossibleMatch(plenifyService, transactionId);
+          if (recordId) flagIfMissingFromCoveringSource(plenifyService, recordId);
+        }
       }
     } catch (e) {
       console.error(e);
@@ -365,7 +377,13 @@ export function useUploadReview(params: UploadReviewParams) {
   }
 
   function startImportOfThisFile() {
-    return startImport(plenifyService, { accountId, fileName, fileHash, rows: rowsToImport });
+    return startImport(plenifyService, {
+      accountId,
+      fileName,
+      fileHash,
+      rows: rowsToImport,
+      alreadySeenCount: alreadyUploaded.size,
+    });
   }
 
   function saveAndNext() {
@@ -469,7 +487,10 @@ export function useUploadReview(params: UploadReviewParams) {
           updatedCount += 1;
         }
       });
-      if (importId) moveImportToAccount(plenifyService, importId, chosenAccountId);
+      if (importId) {
+        const alreadySeen = rowsAlreadyUploaded(plenifyService, chosenAccountId, identities, importId);
+        moveImportToAccount(plenifyService, importId, chosenAccountId, alreadySeen.size);
+      }
     } catch (e) {
       console.error(e);
       setSnackState({

@@ -17,7 +17,7 @@ Every page of the client, how the user reaches it and where it leads. Terms foll
 | `/admin/upload` | Upload a file into an Account: upload, set up the parser, review | Upload | no | yes |
 | `/accounts/setup?next=` | Set up your Accounts: put Transactions without an Account into one | no | no | it is the gate's target |
 | `/profile` | Profile, Drive Backup, Bank connections card | user menu, signed in only | Drive Backup only | no |
-| `/bank/connections` | Bank connections: connect, renew, remove, choose accounts | no | no | no |
+| `/bank/connections` | Bank connections: connect, renew, remove, choose accounts; every Source, bank and file, with its Coverage periods, Skipped rows and Imports | no | no | no |
 | `/bank/callback` | Where the bank returns after its login; finishes the Bank connection and the first Sync | no | no | no |
 
 The `/bank/*` pages answer 404 unless `BANK_ENABLED=true`. The account setup gate (`client/app/hooks/useAccountSetupGate.ts`) sends the user to `/accounts/setup?next=<current page>` while any Transaction has no Account.

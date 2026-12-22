@@ -15,6 +15,7 @@ import { SourceKind, sourceKindOf, SourceRecordKind } from "../models/sources";
 import { AccountKind, accountName, createAccount, DEFAULT_ACCOUNT_KIND } from "./accounts";
 import { matchNewRecord } from "./matcher";
 import { markPossibleMatch } from "./matchesToReview";
+import { coveragePeriodsOf, flagIfMissingFromCoveringSource, recordCompleteSync } from "./coverage";
 import { localMidnight } from "./sourceRecords";
 
 
@@ -314,9 +315,12 @@ export function applySync(
           .map(([id, r]) => [String(r.entryReference), id])
       );
 
+      const periodsBefore = coveragePeriodsOf(service, sourceId);
+      const deliveredDates: string[] = [];
       let cursor = String(source.cursor ?? "");
       for (const row of transactions) {
         if (row.status !== "booked" || !row.bookingDate) continue;
+        deliveredDates.push(row.bookingDate);
         if (row.bookingDate > cursor) cursor = row.bookingDate;
         const raw = rawFields(row);
         const recordId = recordByReference.get(row.externalId);
@@ -345,6 +349,7 @@ export function applySync(
           markPossibleMatch(service, transactionId);
           result.toReview++;
         } else {
+          flagIfMissingFromCoveringSource(service, newRecordId);
           result.created++;
         }
       }
@@ -354,6 +359,7 @@ export function applySync(
           ...(cursor ? { cursor } : {}),
           lastSyncTs: now,
         });
+        recordCompleteSync(service, sourceId, periodsBefore, deliveredDates, now);
       }
     }
     service.updateLastUpdated();

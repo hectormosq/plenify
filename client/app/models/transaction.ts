@@ -16,6 +16,7 @@ export type TransactionByType = Record<
 export enum MatchMark {
   POSSIBLE_MATCH = "possibleMatch",
   MATCHED_AUTOMATICALLY = "matchedAutomatically",
+  MISSING_FROM_COVERING_SOURCE = "missingFromCoveringSource",
 }
 
 export interface Transaction {

@@ -242,6 +242,7 @@ export function joinRecord(
       now
     );
     refreshMatchedAutomatically(service, transactionId);
+    store.delCell(Tables.transactions, transactionId, "missingFromCoveringSource");
     service.updateLastUpdated();
   });
 }

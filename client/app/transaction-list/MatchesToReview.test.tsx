@@ -132,6 +132,15 @@ describe("Matches to review on the List page", () => {
     expect(screen.getByText("No matches to review.")).toBeInTheDocument();
   });
 
+  it("explains why a Transaction is a possible gap or duplicate", () => {
+    plenifyService.store.setCell(Tables.transactions, "coffee", "missingFromCoveringSource", true);
+
+    render(<MatchDecision transactionId="coffee" onChanged={jest.fn()} />);
+
+    expect(screen.getByRole("heading", { name: "Coffee corner" })).toBeInTheDocument();
+    expect(screen.getByText(/^Possible gap or duplicate: another Source covers this date/)).toBeInTheDocument();
+  });
+
   it("undoes a Match made automatically", () => {
     plenifyService.store.delRow(Tables.transactions, "bakery");
     plenifyService.store.delRow(Tables.sourceRecords, "legacy:bakery");
