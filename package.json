@@ -5,7 +5,8 @@
   "private": true,
   "workspaces": [
     "server",
-    "client"
+    "client",
+    "e2e"
   ],
   "engines": {
     "node": ">=18.18.0"
@@ -15,9 +16,11 @@
     "test:server": "cd server && npm test",
     "test:client": "cd client && npm test",
     "lint": "concurrently -n \"client,server\" -c \"bgMagenta\" \"npm run lint:client\" ",
-    "typecheck": "npm run typecheck:client && npm run typecheck:server",
+    "typecheck": "npm run typecheck:client && npm run typecheck:server && npm run typecheck:e2e",
     "typecheck:client": "cd client && npm run typecheck",
     "typecheck:server": "cd server && npm run typecheck",
+    "typecheck:e2e": "npm run typecheck -w e2e",
+    "e2e": "npm run test -w e2e --",
     "build:client": "cd client && npm run build",
     "unused": "node scripts/unused-code.mjs",
     "check": "npm run lint && npm run unused && npm run typecheck && npm run test && npm run build:client",

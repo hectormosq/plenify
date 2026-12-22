@@ -1,0 +1,16 @@
+{
+  "name": "e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "~1.66.1",
+    "@types/node": "^20.19.43",
+    "axe-core": "^4.14.1",
+    "typescript": "^5.8.2"
+  }
+}

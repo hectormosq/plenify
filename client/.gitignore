@@ -16,6 +16,7 @@
 # next.js
 /.next/
 /.next-sandbox/
+/.next-e2e/
 /out/
 
 # production

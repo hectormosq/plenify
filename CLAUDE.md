@@ -15,6 +15,7 @@ npm run roadmap            # what to build next: the open milestone's order with
 npm run test               # client then server; test:client and test:server run one
 npm run typecheck          # client (ignores stale .next/types) then server; typecheck:client and typecheck:server run one
 npm run lint
+npm run e2e                # Playwright on :3002 + :3202 with the mock bank and an empty browser; one file: npm run e2e -- connect-bank. First time: npx playwright install chromium
 npm run unused             # fails on code only tests use; what waits for an issue is in scripts/unused-code-baseline.json
 ```
 
