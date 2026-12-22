@@ -13,6 +13,7 @@ npm run check              # what CI runs on every pull request: lint, typecheck
 npm run test               # client then server; test:client and test:server run one
 npm run typecheck          # client (ignores stale .next/types) then server; typecheck:client and typecheck:server run one
 npm run lint
+npm run e2e                # Playwright on :3002 + :3202 with the mock bank and an empty browser; one file: npm run e2e -- connect-bank. First time: npx playwright install chromium
 ```
 
 Single test: `npx jest path/to/file.test.ts` from `client/` or `server/`.

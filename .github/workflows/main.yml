@@ -31,6 +31,9 @@ jobs:
       - name: Typecheck server
         run: npm run typecheck:server
 
+      - name: Typecheck end-to-end tests
+        run: npm run typecheck:e2e
+
       - name: Client tests
         run: npm run test:client
 
@@ -44,3 +47,34 @@ jobs:
 
       - name: Build client without deployment variables
         run: npm run build:client
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the Node.js version from engines
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies from the lockfile
+        run: npm ci
+
+      - name: Install the browser
+        run: npx -w e2e playwright install --with-deps --only-shell chromium
+
+      - name: End-to-end tests
+        run: npm run e2e
+
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
