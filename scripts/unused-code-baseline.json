@@ -1,0 +1,8 @@
+{
+  "client/app/components/AutoSyncHandler.tsx": "#232",
+  "client/app/services/encryptionService.ts": "#232",
+  "client/app/components/inputs/Switch.tsx": "#174",
+  "client/app/components/inputs/TextField.tsx": "#174",
+  "client/app/services/matcher.ts#detachRecord": "#228",
+  "client/app/services/changeHistory.ts#changesOfRecord": "#233"
+}

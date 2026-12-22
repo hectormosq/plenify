@@ -5,6 +5,7 @@ import Header from "./components/header";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { actor, PlenifyContext } from "./context";
 import SessionProvider from "./components/SessionProvider";
+import CheckoutBadge from "./components/CheckoutBadge/CheckoutBadge";
 import DataOperationFailure from "./components/DataOperationFailure/DataOperationFailure";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -40,6 +41,7 @@ export default function RootLayout({
             </main>
           </PlenifyContext.Provider>
         </SessionProvider>
+        {process.env.NODE_ENV === "development" && <CheckoutBadge />}
         <SpeedInsights />
       </body>
     </html>

@@ -25,6 +25,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Code that nothing but tests uses
+        run: npm run unused
+
       - name: Typecheck client
         run: npm run typecheck:client
 

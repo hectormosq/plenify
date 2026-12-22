@@ -91,12 +91,6 @@ export function isActiveDateEvent(
   return event.type === "SET_ACTIVE_DATE";
 }
 
-export function isSelectTransactionEvent(
-  event: ControllerEvent
-): event is SelectTransactionEvent {
-  return event.type === "GET_TRANSACTION";
-}
-
 export type ControllerEvent =
   | SelectTransactionEvent
   | DeleteTransactionEvent
