@@ -15,6 +15,7 @@ import { SourceKind, sourceKindOf, SourceRecordKind } from "../models/sources";
 import { AccountKind, accountName, createAccount, DEFAULT_ACCOUNT_KIND } from "./accounts";
 import { matchNewRecord } from "./matcher";
 import { markPossibleMatch } from "./matchesToReview";
+import { coveragePeriodsOf, flagPossibleGapOrDuplicate, isStillKept, recordCompleteSync } from "./coverage";
 import { localMidnight } from "./sourceRecords";
 
 
@@ -314,6 +315,8 @@ export function applySync(
           .map(([id, r]) => [String(r.entryReference), id])
       );
 
+      const periodsBefore = coveragePeriodsOf(service, sourceId);
+      const deliveredDates: string[] = [];
       let cursor = String(source.cursor ?? "");
       for (const row of transactions) {
         if (row.status !== "booked" || !row.bookingDate) continue;
@@ -322,8 +325,10 @@ export function applySync(
         const recordId = recordByReference.get(row.externalId);
         if (recordId) {
           store.setPartialRow(Tables.sourceRecords, recordId, raw);
+          if (isStillKept(service, store.getRow(Tables.sourceRecords, recordId))) deliveredDates.push(row.bookingDate);
           continue;
         }
+        deliveredDates.push(row.bookingDate);
         const newRecordId = v4();
         store.setRow(Tables.sourceRecords, newRecordId, {
           kind: SourceRecordKind.BANK,
@@ -345,6 +350,7 @@ export function applySync(
           markPossibleMatch(service, transactionId);
           result.toReview++;
         } else {
+          flagPossibleGapOrDuplicate(service, transactionId);
           result.created++;
         }
       }
@@ -354,6 +360,7 @@ export function applySync(
           ...(cursor ? { cursor } : {}),
           lastSyncTs: now,
         });
+        recordCompleteSync(service, sourceId, periodsBefore, deliveredDates, now);
       }
     }
     service.updateLastUpdated();

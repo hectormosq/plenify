@@ -42,6 +42,7 @@ export enum Tables {
   imports = "imports",
   changes = "changes",
   differentMovements = "differentMovements",
+  coveragePeriods = "coveragePeriods",
 }
 
 // Backups made before Accounts and Sources existed lack the newer tables,
@@ -66,6 +67,7 @@ export const tablesSchema = {
     createdTs: { type: "number" },
     matchedAutomatically: { type: "boolean" },
     possibleMatch: { type: "boolean" },
+    possibleGapOrDuplicate: { type: "boolean" },
     editedFields: { type: "string" },
   },
   [Tables.categories]: {
@@ -125,6 +127,8 @@ export const tablesSchema = {
     fileHash: { type: "string" },
     fromDate: { type: "string" },
     toDate: { type: "string" },
+    rowCount: { type: "number" },
+    alreadySeenCount: { type: "number" },
     createdTs: { type: "number" },
   },
   [Tables.changes]: {
@@ -144,6 +148,11 @@ export const tablesSchema = {
     transaction: { type: "string" },
     ts: { type: "number" },
   },
+  [Tables.coveragePeriods]: {
+    source: { type: "string" },
+    fromDate: { type: "string" },
+    toDate: { type: "string" },
+  },
 } as const;
 
 export const valuesSchema = {
@@ -158,6 +167,7 @@ function matchMarksOf(transaction: Row): { matchMarks?: MatchMark[] } {
   const matchMarks = [
     ...(transaction.possibleMatch === true ? [MatchMark.POSSIBLE_MATCH] : []),
     ...(transaction.matchedAutomatically === true ? [MatchMark.MATCHED_AUTOMATICALLY] : []),
+    ...(transaction.possibleGapOrDuplicate === true ? [MatchMark.POSSIBLE_GAP_OR_DUPLICATE] : []),
   ];
   return matchMarks.length ? { matchMarks } : {};
 }
@@ -388,6 +398,7 @@ export default class PlenifyService {
         select("transactionType");
         select("matchedAutomatically");
         select("possibleMatch");
+        select("possibleGapOrDuplicate");
 
         this._executeWhere(normalizedProps, where);
       }
@@ -443,6 +454,7 @@ export default class PlenifyService {
         select("transactionType");
         select("matchedAutomatically");
         select("possibleMatch");
+        select("possibleGapOrDuplicate");
 
         where((getCell) => {
           const dateCell = getCell("date");
@@ -490,6 +502,7 @@ export default class PlenifyService {
       if (sourceRecordKindOf(record) !== SourceRecordKind.BANK) store.delRow(Tables.sourceRecords, recordId);
     }
     store.delTable(Tables.imports);
+    store.delTable(Tables.coveragePeriods);
     this.updateLastUpdated();
   }
 

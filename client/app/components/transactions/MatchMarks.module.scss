@@ -22,3 +22,7 @@
 .matchedAutomatically {
   color: color-mix(in srgb, var(--infoColor) 70%, var(--foreground));
 }
+
+.possibleGapOrDuplicate {
+  color: color-mix(in srgb, var(--errorColor) 60%, var(--foreground));
+}

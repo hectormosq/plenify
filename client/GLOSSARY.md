@@ -65,8 +65,12 @@ One upload of one file into an Account; the Source records it brought in point b
 _Avoid_: Upload (for the record of it), batch
 
 **Coverage period**:
-A date range in which a Source is known to have delivered all of an Account's movements; a movement missing inside it points to a gap or a duplicate.
+A date range in which a Source is known to have delivered all of an Account's movements; a movement missing inside it points to a gap or a duplicate. An Import covers its file's dates once every row of it was reviewed; a complete Sync covers from the first movement the bank delivered to the day of the Sync. The first and last days are partial, so nothing is concluded from them.
 _Avoid_: Synced range, imported period
+
+**Possible gap or duplicate**:
+The mark on a new Transaction that matched nothing although another Source of its Account covers its date; it goes away once a record of another Source joins it.
+_Avoid_: Possible match (that one has candidates), missing transaction
 
 **Number format**:
 How an uploaded file writes its amounts: which character separates the decimals and which, if any, groups the thousands (`-1.234,56` or `-1,234.56`). It belongs to the file and so to its Source, never to the user: anyone may upload a file written in another language's format. Amounts are stored as plain numbers and carry no format.

@@ -2,9 +2,11 @@
  * @jest-environment-options {"customExportConditions": ["node", "require"]}
  */
 import "@testing-library/jest-dom";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { applyAccountChoices, disconnectSources } from "@app/services/bankIngest";
+import { Tables } from "@app/services/plenify";
+import { fileSourceIdOf, startImport } from "@app/services/fileImports";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import { StoredConnectionToken, tokenStore } from "../lib/tokenStore";
 import type { BankConnection } from "../lib/wire";
@@ -69,11 +71,15 @@ function storedConnectionsReadPending() {
   return (stored: StoredConnectionToken[]) => act(async () => resolve(stored));
 }
 
+const shown = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString();
+
 const renderPage = () => act(async () => void render(<BankConnectionsPage />));
 
 beforeEach(() => {
   plenifyService.store.delTable("sources");
   plenifyService.store.delTable("accounts");
+  plenifyService.store.delTable("imports");
+  plenifyService.store.delTable("coveragePeriods");
   applyAccountChoices(plenifyService, connection, [
     { bankAccountId: "acc-1", action: "create", name: "Everyday", kind: "Current" },
   ]);
@@ -115,5 +121,52 @@ describe("Bank connections page", () => {
     expect(screen.getByText(/Disconnected: its Accounts and Transactions stay here/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect again" })).toBeInTheDocument();
     expect(notConnectedHereNotice()).not.toBeInTheDocument();
+  });
+
+  it("shows the Coverage periods of a bank Source, connected here or not", async () => {
+    const [sourceId] = plenifyService.store.getRowIds(Tables.sources);
+    plenifyService.store.setRow(Tables.coveragePeriods, "p1", {
+      source: sourceId,
+      fromDate: "2026-04-02",
+      toDate: "2026-04-20",
+    });
+    const finishRead = storedConnectionsReadPending();
+    await renderPage();
+    await finishRead([]);
+
+    expect(screen.getByText(`Covers ${shown("2026-04-02")} – ${shown("2026-04-20")}`)).toBeInTheDocument();
+  });
+
+  it("lists each file Source with its Account, Coverage periods and Imports, and no such section without files", async () => {
+    const finishRead = storedConnectionsReadPending();
+    await renderPage();
+    await finishRead([]);
+    expect(screen.queryByRole("region", { name: "Uploaded files" })).not.toBeInTheDocument();
+    const [accountId] = plenifyService.store.getRowIds(Tables.accounts);
+    const row = (iso: string) => ({ date: new Date(`${iso}T00:00:00`), amount: -1, description: "Coffee" });
+    act(() => {
+      const importId = startImport(plenifyService, {
+        accountId,
+        fileName: "q1.csv",
+        fileHash: "h",
+        rows: [row("2026-01-05"), row("2026-03-30")],
+        alreadySeenCount: 3,
+      });
+      plenifyService.store.setRow(Tables.sourceRecords, "r1", {
+        source: fileSourceIdOf(accountId),
+        import: importId,
+        transaction: "t1",
+      });
+      plenifyService.store.setCell(Tables.imports, importId, "rowCount", 4);
+    });
+
+    storedConnectionsReadPending();
+    await renderPage();
+
+    const [files] = screen.getAllByRole("region", { name: "Uploaded files" });
+    within(files).getByText("Files uploaded into Everyday");
+    within(files).getByText(`Covers ${shown("2026-01-05")} – ${shown("2026-03-30")}`);
+    const q1 = within(files).getByRole("listitem", { name: "q1.csv" });
+    expect(q1).toHaveTextContent("1 new · 0 joined · 3 already seen");
   });
 });

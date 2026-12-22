@@ -17,6 +17,8 @@ import type { ReenabledBankSource } from "../lib/syncBanks";
 import { DEMO_PROVIDER } from "../lib/controlPanelLinking";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import SkippedLink from "@app/sources/skipped/SkippedLink";
+import CoveragePeriods from "@app/sources/CoveragePeriods";
+import FileSources from "@app/sources/FileSources";
 import classes from "../bank.module.scss";
 
 // Countries the bank-data provider covers (EEA). The default comes from the
@@ -130,6 +132,7 @@ export default function BankConnectionsPage() {
                       <div key={s.id} className={classes.subtext}>
                         {sourceLabel(s)}
                         <SkippedLink sourceId={s.id} />
+                        <CoveragePeriods sourceId={s.id} />
                         {s.status === "ignored" && reenabling?.sourceId !== s.id && (
                           <Button
                             size="small"
@@ -245,6 +248,7 @@ export default function BankConnectionsPage() {
                 <div key={s.id} className={classes.subtext}>
                   {sourceLabel(s)}
                   <SkippedLink sourceId={s.id} />
+                  <CoveragePeriods sourceId={s.id} />
                 </div>
               ))}
               <div className={classes.subtext}>
@@ -269,6 +273,8 @@ export default function BankConnectionsPage() {
           travel in the Drive backup. The connection itself stays on this device.
         </p>
       </div>
+
+      {idle && <FileSources />}
 
       <div className={classes.card}>
         <h2>Connect a bank</h2>

@@ -129,6 +129,15 @@ export function MatchDecision({ transactionId, onChanged }: { transactionId: str
           </Button>
         </>
       )}
+      {transaction && hasMark(transaction, MatchMark.POSSIBLE_GAP_OR_DUPLICATE) && (
+        <>
+          <TransactionSummary transaction={transaction} />
+          <p className={classes.muted}>
+            {MATCH_MARK_LABELS[MatchMark.POSSIBLE_GAP_OR_DUPLICATE]}: another Source covers this date for the same
+            Account, but nothing from it matches this one.
+          </p>
+        </>
+      )}
       {transaction && differentMovements && !outcome && (
         <>
           <TransactionSummary transaction={transaction} />
