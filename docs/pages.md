@@ -18,6 +18,7 @@ Every page of the client, how the user reaches it and where it leads. Terms foll
 | `/accounts/setup?next=` | Set up your Accounts: put Transactions without an Account into one | no | no | it is the gate's target |
 | `/profile` | Profile, Drive Backup, Bank connections card | user menu, signed in only | Drive Backup only | no |
 | `/bank/connections` | Bank connections: connect, renew, remove, choose accounts; every Source, bank and file, with its Coverage periods, Skipped rows and Imports | no | no | no |
+| `/sources/skipped?source=` | Skipped: the Dismissed records of one Source, to restore them | no | no | no |
 | `/bank/callback` | Where the bank returns after its login; finishes the Bank connection and the first Sync | no | no | no |
 
 The `/bank/*` pages answer 404 unless `BANK_ENABLED=true`. The account setup gate (`client/app/hooks/useAccountSetupGate.ts`) sends the user to `/accounts/setup?next=<current page>` while any Transaction has no Account.
@@ -52,6 +53,7 @@ flowchart TD
     SETUP["/accounts/setup · Set up your Accounts"]
     CONN["/bank/connections · Bank connections"]
     CB["/bank/callback · Bank callback"]
+    SKIP["/sources/skipped · Skipped"]
   end
 
   ROOT -.->|"redirect"| DASH
@@ -88,6 +90,8 @@ flowchart TD
   UP -->|"Finish, Leave and resume later, Discard"| OVER
 
   CONN -->|"connect, Renew, Connect again"| BANK
+  CONN -->|"Skipped on a Source"| SKIP
+  ACC -->|"Skipped"| SKIP
   BANK -.->|"redirect URL"| CB
   CB -.->|"first Sync done"| LIST
   CB -->|"Back to connections"| CONN

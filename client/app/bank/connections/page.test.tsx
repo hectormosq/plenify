@@ -157,6 +157,7 @@ describe("Bank connections page", () => {
         import: importId,
         transaction: "t1",
       });
+      plenifyService.store.setCell(Tables.imports, importId, "rowCount", 4);
     });
 
     storedConnectionsReadPending();

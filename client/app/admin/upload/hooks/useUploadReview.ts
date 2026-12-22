@@ -30,7 +30,7 @@ import {
 } from "@/app/services/fileImports";
 import { CandidateTransaction, candidatesForFileRow, joinRecord } from "@/app/services/matcher";
 import { editTransactionByUser } from "@/app/services/userEdits";
-import { clearMissingFromCoveringSource, flagIfMissingFromCoveringSource } from "@/app/services/coverage";
+import { flagPossibleGapOrDuplicate } from "@/app/services/coverage";
 import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
 
 export type UploadReviewParams = {
@@ -312,20 +312,10 @@ export function useUploadReview(params: UploadReviewParams) {
           : plenifyService.addTransaction(payload);
         transactionId = createdId ?? Object.keys(result)[0];
         currentImportId = currentImportId ?? startImportOfThisFile();
-        const recordId = recordFileRow(
-          plenifyService,
-          currentImportId,
-          rowIdentity,
-          fileRowOf(currentItem.processedRow),
-          transactionId
-        );
-        if (currentItem.transactions.length) {
-          markPossibleMatch(plenifyService, transactionId);
-          clearMissingFromCoveringSource(plenifyService, transactionId);
-        } else {
-          clearPossibleMatch(plenifyService, transactionId);
-          if (recordId) flagIfMissingFromCoveringSource(plenifyService, recordId);
-        }
+        recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), transactionId);
+        if (currentItem.transactions.length) markPossibleMatch(plenifyService, transactionId);
+        else clearPossibleMatch(plenifyService, transactionId);
+        flagPossibleGapOrDuplicate(plenifyService, transactionId);
       }
     } catch (e) {
       console.error(e);
@@ -488,8 +478,9 @@ export function useUploadReview(params: UploadReviewParams) {
         }
       });
       if (importId) {
-        const alreadySeen = rowsAlreadyUploaded(plenifyService, chosenAccountId, identities, importId);
-        moveImportToAccount(plenifyService, importId, chosenAccountId, alreadySeen.size);
+        const alreadySeen = [...rowsAlreadyUploaded(plenifyService, chosenAccountId, identities, importId)];
+        const notDecidedHere = alreadySeen.filter((index) => !rowStates[index]);
+        moveImportToAccount(plenifyService, importId, chosenAccountId, notDecidedHere.length);
       }
     } catch (e) {
       console.error(e);

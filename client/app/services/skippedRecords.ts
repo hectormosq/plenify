@@ -2,9 +2,10 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { comesFromASource, SourceKind, sourceKindOf, sourceRecordKindOf } from "../models/sources";
 import { DEFAULT_CURRENCY } from "../models/currencies";
-import { incomingRecordOf, MatchResult, matchNewRecord, transactionOfOwnRecord } from "./matcher";
+import { incomingRecordOf } from "./sourceRecords";
+import { MatchResult, matchNewRecord, transactionOfOwnRecord } from "./matcher";
 import { markPossibleMatch } from "./matchesToReview";
-import { flagIfMissingFromCoveringSource } from "./coverage";
+import { flagPossibleGapOrDuplicate } from "./coverage";
 import { isDismissed, writeRestoreChange } from "./dismissedRecords";
 
 export interface SkippedRecord {
@@ -55,7 +56,7 @@ export function restoreRecord(service: PlenifyService, recordId: string, now = D
           );
     store.setCell(Tables.sourceRecords, recordId, "transaction", transactionId);
     if (match.outcome === "toReview") markPossibleMatch(service, transactionId);
-    if (match.outcome === "new") flagIfMissingFromCoveringSource(service, recordId);
+    if (match.outcome !== "joined") flagPossibleGapOrDuplicate(service, transactionId);
     writeRestoreChange(service, recordId, transactionId, now);
     service.updateLastUpdated();
     restored = { outcome: match.outcome, transactionId, candidates: match.candidates };

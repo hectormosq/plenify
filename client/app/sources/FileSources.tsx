@@ -1,5 +1,5 @@
 import { plenifyService } from "@app/services";
-import { FileSourceView, ImportCounts, listFileSources } from "@app/services/fileImports";
+import { ImportCounts, ImportWithCounts, listFileSources } from "@app/services/fileImports";
 import { formatDate } from "@app/components/accounts/wording";
 import bankClasses from "@app/bank/bank.module.scss";
 import CoveragePeriods from "./CoveragePeriods";
@@ -7,15 +7,16 @@ import SkippedLink from "./skipped/SkippedLink";
 import { periodText } from "./periodText";
 import classes from "./FileSources.module.scss";
 
-const countsText = ({ new: created, joined, alreadySeen, skipped }: ImportCounts) =>
+const countsText = ({ new: created, joined, alreadySeen, skipped, notReviewed }: ImportCounts) =>
   [
     `${created} new`,
     `${joined} joined`,
-    `${alreadySeen} already seen`,
+    ...(alreadySeen === undefined ? [] : [`${alreadySeen} already seen`]),
     ...(skipped ? [`${skipped} skipped`] : []),
+    ...(notReviewed ? [`${notReviewed} not reviewed yet`] : []),
   ].join(" · ");
 
-function ImportRow({ view }: { view: FileSourceView["imports"][number] }) {
+function ImportRow({ view }: { view: ImportWithCounts }) {
   const { fileName, createdTs, fromDate, toDate, counts } = view;
   return (
     <li aria-label={fileName} className={classes.import}>

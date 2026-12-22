@@ -15,7 +15,7 @@ import { SourceKind, sourceKindOf, SourceRecordKind } from "../models/sources";
 import { AccountKind, accountName, createAccount, DEFAULT_ACCOUNT_KIND } from "./accounts";
 import { matchNewRecord } from "./matcher";
 import { markPossibleMatch } from "./matchesToReview";
-import { coveragePeriodsOf, flagIfMissingFromCoveringSource, recordCompleteSync } from "./coverage";
+import { coveragePeriodsOf, flagPossibleGapOrDuplicate, isStillKept, recordCompleteSync } from "./coverage";
 import { localMidnight } from "./sourceRecords";
 
 
@@ -320,14 +320,15 @@ export function applySync(
       let cursor = String(source.cursor ?? "");
       for (const row of transactions) {
         if (row.status !== "booked" || !row.bookingDate) continue;
-        deliveredDates.push(row.bookingDate);
         if (row.bookingDate > cursor) cursor = row.bookingDate;
         const raw = rawFields(row);
         const recordId = recordByReference.get(row.externalId);
         if (recordId) {
           store.setPartialRow(Tables.sourceRecords, recordId, raw);
+          if (isStillKept(service, store.getRow(Tables.sourceRecords, recordId))) deliveredDates.push(row.bookingDate);
           continue;
         }
+        deliveredDates.push(row.bookingDate);
         const newRecordId = v4();
         store.setRow(Tables.sourceRecords, newRecordId, {
           kind: SourceRecordKind.BANK,
@@ -349,7 +350,7 @@ export function applySync(
           markPossibleMatch(service, transactionId);
           result.toReview++;
         } else {
-          flagIfMissingFromCoveringSource(service, newRecordId);
+          flagPossibleGapOrDuplicate(service, transactionId);
           result.created++;
         }
       }

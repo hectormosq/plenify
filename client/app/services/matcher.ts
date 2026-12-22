@@ -6,23 +6,20 @@ import { Tables } from "./plenify";
 import { signedAmount, Transaction, transactionTypeOf } from "../models/transaction";
 import { currency as Currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceKind, sourceKindOf, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
-import { fileRecordIdOf, isoDate, localMidnight } from "./sourceRecords";
+import {
+  fileRecordIdOf,
+  IncomingRecord,
+  incomingRecordOf,
+  isoDate,
+  liveRecordsOf,
+  localMidnight,
+  recordDate,
+} from "./sourceRecords";
+import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
 import { Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
 export { changesOf } from "./changeHistory";
-
-export interface IncomingRecord {
-  recordId?: string;
-  kind: SourceRecordKind;
-  sourceId: string;
-  accountId: string;
-  sample: boolean;
-  date: string;
-  amount: number;
-  currency: string;
-  description: string;
-}
 
 export interface Candidate {
   transactionId: string;
@@ -43,36 +40,11 @@ export interface Decision {
 
 const cents = (amount: number) => Math.round(amount * 100);
 
-const recordDate = (record: Row) => String(record.bookingDate || record.date || "");
-
-function liveRecordsOf(service: PlenifyService, transactionId: string) {
-  return Object.entries(service.store.getTable(Tables.sourceRecords)).filter(
-    ([, record]) => record.transaction === transactionId && record.dismissed !== true
-  );
-}
-
 const liveRecordKindsOf = (service: PlenifyService, transactionId: string) =>
   liveRecordsOf(service, transactionId).map(([, record]) => sourceRecordKindOf(record));
 
 const allOfKind = (kinds: SourceRecordKind[], kind: SourceRecordKind) =>
   kinds.length > 0 && kinds.every((each) => each === kind);
-
-export function incomingRecordOf(service: PlenifyService, recordId: string): IncomingRecord {
-  const record = service.store.getRow(Tables.sourceRecords, recordId);
-  const sourceId = String(record.source ?? "");
-  const source = service.store.getRow(Tables.sources, sourceId);
-  return {
-    recordId,
-    kind: sourceRecordKindOf(record),
-    sourceId,
-    accountId: String(source.account ?? ""),
-    sample: source.sample === true,
-    date: recordDate(record),
-    amount: Number(record.amount),
-    currency: String(record.currency || DEFAULT_CURRENCY),
-    description: String(record.description ?? ""),
-  };
-}
 
 const wordsOf = (text: string) =>
   new Set(
@@ -242,7 +214,7 @@ export function joinRecord(
       now
     );
     refreshMatchedAutomatically(service, transactionId);
-    store.delCell(Tables.transactions, transactionId, "missingFromCoveringSource");
+    clearPossibleGapOrDuplicate(service, transactionId);
     service.updateLastUpdated();
   });
 }
@@ -319,6 +291,8 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
     store.setCell(Tables.sourceRecords, recordId, "transaction", detachedId);
     restoreValuesBeforeMatch(service, transactionId, match);
     refreshMatchedAutomatically(service, transactionId);
+    flagPossibleGapOrDuplicate(service, transactionId);
+    flagPossibleGapOrDuplicate(service, detachedId);
     const change = { automatic: false, record: recordId, chosen: detachedId };
     writeChange(service, transactionId, action, { ...change, before, after: restorableValuesOf(service, transactionId) }, now);
     writeChange(service, detachedId, action, { ...change, after: restorableValuesOf(service, detachedId) }, now);
@@ -346,6 +320,7 @@ export function releaseJoinedRecord(service: PlenifyService, recordId: string, n
     restoreValuesBeforeMatch(service, transactionId, match);
     store.setCell(Tables.sourceRecords, recordId, "transaction", "");
     refreshMatchedAutomatically(service, transactionId);
+    flagPossibleGapOrDuplicate(service, transactionId);
     writeChange(
       service,
       transactionId,

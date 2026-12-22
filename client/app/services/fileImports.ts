@@ -3,9 +3,10 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { SourceKind, SourceRecordKind, sourceKindOf } from "../models/sources";
 import { isValidDate } from "../models/transaction";
-import { fileRecordIdOf, isoDate } from "./sourceRecords";
-import { releaseJoinedRecord } from "./matcher";
-import { flagIfMissingFromCoveringSource } from "./coverage";
+import { fileRecordIdOf, incomingRecordOf, isoDate } from "./sourceRecords";
+import { candidatesFor, releaseJoinedRecord } from "./matcher";
+import { clearPossibleMatch, markPossibleMatch } from "./matchesToReview";
+import { flagPossibleGapOrDuplicate, rowsNotReviewed } from "./coverage";
 import { accountName } from "./accounts";
 import { dismissRecord, writeRestoreChange } from "./dismissedRecords";
 
@@ -30,14 +31,17 @@ export interface ImportView {
 export interface ImportCounts {
   new: number;
   joined: number;
-  alreadySeen: number;
+  alreadySeen?: number;
   skipped: number;
+  notReviewed: number;
 }
+
+export type ImportWithCounts = ImportView & { counts: ImportCounts };
 
 export interface FileSourceView {
   id: string;
   accountName: string;
-  imports: (ImportView & { counts: ImportCounts })[];
+  imports: ImportWithCounts[];
 }
 
 function hash53(text: string, seed: number) {
@@ -132,11 +136,13 @@ const matchesEverMade = (service: PlenifyService) =>
   );
 
 function importCounts(service: PlenifyService, importId: string, matches: ReadonlySet<string>): ImportCounts {
+  const alreadySeenCount = service.store.getCell(Tables.imports, importId, "alreadySeenCount");
   const counts: ImportCounts = {
     new: 0,
     joined: 0,
-    alreadySeen: Number(service.store.getCell(Tables.imports, importId, "alreadySeenCount") ?? 0),
+    alreadySeen: alreadySeenCount === undefined ? undefined : Number(alreadySeenCount),
     skipped: 0,
+    notReviewed: rowsNotReviewed(service, importId),
   };
   for (const [recordId, record] of recordsOfImport(service, importId)) {
     if (record.dismissed === true) counts.skipped++;
@@ -182,6 +188,7 @@ export function startImport(service: PlenifyService, newImport: NewImport, now =
       fileName: newImport.fileName,
       fileHash: newImport.fileHash,
       ...(dates.length ? { fromDate: dates[0], toDate: dates[dates.length - 1] } : {}),
+      rowCount: newImport.rows.filter((row) => Number.isFinite(row.amount)).length,
       alreadySeenCount: newImport.alreadySeenCount ?? 0,
       createdTs: now,
     });
@@ -277,12 +284,15 @@ export function moveImportToAccount(service: PlenifyService, importId: string, a
     const sourceId = fileSourceFor(service, accountId);
     const matches = matchesEverMade(service);
     store.setPartialRow(Tables.imports, importId, { source: sourceId, alreadySeenCount });
-    for (const [recordId, record] of recordsOfImport(service, importId)) {
+    for (const [recordId] of recordsOfImport(service, importId)) {
       store.setCell(Tables.sourceRecords, recordId, "source", sourceId);
-      const waitsForReview = store.getCell(Tables.transactions, String(record.transaction), "possibleMatch") === true;
-      if (!waitsForReview && !matches.has(matchKey(recordId, record.transaction))) {
-        flagIfMissingFromCoveringSource(service, recordId);
-      }
+    }
+    for (const [recordId, record] of recordsOfImport(service, importId)) {
+      const transactionId = String(record.transaction ?? "");
+      if (!transactionId || matches.has(matchKey(recordId, transactionId))) continue;
+      if (candidatesFor(service, incomingRecordOf(service, recordId)).length) markPossibleMatch(service, transactionId);
+      else clearPossibleMatch(service, transactionId);
+      flagPossibleGapOrDuplicate(service, transactionId);
     }
     service.updateLastUpdated();
   });

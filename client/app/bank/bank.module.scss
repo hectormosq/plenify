@@ -71,6 +71,10 @@
   color: #ededed;
   border-radius: var(--componentRadius);
   margin-bottom: 20px;
+
+  h2 {
+    color: inherit;
+  }
 }
 
 .filters {

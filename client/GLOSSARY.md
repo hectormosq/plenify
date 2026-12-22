@@ -65,7 +65,7 @@ One upload of one file into an Account; the Source records it brought in point b
 _Avoid_: Upload (for the record of it), batch
 
 **Coverage period**:
-A date range in which a Source is known to have delivered all of an Account's movements; a movement missing inside it points to a gap or a duplicate. An Import covers its file's dates; a complete Sync covers from the first movement the bank delivered to the day of the Sync. The first and last days are partial, so nothing is concluded from them.
+A date range in which a Source is known to have delivered all of an Account's movements; a movement missing inside it points to a gap or a duplicate. An Import covers its file's dates once every row of it was reviewed; a complete Sync covers from the first movement the bank delivered to the day of the Sync. The first and last days are partial, so nothing is concluded from them.
 _Avoid_: Synced range, imported period
 
 **Possible gap or duplicate**:

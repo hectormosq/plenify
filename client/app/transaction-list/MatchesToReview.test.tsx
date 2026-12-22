@@ -133,7 +133,7 @@ describe("Matches to review on the List page", () => {
   });
 
   it("explains why a Transaction is a possible gap or duplicate", () => {
-    plenifyService.store.setCell(Tables.transactions, "coffee", "missingFromCoveringSource", true);
+    plenifyService.store.setCell(Tables.transactions, "coffee", "possibleGapOrDuplicate", true);
 
     render(<MatchDecision transactionId="coffee" onChanged={jest.fn()} />);
 

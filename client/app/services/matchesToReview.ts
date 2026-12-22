@@ -6,9 +6,10 @@ import {
   candidatesFor,
   CandidateTransaction,
   differentMovementsPairId,
-  incomingRecordOf,
   joinRecord,
 } from "./matcher";
+import { incomingRecordOf } from "./sourceRecords";
+import { flagPossibleGapOrDuplicate } from "./coverage";
 import { Change, changesOf, writeChange } from "./changeHistory";
 
 export interface MatchReview {
@@ -98,6 +99,7 @@ export function markDifferentMovements(
       });
     }
     clearPossibleMatch(service, transactionId);
+    flagPossibleGapOrDuplicate(service, transactionId);
     writeChange(
       service,
       transactionId,
@@ -126,6 +128,7 @@ export function revertDifferentMovements(service: PlenifyService, transactionId:
   store.transaction(() => {
     for (const pairId of standingPairsOf(service, decision)) store.delRow(Tables.differentMovements, pairId);
     if (reviewOf(service, transactionId)?.candidates.length) markPossibleMatch(service, transactionId);
+    flagPossibleGapOrDuplicate(service, transactionId);
     writeChange(
       service,
       transactionId,

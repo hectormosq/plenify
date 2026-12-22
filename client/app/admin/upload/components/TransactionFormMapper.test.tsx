@@ -66,8 +66,7 @@ jest.mock("@/app/services/matchesToReview", () => ({
 }));
 
 jest.mock("@/app/services/coverage", () => ({
-  flagIfMissingFromCoveringSource: jest.fn(),
-  clearMissingFromCoveringSource: jest.fn(),
+  flagPossibleGapOrDuplicate: jest.fn(),
 }));
 
 const mockCoverage = jest.mocked(coverage);
@@ -280,7 +279,6 @@ describe("TransactionFormMapper", () => {
     expect(mockService.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: "Shop A" }));
     expect(mockFileImports.recordFileRow).toHaveBeenCalledWith(mockService, "import-1", "row-0", expect.anything(), "new-1");
     expect(mockMatchesToReview.markPossibleMatch).toHaveBeenCalledWith(mockService, "new-1");
-    expect(mockCoverage.flagIfMissingFromCoveringSource).not.toHaveBeenCalled();
     expect(mockMatcher.joinRecord).not.toHaveBeenCalled();
   });
 
@@ -304,12 +302,12 @@ describe("TransactionFormMapper", () => {
     expect(mockMatchesToReview.clearPossibleMatch).toHaveBeenCalledWith(mockService, "new-1");
   });
 
-  it("checks a row saved with no candidate against the periods other Sources cover", () => {
+  it("checks a saved row against the periods other Sources cover", () => {
     renderMapper();
 
     click("Save & Next");
 
-    expect(mockCoverage.flagIfMissingFromCoveringSource).toHaveBeenCalledWith(mockService, "record-1");
+    expect(mockCoverage.flagPossibleGapOrDuplicate).toHaveBeenCalledWith(mockService, "new-1");
   });
 
   it("records in the Import how many of the file's rows were already seen", () => {

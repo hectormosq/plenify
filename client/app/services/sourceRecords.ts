@@ -17,6 +17,43 @@ export const localMidnight = (isoDay: string) => {
   return new Date(y, m - 1, d);
 };
 
+export interface IncomingRecord {
+  recordId?: string;
+  kind: SourceRecordKind;
+  sourceId: string;
+  accountId: string;
+  sample: boolean;
+  date: string;
+  amount: number;
+  currency: string;
+  description: string;
+}
+
+export const recordDate = (record: Row) => String(record.bookingDate || record.date || "");
+
+export function liveRecordsOf(service: PlenifyService, transactionId: string) {
+  return Object.entries(service.store.getTable(Tables.sourceRecords)).filter(
+    ([, record]) => record.transaction === transactionId && record.dismissed !== true
+  );
+}
+
+export function incomingRecordOf(service: PlenifyService, recordId: string): IncomingRecord {
+  const record = service.store.getRow(Tables.sourceRecords, recordId);
+  const sourceId = String(record.source ?? "");
+  const source = service.store.getRow(Tables.sources, sourceId);
+  return {
+    recordId,
+    kind: sourceRecordKindOf(record),
+    sourceId,
+    accountId: String(source.account ?? ""),
+    sample: source.sample === true,
+    date: recordDate(record),
+    amount: Number(record.amount),
+    currency: String(record.currency || DEFAULT_CURRENCY),
+    description: String(record.description ?? ""),
+  };
+}
+
 const snapshotOf = (row: Row) => ({
   date: typeof row.date === "number" && Number.isFinite(row.date) ? isoDate(new Date(row.date)) : "",
   amount: typeof row.amount === "number" ? signedAmount(row.amount, String(row.transactionType ?? "")) : NaN,

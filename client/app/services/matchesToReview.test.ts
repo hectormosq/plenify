@@ -2,8 +2,8 @@
  * @jest-environment node
  */
 import PlenifyService, { Tables } from "./plenify";
-import { addManualTransaction, recordLegacyTransactions } from "./sourceRecords";
-import { candidatesFor, candidatesForFileRow, changesOf, detachRecord, incomingRecordOf, matchNewRecord } from "./matcher";
+import { addManualTransaction, incomingRecordOf, recordLegacyTransactions } from "./sourceRecords";
+import { candidatesFor, candidatesForFileRow, changesOf, detachRecord, matchNewRecord } from "./matcher";
 import { recordFileRow, startImport } from "./fileImports";
 import {
   differentMovementsDecisionOf,

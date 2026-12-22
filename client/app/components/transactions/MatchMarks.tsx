@@ -6,7 +6,7 @@ import classes from "./MatchMarks.module.scss";
 export const MATCH_MARK_LABELS: Record<MatchMark, string> = {
   [MatchMark.POSSIBLE_MATCH]: "Possible match",
   [MatchMark.MATCHED_AUTOMATICALLY]: "Matched automatically",
-  [MatchMark.MISSING_FROM_COVERING_SOURCE]: "Possible gap or duplicate",
+  [MatchMark.POSSIBLE_GAP_OR_DUPLICATE]: "Possible gap or duplicate",
 };
 
 export default function MatchMarks({ transaction }: { transaction: Transaction }) {

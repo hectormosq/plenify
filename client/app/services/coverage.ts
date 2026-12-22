@@ -1,8 +1,8 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { SourceKind, sourceKindOf } from "../models/sources";
-import { isoDate } from "./sourceRecords";
-import { IncomingRecord, incomingRecordOf } from "./matcher";
+import type { Row } from "tinybase";
+import { comesFromASource, SourceKind, sourceKindOf, sourceRecordKindOf } from "../models/sources";
+import { IncomingRecord, incomingRecordOf, isoDate, liveRecordsOf } from "./sourceRecords";
 
 export interface CoveragePeriod {
   fromDate: string;
@@ -25,17 +25,41 @@ function joinOverlapping(periods: CoveragePeriod[]) {
   return joined;
 }
 
-function periodsOfImports(service: PlenifyService, sourceId: string): CoveragePeriod[] {
-  return Object.values(service.store.getTable(Tables.imports))
-    .filter((row) => row.source === sourceId && row.fromDate && row.toDate)
-    .map((row) => ({ fromDate: String(row.fromDate), toDate: String(row.toDate) }));
+const periodOf = (row: Row): CoveragePeriod => ({ fromDate: String(row.fromDate), toDate: String(row.toDate) });
+
+function recordsPerImport(service: PlenifyService) {
+  const counts = new Map<string, number>();
+  for (const { import: importId } of Object.values(service.store.getTable(Tables.sourceRecords))) {
+    if (importId) counts.set(String(importId), (counts.get(String(importId)) ?? 0) + 1);
+  }
+  return counts;
 }
+
+export function rowsNotReviewed(service: PlenifyService, importId: string, recordCounts = recordsPerImport(service)) {
+  const { rowCount, alreadySeenCount } = service.store.getRow(Tables.imports, importId);
+  if (rowCount === undefined) return 0;
+  return Math.max(0, Number(rowCount) - Number(alreadySeenCount ?? 0) - (recordCounts.get(importId) ?? 0));
+}
+
+function periodsOfImports(service: PlenifyService, sourceId: string): CoveragePeriod[] {
+  const imports = Object.entries(service.store.getTable(Tables.imports)).filter(
+    ([, row]) => row.source === sourceId && row.fromDate && row.toDate
+  );
+  if (!imports.length) return [];
+  const recordCounts = recordsPerImport(service);
+  return imports
+    .filter(([importId]) => rowsNotReviewed(service, importId, recordCounts) === 0)
+    .map(([, row]) => periodOf(row));
+}
+
+export const isStillKept = (service: PlenifyService, record: Row) =>
+  record.dismissed === true || service.store.hasRow(Tables.transactions, String(record.transaction));
 
 function periodSyncedBeforeCoverageWasKept(service: PlenifyService, sourceId: string): CoveragePeriod[] {
   const cursor = String(service.store.getCell(Tables.sources, sourceId, "cursor") ?? "");
   if (!cursor) return [];
   const [firstDate] = Object.values(service.store.getTable(Tables.sourceRecords))
-    .filter((record) => record.source === sourceId && record.bookingDate)
+    .filter((record) => record.source === sourceId && record.bookingDate && isStillKept(service, record))
     .map((record) => String(record.bookingDate))
     .sort();
   return firstDate ? [{ fromDate: firstDate, toDate: cursor }] : [];
@@ -44,7 +68,7 @@ function periodSyncedBeforeCoverageWasKept(service: PlenifyService, sourceId: st
 function periodsOfSyncs(service: PlenifyService, sourceId: string): CoveragePeriod[] {
   const stored = Object.values(service.store.getTable(Tables.coveragePeriods))
     .filter((row) => row.source === sourceId)
-    .map((row) => ({ fromDate: String(row.fromDate), toDate: String(row.toDate) }));
+    .map(periodOf);
   return stored.length ? stored : periodSyncedBeforeCoverageWasKept(service, sourceId);
 }
 
@@ -86,16 +110,19 @@ function isCoveredByAnotherSource(service: PlenifyService, { sourceId, accountId
   );
 }
 
-export function flagIfMissingFromCoveringSource(service: PlenifyService, recordId: string) {
-  const transactionId = String(service.store.getCell(Tables.sourceRecords, recordId, "transaction") ?? "");
-  if (!transactionId || !service.store.hasRow(Tables.transactions, transactionId)) return;
-  if (isCoveredByAnotherSource(service, incomingRecordOf(service, recordId))) {
-    service.store.setCell(Tables.transactions, transactionId, "missingFromCoveringSource", true);
-  } else {
-    clearMissingFromCoveringSource(service, transactionId);
-  }
+export function clearPossibleGapOrDuplicate(service: PlenifyService, transactionId: string) {
+  service.store.delCell(Tables.transactions, transactionId, "possibleGapOrDuplicate");
 }
 
-export function clearMissingFromCoveringSource(service: PlenifyService, transactionId: string) {
-  service.store.delCell(Tables.transactions, transactionId, "missingFromCoveringSource");
+export function flagPossibleGapOrDuplicate(service: PlenifyService, transactionId: string) {
+  const store = service.store;
+  if (!store.hasRow(Tables.transactions, transactionId)) return;
+  const records = liveRecordsOf(service, transactionId);
+  const flagged =
+    records.length === 1 &&
+    comesFromASource(sourceRecordKindOf(records[0][1])) &&
+    store.getCell(Tables.transactions, transactionId, "possibleMatch") !== true &&
+    isCoveredByAnotherSource(service, incomingRecordOf(service, records[0][0]));
+  if (flagged) store.setCell(Tables.transactions, transactionId, "possibleGapOrDuplicate", true);
+  else clearPossibleGapOrDuplicate(service, transactionId);
 }
