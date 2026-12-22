@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "jest": false,
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": { "entry": ["scripts/*.mjs!"], "project": ["scripts/**/*.mjs!"] },
+    "client": {
+      "project": ["app/**/*.{ts,tsx}!", "!app/**/*.test.{ts,tsx}!", "!__test__/**!"]
+    },
+    "server": {
+      "entry": ["src/app.ts!", "api/**/*.ts!"],
+      "project": ["src/**/*.ts!", "api/**/*.ts!"]
+    }
+  }
+}
