@@ -1,5 +1,4 @@
 export default [
-  "app/admin/accounts/accounts.module.scss",
   "app/admin/add/[[...id]]/page.module.scss",
   "app/admin/categories/page.tsx",
   "app/admin/upload/components/QueueListItem.module.scss",
@@ -7,7 +6,6 @@ export default [
   "app/admin/upload/components/ReviewQueueSidebar.tsx",
   "app/admin/upload/components/TransactionFormMapper.module.scss",
   "app/admin/upload/components/TransactionRowCard.tsx",
-  "app/bank/bank.module.scss",
   "app/components/buttons/Button.tsx",
   "app/components/buttons/TransactionTypeSelector.tsx",
   "app/components/Card/Card.module.scss",

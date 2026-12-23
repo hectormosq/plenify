@@ -5,6 +5,8 @@ export default function TransactionTypeSelector(props: {
   value: TransactionType;
   onChange: (type: TransactionType) => void;
 }) {
+  const selectedRole = props.value === TransactionType.INCOME ? "income" : "expense";
+
   const StyledToggleButton = styled(ToggleButton)(() => ({
     
     [`&.MuiButtonBase-root`]: {
@@ -13,14 +15,8 @@ export default function TransactionTypeSelector(props: {
       width: "100%",
     },
     [`&.Mui-selected, &.Mui-selected:hover`]: {
-      backgroundColor:
-        props.value === TransactionType.INCOME
-          ? "var(--incomescolor)"
-          : "var(--expensescolor)",
-      color:
-        props.value === TransactionType.INCOME
-          ? "var(--pl-palette-income-contrastText)"
-          : "var(--pl-palette-expense-contrastText)",
+      backgroundColor: `var(--pl-palette-${selectedRole}-main)`,
+      color: `var(--pl-palette-${selectedRole}-contrastText)`,
     },
   }));
 

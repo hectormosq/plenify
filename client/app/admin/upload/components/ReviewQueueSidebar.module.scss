@@ -17,10 +17,6 @@
 .filterInput {
   margin: 0.75rem;
 
-  :global(.MuiOutlinedInput-notchedOutline) {
-    border-color: var(--border);
-  }
-
   :global(.MuiInputBase-input) {
     color: var(--foreground);
   }
@@ -40,10 +36,6 @@
 
 .sortSelect {
   flex: 1;
-
-  :global(.MuiOutlinedInput-notchedOutline) {
-    border-color: var(--border);
-  }
 
   :global(.MuiSelect-select) {
     color: var(--foreground);

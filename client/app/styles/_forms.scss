@@ -32,8 +32,7 @@
   }
 
   & input,
-  textarea,
-  &__input {
+  textarea {
     @include inputs.field;
   }
 

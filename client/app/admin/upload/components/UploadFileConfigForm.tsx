@@ -268,7 +268,7 @@ export default function UploadFileConfigForm(props: UploadFileConfigFormProps) {
               }}
               render={({ field }) => (
                 <TextField
-                  className={classes.form__input}
+                  className={classes.form__item}
                   disabled={true}
                   {...field}
                 />

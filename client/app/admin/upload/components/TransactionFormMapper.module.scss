@@ -143,10 +143,6 @@
 }
 
 .themedTextField {
-  :global(.MuiOutlinedInput-notchedOutline) {
-    border-color: var(--border);
-  }
-
   :global(.MuiInputBase-input) {
     color: var(--foreground);
   }

@@ -124,7 +124,6 @@ export default function CategorySelector({
                     sx={{ width: 17, height: 17, mr: "5px", ml: "-2px" }}
                     style={{
                       visibility: selected ? "visible" : "hidden",
-                      color: "inherit",
                     }}
                   />
                   <Box
@@ -149,7 +148,6 @@ export default function CategorySelector({
                     sx={{ opacity: 0.6, width: 18, height: 18 }}
                     style={{
                       visibility: selected ? "visible" : "hidden",
-                      color: "inherit",
                     }}
                   />
                 </li>
@@ -213,8 +211,8 @@ const StyledInput = styled(InputBase)(({ theme }) => ({
     backgroundColor: "var(--inputBackground)",
     border: "1px solid var(--pl-palette-field-border)",
     "&:focus": {
-      boxShadow: "0px 0px 0px 3px color-mix(in srgb, var(--maincolor) 30%, transparent)",
-      borderColor: "var(--maincolor)",
+      boxShadow: "0px 0px 0px 3px color-mix(in srgb, var(--pl-palette-primary-main) 30%, transparent)",
+      borderColor: "var(--pl-palette-primary-main)",
     },
   },
 }));

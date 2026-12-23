@@ -16,6 +16,7 @@ declare module "@mui/material/styles" {
 }
 
 const WCAG_AA_TEXT = 4.5;
+const HOVER_THAT_KEEPS_DARK_TEXT_READABLE = { light: 0.2, dark: 0.1 };
 
 const light = {
   page: "#f3f4f6",
@@ -26,7 +27,7 @@ const light = {
   fieldBorder: "#868e9b",
   primary: "#1b7f1b",
   primaryHighlight: "#1b7f1b",
-  onPrimary: "#ffffff",
+  onFilledColor: "#ffffff",
   income: "#1b7f1b",
   expense: "#c93418",
   error: "#b3261e",
@@ -43,7 +44,7 @@ const dark: typeof light = {
   fieldBorder: "#6b7280",
   primary: "#32cd32",
   primaryHighlight: "#9acd32",
-  onPrimary: "#0a0a0a",
+  onFilledColor: "#0a0a0a",
   income: "#32cd32",
   expense: "#ff6347",
   error: "#f0564b",
@@ -57,11 +58,11 @@ const paletteOf = (roles: typeof light) => ({
   text: { primary: roles.text, secondary: roles.secondaryText },
   divider: roles.divider,
   field: { border: roles.fieldBorder },
-  primary: { main: roles.primary, light: roles.primaryHighlight, contrastText: roles.onPrimary },
+  primary: { main: roles.primary, light: roles.primaryHighlight, contrastText: roles.onFilledColor },
   secondary: { main: roles.secondaryText },
-  income: { main: roles.income, contrastText: roles.onPrimary },
-  expense: { main: roles.expense, contrastText: roles.onPrimary },
-  success: { main: roles.income, contrastText: roles.onPrimary },
+  income: { main: roles.income, contrastText: roles.onFilledColor },
+  expense: { main: roles.expense, contrastText: roles.onFilledColor },
+  success: { main: roles.income, contrastText: roles.onFilledColor },
   error: { main: roles.error },
   warning: { main: roles.warning },
   info: { main: roles.info },
@@ -69,7 +70,7 @@ const paletteOf = (roles: typeof light) => ({
 
 const theme = createTheme({
   cssVariables: { cssVarPrefix: "pl", colorSchemeSelector: "media" },
-  colorSchemes: { light: { palette: paletteOf(light) }, dark: { palette: paletteOf(dark) } },
+  colorSchemes: { light: { palette: paletteOf(light) }, dark: { palette: { ...paletteOf(dark), tonalOffset: HOVER_THAT_KEEPS_DARK_TEXT_READABLE } } },
   components: {
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
     MuiOutlinedInput: {

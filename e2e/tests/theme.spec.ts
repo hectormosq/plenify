@@ -56,3 +56,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(warnings).toEqual([]);
   });
 }
+
+test("a focused field shows it in the primary color", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/bank/connections");
+  const country = page.getByRole("combobox").first();
+  await country.focus();
+  const border = country.locator("..").locator("fieldset");
+  await expect(border).toHaveCSS("border-color", "rgb(50, 205, 50)");
+});

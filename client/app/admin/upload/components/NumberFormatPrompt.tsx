@@ -8,8 +8,6 @@ const formatNames: Record<NumberFormat, string> = {
   decimalPoint: "decimal point (1,234.56)",
 };
 
-const readableAlert = { color: "text.primary", textTransform: "none" };
-
 const allFormats: NumberFormat[] = ["decimalComma", "decimalPoint"];
 
 type Props = {
@@ -42,8 +40,6 @@ function ReadingChoice({
             fontSize: "1.1rem",
             textTransform: "none",
             px: 3,
-            color: "text.primary",
-            borderColor: "field.border",
           }}
         >
           {label}
@@ -64,7 +60,6 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
       <Alert
         severity="success"
         variant="outlined"
-        sx={readableAlert}
         action={
           !isChanging && (
             <Button color="inherit" size="small" sx={{ textTransform: "none" }} onClick={() => setIsChanging(true)}>
@@ -98,8 +93,7 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
 
   if (detection.kind === "ambiguous") {
     return (
-      <Alert severity="warning" variant="outlined"
-        sx={readableAlert}>
+      <Alert severity="warning" variant="outlined">
         <Typography component="div">
           Your file says <code>{detection.sample}</code>. Which amount is it?
         </Typography>
@@ -116,8 +110,7 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
   }
 
   return (
-    <Alert severity="error" variant="outlined"
-        sx={readableAlert}>
+    <Alert severity="error" variant="outlined">
       <Typography component="div">
         This file writes amounts in two ways: <code>{detection.decimalCommaExample}</code> and{" "}
         <code>{detection.decimalPointExample}</code>. Choose how to read them; the rows written the other way will be

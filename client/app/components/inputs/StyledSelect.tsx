@@ -39,8 +39,6 @@ const StyledSelectLocal = styled(Select)(() => ({
   [`&.MuiSelect-root`]: {
     width: "100%",
     color: "var(--inputText)",
-    borderradius: "4px",
-    border: "1px solid var(--pl-palette-field-border)",
   },
   [`&.MuiSelect-select`]: {
     padding: 0,

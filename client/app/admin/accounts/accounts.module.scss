@@ -1,20 +1,5 @@
 .page {
   max-width: 1000px;
-
-  :global(.MuiInputBase-root),
-  :global(.MuiSelect-icon) {
-    color: inherit;
-  }
-
-  :global(.MuiOutlinedInput-notchedOutline) {
-    border-color: currentColor;
-    opacity: 0.4;
-  }
-
-  :global(.MuiOutlinedInput-root:hover:not(.Mui-focused) .MuiOutlinedInput-notchedOutline) {
-    border-color: currentColor;
-    opacity: 0.8;
-  }
 }
 
 .group {

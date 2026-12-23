@@ -80,7 +80,7 @@
     }
 
     &:nth-child(odd) {
-      background-color: color-mix(in srgb, var(--componentBackground), var(--background));
+      background-color: color-mix(in srgb, var(--pl-palette-background-paper), var(--pl-palette-background-default));
     }
 
     &.selectedRow {
