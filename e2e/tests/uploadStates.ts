@@ -1,4 +1,5 @@
 import { expect, Page } from "@playwright/test";
+import { openCategoryOptions } from "./transactionStates.js";
 
 interface State {
   name: string;
@@ -58,8 +59,10 @@ async function openReview(page: Page, content = STATEMENT, firstDate = FIRST_DAT
 
 const search = (page: Page) => page.getByPlaceholder("Filter queue (merchant, amount...)");
 
-const openImportActions = async (page: Page, action: string) => {
-  await page.getByRole("button", { name: "Import actions" }).click();
+const openImportActions = (page: Page) => page.getByRole("button", { name: "Import actions" }).click();
+
+const chooseImportAction = async (page: Page, action: string) => {
+  await openImportActions(page);
   await page.getByRole("menuitem", { name: action }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 };
@@ -121,7 +124,9 @@ export const UPLOAD_PARSER_STATES: State[] = [
         statement(['01/01/2026,Invented rent,"-1.234,56"', '02/01/2026,Invented car,"-2,345.67"']),
       );
       await expect(page.getByText("writes amounts in two ways")).toBeVisible();
-      await page.getByRole("button", { name: /^Like -1\.234,56/ }).click();
+      const reading = page.getByRole("button", { name: /^Like -1\.234,56/ });
+      await reading.click();
+      await expect(reading).toHaveAttribute("aria-pressed", "true");
     },
   },
 ];
@@ -133,6 +138,7 @@ export const UPLOAD_REVIEW_STATES: State[] = [
     open: async (page) => {
       await openReview(page);
       await search(page).fill("purchase");
+      await expect(page.getByRole("button", { name: /Invented salary/ })).toBeHidden();
     },
   },
   {
@@ -164,7 +170,7 @@ export const UPLOAD_REVIEW_STATES: State[] = [
     open: async (page) => {
       await openReview(page);
       await page.getByPlaceholder("Add notes...").fill("Invented note");
-      await page.getByTestId("TagIcon").click();
+      await openCategoryOptions(page);
       await expect(page.getByRole("option", { name: "Food" })).toBeVisible();
     },
   },
@@ -182,7 +188,7 @@ export const UPLOAD_REVIEW_STATES: State[] = [
     name: "review with the import actions",
     open: async (page) => {
       await openReview(page);
-      await page.getByRole("button", { name: "Import actions" }).click();
+      await openImportActions(page);
       await expect(page.getByRole("menu")).toBeVisible();
     },
   },
@@ -190,7 +196,7 @@ export const UPLOAD_REVIEW_STATES: State[] = [
     name: "review finish dialog",
     open: async (page) => {
       await openReview(page);
-      await openImportActions(page, "Finish import");
+      await chooseImportAction(page, "Finish import");
     },
   },
   {
@@ -222,7 +228,7 @@ export const UPLOAD_REVIEW_STATES: State[] = [
       await pickFile(page, STATEMENT);
       await page.getByRole("button", { name: "Resume" }).click();
       await expect(page.getByText(/^Row \d+ of/)).toBeVisible();
-      await openImportActions(page, "Discard import…");
+      await chooseImportAction(page, "Discard import…");
     },
   },
   {
