@@ -114,7 +114,9 @@ const theme = createTheme({
           variants: (["income", "expense"] as const).map((color) => ({
             props: { color },
             style: {
-              borderColor: theme.vars!.palette[color].main,
+              "&, &.MuiToggleButtonGroup-grouped.MuiToggleButtonGroup-lastButton": {
+                borderColor: theme.vars!.palette[color].main,
+              },
               "&.Mui-selected, &.Mui-selected:hover": {
                 backgroundColor: theme.vars!.palette[color].main,
                 color: theme.vars!.palette[color].contrastText,
