@@ -17,19 +17,17 @@ import Amount from "@app/components/amount/Amount";
 import { plenifyService } from "@app/services";
 import { listOwnAccounts } from "@app/services/accounts";
 import {
-  ATTENTION_PROBLEMS,
   AttentionFilter,
-  AttentionProblem,
   deleteTransactions,
   filterTransactionsNeedingAttention,
   listTransactionsNeedingAttention,
   moveTransactionsToAccount,
   NO_ATTENTION_FILTER,
   setTransactionsDate,
-  storedRecordHints,
-  TRANSACTION_CELLS,
-  TransactionNeedingAttention,
 } from "@app/services/transactionsNeedingAttention";
+import { ATTENTION_PROBLEMS, AttentionProblem, StoredTransaction } from "@app/services/storedTransactions";
+import StoredRecord from "@app/components/transactions/StoredRecord";
+import TransactionLink from "@app/components/transactions/TransactionLink";
 import { plural } from "@app/components/accounts/wording";
 import classes from "./NeedsAttention.module.scss";
 
@@ -37,93 +35,18 @@ const PAGE_SIZE = 100;
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-const dateText = ({ cells }: TransactionNeedingAttention) =>
+const dateText = ({ cells }: StoredTransaction) =>
   isFiniteNumber(cells.date) ? new Date(cells.date).toLocaleDateString() : "No valid date";
 
-const StoredAmount = ({ cells }: Pick<TransactionNeedingAttention, "cells">) =>
+const StoredAmount = ({ cells }: Pick<StoredTransaction, "cells">) =>
   isFiniteNumber(cells.amount) ? (
     <Amount value={cells.amount} currency={String(cells.currency ?? "")} />
   ) : (
     "No valid amount"
   );
 
-const descriptionText = ({ cells }: TransactionNeedingAttention) =>
+const descriptionText = ({ cells }: StoredTransaction) =>
   String(cells.description ?? "").trim() || "No description";
-
-const storedValueText = (cell: string, value: unknown) =>
-  (cell === "date" || cell === "createdTs") && isFiniteNumber(value)
-    ? `${value} (${new Date(value).toISOString()})`
-    : JSON.stringify(value);
-
-function StoredRecord({ transaction }: { transaction: TransactionNeedingAttention }) {
-  const [copied, setCopied] = useState(false);
-  const hints = storedRecordHints(transaction.cells);
-  const cells = [
-    ...TRANSACTION_CELLS,
-    ...Object.keys(transaction.cells).filter((cell) => !TRANSACTION_CELLS.includes(cell)),
-  ];
-  const accountExpectedMissing = Boolean(transaction.cells.accountId);
-  const json = JSON.stringify(
-    {
-      id: transaction.id,
-      transaction: transaction.cells,
-      categories: transaction.categories,
-      sourceRecords: transaction.sourceRecords,
-    },
-    null,
-    2
-  );
-
-  return (
-    <div className={classes.record} aria-label={`Stored record of ${descriptionText(transaction)}`}>
-      {hints.length > 0 && (
-        <ul className={classes.hints}>
-          {hints.map((hint) => (
-            <li key={hint}>{hint}</li>
-          ))}
-        </ul>
-      )}
-      <table>
-        <tbody>
-          <tr>
-            <th>id</th>
-            <td>{transaction.id}</td>
-          </tr>
-          {cells.map((cell) => {
-            const value = transaction.cells[cell];
-            const notSet = value === undefined && cell === "account" && accountExpectedMissing;
-            return (
-              <tr key={cell}>
-                <th>{cell}</th>
-                <td className={value === undefined && !notSet ? classes.missing : undefined}>
-                  {notSet ? "not set (has an Account)" : value === undefined ? "missing" : storedValueText(cell, value)}
-                </td>
-              </tr>
-            );
-          })}
-          <tr>
-            <th>Categories</th>
-            <td>{transaction.categories.join(" › ") || "none"}</td>
-          </tr>
-          <tr>
-            <th>Source records</th>
-            <td>
-              {transaction.sourceRecords.length
-                ? JSON.stringify(transaction.sourceRecords)
-                : "none: uploaded from a file or typed by hand"}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <Button
-        size="small"
-        onClick={() => navigator.clipboard.writeText(json).then(() => setCopied(true))}
-      >
-        {copied ? "Copied" : "Copy as JSON"}
-      </Button>
-    </div>
-  );
-}
 
 function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onDone: () => void }) {
   const accounts = useMemo(() => listOwnAccounts(plenifyService), []);
@@ -210,7 +133,7 @@ function Filters({
   filter,
   onChange,
 }: {
-  transactions: TransactionNeedingAttention[];
+  transactions: StoredTransaction[];
   filter: AttentionFilter;
   onChange: (filter: AttentionFilter) => void;
 }) {
@@ -340,7 +263,9 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
                   />
                 </td>
                 <td>{dateText(transaction)}</td>
-                <td>{descriptionText(transaction)}</td>
+                <td>
+                  <TransactionLink id={transaction.id} description={descriptionText(transaction)} />
+                </td>
                 <td className={classes.amount}><StoredAmount cells={transaction.cells} /></td>
                 <td>{transaction.accountName}</td>
                 <td>

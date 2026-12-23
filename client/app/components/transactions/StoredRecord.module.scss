@@ -1,0 +1,35 @@
+.record {
+  padding: 8px 0;
+  font-size: 12px;
+
+  table {
+    border-collapse: collapse;
+    font-family: monospace;
+  }
+
+  th,
+  td {
+    padding: 2px 8px;
+    border-bottom: 1px solid var(--pl-palette-divider);
+    text-align: left;
+  }
+
+  th {
+    font-weight: normal;
+    opacity: 0.7;
+    white-space: nowrap;
+  }
+}
+
+.hints {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--pl-palette-error-main);
+  font-weight: 600;
+}
+
+.missing {
+  color: var(--pl-palette-error-main);
+  font-weight: 600;
+}

@@ -1,9 +1,9 @@
 import { Transaction } from "@/app/models/transaction";
 import classes from "./CompactTransactionList.module.scss";
 import { TransactionService } from "@/app/services/transaction";
-import Link from "next/link";
 import Amount from "@/app/components/amount/Amount";
 import MatchMarks from "./MatchMarks";
+import TransactionLink from "./TransactionLink";
 
 export default function CompactTransactionList(props: {
   transactionList: Transaction[];
@@ -15,7 +15,7 @@ export default function CompactTransactionList(props: {
         transactionList.map((transaction) => (
           <div key={transaction.id} className={classes.row}>
             <div className={classes.description}>
-              <Link href={`/admin/add/${transaction.id}`}>{transaction.description}</Link>
+              <TransactionLink id={transaction.id!} description={transaction.description} />
               <MatchMarks transaction={transaction} />
             </div>
             <div className={classes.amount}>

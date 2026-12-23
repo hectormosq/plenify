@@ -9,6 +9,7 @@ Every page of the client, how the user reaches it and where it leads. Terms foll
 | `/` | Entry point; redirects to `/dashboard` (`client/next.config.ts`) | no | no | no |
 | `/dashboard` | Main: month selector, Expense / Income pie tabs, Add, the latest Transactions | Main | no | shows an alert linking to Set up your Accounts |
 | `/transaction-list` | Transaction list: month selector, description search, Transactions needing attention | List | no | no |
+| `/transaction/[id]` | Transaction: read-only details, Source records and stored record | no | no | no |
 | `/overview` | Year grid of totals by Category and month | Overview | no | no |
 | `/admin/add` | Add a Transaction | Add | no | yes |
 | `/admin/add/[id]` | Edit or delete a Transaction | no | no | yes |
@@ -49,6 +50,7 @@ flowchart TD
   end
 
   subgraph OTHER["Pages reached only by links or redirects"]
+    DETAIL["/transaction/[id] · Transaction"]
     EDIT["/admin/add/[id] · Edit"]
     SETUP["/accounts/setup · Set up your Accounts"]
     CONN["/bank/connections · Bank connections"]
@@ -72,10 +74,16 @@ flowchart TD
 
   DASH -->|"Add"| ADD
   DASH -->|"See All"| LIST
+  DASH -->|"description on a row"| DETAIL
   DASH -->|"Edit on a row"| EDIT
   DASH -->|"alert"| SETUP
+  LIST -->|"description on a row"| DETAIL
   LIST -->|"Edit on a row"| EDIT
-  OVER -->|"month cell, then a description"| EDIT
+  OVER -->|"month cell, then a description"| DETAIL
+  SETUP -->|"description in the preview"| DETAIL
+  DETAIL -->|"Edit transaction"| EDIT
+  DETAIL -->|"Match marks"| LIST
+  DETAIL -->|"no longer exists: Back to the list"| LIST
   ACC -->|"Set up your Accounts"| SETUP
   PROF -->|"Manage bank connections"| CONN
 
@@ -102,7 +110,7 @@ flowchart TD
 | 2025 proposal | Today |
 |---|---|
 | Dashboard, Transaction list, Transaction form | present; one form for add and edit |
-| Transaction details page with an Edit button | missing: rows open the edit form (#195) |
+| Transaction details page with an Edit button | present, read-only; rows of the list also keep their Edit link |
 | A New transaction button on the list | missing: only the header and the dashboard have Add |
 | Add on the dashboard opens with the selected kind | missing: the form always starts as Expense (#201) |
 | List filters by time range, Category and amount | month and description search only (#218) |

@@ -66,6 +66,29 @@ export const TRANSACTION_STATES: State[] = [
     },
   },
   {
+    name: "Transaction page with its stored record",
+    open: async (page) => {
+      await visit(page, "/transaction/rent");
+      await expect(page.getByRole("heading", { name: "Invented rent" })).toBeVisible();
+      await page.getByText("Stored record", { exact: true }).click();
+      await expect(page.getByRole("button", { name: "Copy as JSON" })).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page with a Source record",
+    open: async (page) => {
+      await visit(page, "/transaction/waiting");
+      await expect(page.getByText("From the bank")).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page without a date",
+    open: async (page) => {
+      await visit(page, "/transaction/noDate");
+      await expect(page.getByText("No valid date")).toBeVisible();
+    },
+  },
+  {
     name: "matches to review",
     open: async (page) => {
       await visit(page, "/transaction-list?filter=matches-to-review");
