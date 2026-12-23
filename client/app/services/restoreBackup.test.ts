@@ -6,6 +6,7 @@ import { IDBDatabase, IDBFactory } from "fake-indexeddb";
 import PlenifyService, { Tables } from "./plenify";
 import { DATA_VERSION } from "./dataVersion";
 import { restoreBackup } from "./legacyAccounts";
+import { waitForPendingSaves } from "./durableChange";
 
 const transaction = (description: string) => ({
   accountId: "a1",
@@ -39,13 +40,10 @@ async function openApp() {
 
 const closeApp = (service: PlenifyService) => service.persister.destroy();
 
-const waitUntilStored = (service: PlenifyService) =>
-  new Promise<void>((resolve) => void service.persister.schedule(async () => void setTimeout(resolve)));
-
 async function openAppWithEarlierTransaction() {
   const service = await openApp();
   service.store.setRow(Tables.transactions, "earlier", transaction("Earlier rent"));
-  await waitUntilStored(service);
+  await waitForPendingSaves(service.persister);
   return service;
 }
 
@@ -61,6 +59,12 @@ function rejectWrites() {
   jest.spyOn(IDBFactory.prototype, "open").mockImplementation(function (this: IDBFactory, name, version) {
     if (version !== undefined) throw new Error("QuotaExceededError");
     return open.call(this, name);
+  });
+}
+
+function rejectReadsAndWrites() {
+  jest.spyOn(IDBFactory.prototype, "open").mockImplementation(() => {
+    throw new Error("Internal error opening backing store");
   });
 }
 
@@ -116,7 +120,7 @@ describe("restoring a Backup over the data this device stores", () => {
     await restoreBackup(service, backup);
 
     service.store.setRow(Tables.transactions, "later", transaction("Later coffee"));
-    await waitUntilStored(service);
+    await waitForPendingSaves(service.persister);
 
     expect(await transactionIdsAfterReload(service)).toEqual(["restored", "later"]);
   });
@@ -141,13 +145,26 @@ describe("restoring a Backup over the data this device stores", () => {
     expect(transactionIds(service)).toEqual(["earlier"]);
   });
 
+  it("keeps the earlier data when the browser can neither read nor write until later", async () => {
+    const service = await openAppWithEarlierTransaction();
+    rejectReadsAndWrites();
+
+    await expect(restoreBackup(service, backup)).rejects.toThrow("could not store the Backup");
+
+    jest.restoreAllMocks();
+    expect(transactionIds(service)).toEqual(["earlier"]);
+    service.store.setRow(Tables.transactions, "later", transaction("Later coffee"));
+    await waitForPendingSaves(service.persister);
+    expect(await transactionIdsAfterReload(service)).toEqual(["earlier", "later"]);
+  });
+
   it("leaves the data and the automatic save as they were when the file is not a Backup", async () => {
     const service = await openAppWithEarlierTransaction();
 
     await expect(restoreBackup(service, JSON.stringify([{}, { dataVersion: DATA_VERSION }]))).rejects.toThrow();
 
     service.store.setRow(Tables.transactions, "later", transaction("Later coffee"));
-    await waitUntilStored(service);
+    await waitForPendingSaves(service.persister);
     expect(await transactionIdsAfterReload(service)).toEqual(["earlier", "later"]);
   });
 });
