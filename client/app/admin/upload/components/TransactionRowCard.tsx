@@ -9,7 +9,7 @@ import {
   Typography,
 } from "@mui/material";
 import CategorySelector from "@/app/components/categories/CategorySelector";
-import { usePlenifyState } from "@/app/hooks/usePlenifyState";
+import CategoryTag from "@/app/components/categories/CategoryTag";
 import { plenifyService } from "@/app/services";
 import { accountName } from "@/app/services/accounts";
 import { signedAmount, Transaction, TransactionType } from "@/app/models/transaction";
@@ -36,8 +36,6 @@ export default function TransactionRowCard({
   onNotesChange,
   skipped,
 }: TransactionRowCardProps) {
-  const { categories } = usePlenifyState();
-
   return (
     <Card
       variant="outlined"
@@ -52,7 +50,7 @@ export default function TransactionRowCard({
           </Box>
 
           {skipped && (
-            <Chip size="small" label="Skipped" variant="outlined" className={classes.dateChip} />
+            <Chip size="small" label="Skipped" variant="outlined" />
           )}
         </div>
 
@@ -68,7 +66,6 @@ export default function TransactionRowCard({
             {actions && (
               <TextField
                 fullWidth
-                className={classes.themedTextField}
                 placeholder="Add notes..."
                 variant="outlined"
                 size="small"
@@ -91,17 +88,7 @@ export default function TransactionRowCard({
             ) : (
               <Box display="flex" gap={0.5} flexWrap="wrap">
                 {transaction.tags && transaction.tags.length > 0 ? (
-                  transaction.tags.map((tag, i) => (
-                    <Chip
-                      key={i}
-                      label={categories[tag]?.name || tag}
-                      size="small"
-                      sx={{
-                        backgroundColor: categories[tag]?.color,
-                        color: "#fff",
-                      }}
-                    />
-                  ))
+                  transaction.tags.map((tag) => <CategoryTag key={tag} id={tag} />)
                 ) : (
                   <Typography variant="body2" className={classes.mutedText}>-</Typography>
                 )}
@@ -119,7 +106,6 @@ export default function TransactionRowCard({
                 size="small"
                 variant="outlined"
                 label={dayjs(transaction.date).format("DD/MM/YYYY")}
-                className={classes.dateChip}
               />
             ) : (
               <Chip

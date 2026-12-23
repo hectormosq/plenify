@@ -2,19 +2,19 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  border-bottom: 1px solid var(--border);
-  border-radius: var(--componentRadius);
+  border-bottom: 1px solid var(--pl-palette-divider);
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
+}
 
-  &:global(.Mui-focusVisible) {
-    background-color: transparent;
-    outline: 2px solid var(--pl-palette-primary-main);
-    outline-offset: -2px;
-  }
+.item.focused {
+  background-color: transparent;
+  outline: 2px solid var(--pl-palette-primary-main);
+  outline-offset: -2px;
+}
 
-  &:global(.Mui-selected) {
-    background-color: var(--pl-palette-background-default);
-    border-left: 3px solid var(--maincolor);
-  }
+.item.selected {
+  background-color: var(--pl-palette-background-default);
+  border-left: 3px solid var(--pl-palette-primary-main);
 }
 
 .statusIcon {
@@ -29,21 +29,21 @@
 }
 
 .description {
-  color: var(--foreground);
+  color: var(--pl-palette-text-primary);
   font-weight: 600;
 }
 
 .subtitle {
   display: block;
-  color: var(--inputLabel);
+  color: var(--pl-palette-text-secondary);
 }
 
 .badge {
   display: inline-block;
   padding: 0 6px;
-  border: 1px solid var(--inputLabel);
-  border-radius: var(--buttonRadius);
-  color: var(--componentForeground);
+  border: 1px solid var(--pl-palette-text-secondary);
+  border-radius: var(--pl-shape-borderRadius);
+  color: var(--pl-palette-text-primary);
   font-size: 0.7rem;
   line-height: 1.4;
 }
@@ -56,17 +56,17 @@
 }
 
 .amountExpense {
-  color: var(--expensescolor);
+  color: var(--pl-palette-expense-main);
   font-weight: 600;
 }
 
 .amountIncome {
-  color: var(--incomescolor);
+  color: var(--pl-palette-income-main);
   font-weight: 600;
 }
 
 .invalid {
-  color: var(--errorColor);
+  color: var(--pl-palette-error-main);
   font-weight: 600;
   font-style: italic;
 }

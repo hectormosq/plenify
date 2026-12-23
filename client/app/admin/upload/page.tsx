@@ -277,7 +277,7 @@ export default function UploadPage() {
               />
             </Button>
             {fileError && (
-              <Typography variant="body2" sx={{ color: "var(--errorColor)" }}>
+              <Typography variant="body2" color="error">
                 {fileError}
               </Typography>
             )}
@@ -286,14 +286,14 @@ export default function UploadPage() {
       )}
       {step === 1 && !isParsingFile && !matchedDraft && _noDateCanBeRead() && (
         <Box sx={{ textAlign: "center", mb: 1 }}>
-          <Typography variant="body2" sx={{ color: "var(--errorColor)" }}>
+          <Typography variant="body2" color="error">
             No date can be read with this Date format: choose another before continuing.
           </Typography>
         </Box>
       )}
       {step === 1 && !isParsingFile && !matchedDraft && _missingColumnMapping() && (
         <Box sx={{ textAlign: "center", mb: 1 }}>
-          <Typography variant="body2" sx={{ color: "var(--errorColor)" }}>
+          <Typography variant="body2" color="error">
             Select a column for Date, Description, and Amount before continuing.
           </Typography>
         </Box>

@@ -28,7 +28,7 @@ async function openEdit(page: Page) {
   await expect(page.getByRole("heading", { name: "Edit Transaction" })).toBeVisible();
 }
 
-const openCategoryOptions = (page: Page) => page.getByTestId("TagIcon").click();
+export const openCategoryOptions = (page: Page) => page.getByTestId("TagIcon").click();
 
 export const TRANSACTION_STATES: State[] = [
   { name: "list", open: openList },
