@@ -13,7 +13,6 @@ export default [
   "app/bank/layout.tsx",
   "app/bank/lib/categorize.ts",
   "app/components/AutoSyncHandler.tsx",
-  "app/components/categories/CategorySelector.tsx",
   "app/components/inputs/InputNumber.tsx",
   "app/dashboard/page.tsx",
   "app/lib/auth.ts",

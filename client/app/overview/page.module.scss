@@ -114,7 +114,7 @@ $totalsBackground: color-mix(in srgb, var(--pl-palette-background-paper) 96%, va
   }
 }
 
-.overviewRow:hover > td {
+.overviewRow:hover > td:not(:first-child) {
   background: var(--pl-palette-background-default);
 }
 

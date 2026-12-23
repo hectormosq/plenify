@@ -3,6 +3,9 @@ import { createTheme } from "@mui/material/styles";
 type ColorOfAmounts = { main: string; contrastText: string };
 
 declare module "@mui/material/styles" {
+  interface CssThemeVariables {
+    enabled: true;
+  }
   interface Palette {
     income: ColorOfAmounts;
     expense: ColorOfAmounts;
@@ -103,6 +106,16 @@ const theme = createTheme({
           borderRadius: 8,
           variants: [{ props: ({ variant }) => variant !== "outlined", style: { boxShadow: CARD_SHADOW } }],
         },
+      },
+    },
+    MuiAutocomplete: {
+      styleOverrides: {
+        listbox: ({ theme }) => ({
+          "& .MuiAutocomplete-option": {
+            '&[aria-selected="true"]': { backgroundColor: theme.vars!.palette.action.selected },
+            '&.Mui-focused, &.Mui-focused[aria-selected="true"]': { backgroundColor: theme.vars!.palette.action.focus },
+          },
+        }),
       },
     },
     MuiButton: { styleOverrides: { root: { textTransform: "none" } } },

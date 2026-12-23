@@ -1,7 +1,8 @@
 "use client";
 
+import CategoryTag from "@/app/components/categories/CategoryTag";
 import { usePlenifyState } from "@/app/hooks/usePlenifyState";
-import { Box, Button, Chip, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, Typography } from "@mui/material";
 import React from "react";
 
 const CategoriesPage = () => {
@@ -20,19 +21,15 @@ const CategoriesPage = () => {
               Reset Categories
             </Button>
           </Box>
-          <Box display="flex" flexWrap="wrap" gap={1}>
-            {Object.entries(categories).map(([id, category]) => (
-              <Chip
-                key={id}
-                label={category.name}
-                sx={{
-                  backgroundColor: category.color,
-                  color: "#fff",
-                  fontWeight: "bold",
-                }}
-              />
-            ))}
-          </Box>
+          <Card>
+            <CardContent>
+              <Box display="flex" flexWrap="wrap" gap={1}>
+                {Object.keys(categories).map((id) => (
+                  <CategoryTag key={id} id={id} />
+                ))}
+              </Box>
+            </CardContent>
+          </Card>
         </Box>
       )}
     </>

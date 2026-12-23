@@ -4,8 +4,6 @@ import knownPairs from "./contrast-baseline.json" with { type: "json" };
 import { connectDemoBank } from "./demoBank.js";
 import { SCREENS } from "./screens.js";
 
-const CATEGORY_CHIPS = ".MuiChip-root";
-
 declare global {
   interface Window {
     axe: typeof axe;
@@ -24,7 +22,7 @@ async function unreadablePairsOn(page: Page, screen: string) {
   await page.evaluate(axe.source);
   const { violations } = await page.evaluate(
     (context) => window.axe.run(context, { runOnly: ["color-contrast"], resultTypes: ["violations"] }),
-    { exclude: [["nextjs-portal"], [CATEGORY_CHIPS]] },
+    { exclude: [["nextjs-portal"]] },
   );
   return violations
     .flatMap(({ nodes }) => nodes)
