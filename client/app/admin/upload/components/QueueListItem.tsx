@@ -25,11 +25,11 @@ type QueueListItemProps = {
 };
 
 const STATUS_ICON: Record<RowStatus, React.ReactNode> = {
-  active: <EditIcon fontSize="small" sx={{ color: "var(--maincolor)" }} />,
-  saved: <CheckCircleIcon fontSize="small" sx={{ color: "var(--incomescolor)" }} />,
-  skipped: <CancelIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
-  pending: <RadioButtonUncheckedIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
-  alreadyUploaded: <DoneAllIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />,
+  active: <EditIcon fontSize="small" color="primary" />,
+  saved: <CheckCircleIcon fontSize="small" color="success" />,
+  skipped: <CancelIcon fontSize="small" color="secondary" />,
+  pending: <RadioButtonUncheckedIcon fontSize="small" color="secondary" />,
+  alreadyUploaded: <DoneAllIcon fontSize="small" color="secondary" />,
 };
 
 export default function QueueListItem({
@@ -55,6 +55,7 @@ export default function QueueListItem({
       onClick={() => onSelect(index)}
       selected={status === "active"}
       className={classes.item}
+      classes={{ focusVisible: classes.focused, selected: classes.selected }}
     >
       <Box className={classes.statusIcon}>{STATUS_ICON[status]}</Box>
       <Box className={classes.body}>

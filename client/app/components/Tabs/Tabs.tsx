@@ -9,11 +9,11 @@ const tabProps = (index: number) => {
 };
 
 const TabsContainer = function (props: TabsContainerProps) {
-  const { tabs, ...rest } = props;
+  const { tabs, tabClassName, ...rest } = props;
   return (
     <Tabs {...rest}>
       {tabs.map((tabLabel, index) => (
-        <Tab key={index} label={tabLabel} {...tabProps(index)} />
+        <Tab key={index} className={tabClassName} label={tabLabel} {...tabProps(index)} />
       ))}
     </Tabs>
   );
