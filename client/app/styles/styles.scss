@@ -3,11 +3,9 @@
 @layer reset, mui;
 
 @layer reset {
-  @include meta.load-css("tailwindcss/base");
+  @include meta.load-css("reset");
   @include meta.load-css("main");
 }
 
-@include meta.load-css("tailwindcss/components");
-@include meta.load-css("tailwindcss/utilities");
 @include meta.load-css("forms");
 @include meta.load-css("layout");

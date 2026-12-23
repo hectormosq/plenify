@@ -9,7 +9,7 @@
 
         &:not(:empty) {
             padding: 4px;
-            border-radius: var(--componentRadius);
+            border-radius: calc(var(--pl-shape-borderRadius) * 2);
             background-color: var(--pl-palette-background-paper);
         }
     }
