@@ -3,13 +3,8 @@ import { expect, Page } from "@playwright/test";
 const ACCOUNT = "invented-account";
 export const BANK_SOURCE = "invented-source";
 
-const at = (daysAgo: number) => {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() - daysAgo);
-  return date;
-};
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+const today = new Date();
+today.setHours(12, 0, 0, 0);
 
 const transaction = (description: string, amount: number, cells: Record<string, unknown> = {}) => ({
   accountId: ACCOUNT,
@@ -19,7 +14,7 @@ const transaction = (description: string, amount: number, cells: Record<string, 
   currency: "EUR",
   transactionType: "EXPENSE",
   sample: false,
-  date: at(0).getTime(),
+  date: today.getTime(),
   createdTs: 1,
   ...cells,
 });
@@ -28,7 +23,7 @@ const bankRecord = (description: string, amount: number, transactionId: string, 
   kind: "bank",
   source: BANK_SOURCE,
   entryReference: description,
-  bookingDate: isoDay(at(0)),
+  bookingDate: today.toISOString().slice(0, 10),
   amount: -amount,
   currency: "EUR",
   description,

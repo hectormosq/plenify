@@ -34,7 +34,6 @@ async function unreadablePairsShown(page: Page, screen: string) {
 }
 
 async function unreadablePairsOn(page: Page, screen: string) {
-  await page.mouse.move(0, 0);
   await page.goto(screen);
   await page.waitForLoadState("networkidle");
   return unreadablePairsShown(page, screen);

@@ -28,6 +28,8 @@ async function openEdit(page: Page) {
   await expect(page.getByRole("heading", { name: "Edit Transaction" })).toBeVisible();
 }
 
+const openCategoryOptions = (page: Page) => page.getByTestId("TagIcon").click();
+
 export const TRANSACTION_STATES: State[] = [
   { name: "list", open: openList },
   {
@@ -101,11 +103,10 @@ export const TRANSACTION_STATES: State[] = [
       await page.getByRole("option", { name: "New Account…" }).click();
       await page.getByPlaceholder("EUR").fill("5");
       await page.getByRole("button", { name: "expense" }).click();
-      await page.locator("#transactionType").scrollIntoViewIfNeeded();
-      await page.getByTestId("TagIcon").click();
+      await openCategoryOptions(page);
       await page.getByRole("option", { name: "Food" }).click();
       await page.keyboard.press("Escape");
-      await page.getByRole("textbox").nth(3).fill("Invented");
+      await page.locator('[name="description"]').fill("Invented");
       await page.getByRole("button", { name: "Submit" }).click();
       await expect(page.getByText("Name the new Account")).toBeVisible();
     },
@@ -122,7 +123,7 @@ export const TRANSACTION_STATES: State[] = [
     name: "add with the Category options open",
     open: async (page) => {
       await openAdd(page);
-      await page.getByTestId("TagIcon").click();
+      await openCategoryOptions(page);
       await expect(page.getByRole("option", { name: "Food" })).toBeVisible();
     },
   },

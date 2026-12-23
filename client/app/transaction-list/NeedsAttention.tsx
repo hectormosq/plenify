@@ -170,7 +170,7 @@ function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onD
         label="Account"
         value={accountId}
         onChange={(event) => setAccountId(event.target.value)}
-        className={classes.selectFilter}
+        className={classes.wideSelect}
       >
         {accounts.map((account) => (
           <MenuItem key={account.id} value={account.id}>
@@ -226,7 +226,7 @@ function Filters({
         label="Account"
         value={filter.account}
         onChange={(event) => onChange({ ...filter, account: event.target.value })}
-        className={classes.selectFilter}
+        className={classes.wideSelect}
         SelectProps={{ displayEmpty: true }}
         InputLabelProps={{ shrink: true }}
       >
@@ -243,7 +243,7 @@ function Filters({
         label="Problem"
         value={filter.problem}
         onChange={(event) => onChange({ ...filter, problem: event.target.value as AttentionProblem | "" })}
-        className={classes.selectFilter}
+        className={classes.wideSelect}
         SelectProps={{ displayEmpty: true }}
         InputLabelProps={{ shrink: true }}
       >
