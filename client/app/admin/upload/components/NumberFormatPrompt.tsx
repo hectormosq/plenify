@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Box, Button, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useAmountFormat } from "@/app/hooks/useDisplayFormat";
 import { NumberFormat, NumberFormatDetection, parseAmount } from "../model/numberFormat";
+import classes from "./NumberFormatPrompt.module.scss";
 
 const formatNames: Record<NumberFormat, string> = {
   decimalComma: "decimal comma (1.234,56)",
@@ -30,17 +31,13 @@ function ReadingChoice({
       exclusive
       value={value || null}
       onChange={(_, format: NumberFormat | null) => format && onChange(format)}
-      sx={{ mt: 1 }}
+      className={classes.readings}
     >
       {readings.map(({ format, label }) => (
         <ToggleButton
           key={format}
           value={format}
-          sx={{
-            fontSize: "1.1rem",
-            textTransform: "none",
-            px: 3,
-          }}
+          className={classes.reading}
         >
           {label}
         </ToggleButton>
@@ -62,7 +59,7 @@ export default function NumberFormatPrompt({ detection, value, onChange }: Props
         variant="outlined"
         action={
           !isChanging && (
-            <Button color="inherit" size="small" sx={{ textTransform: "none" }} onClick={() => setIsChanging(true)}>
+            <Button color="inherit" size="small" onClick={() => setIsChanging(true)}>
               Change
             </Button>
           )

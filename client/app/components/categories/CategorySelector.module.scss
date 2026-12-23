@@ -73,3 +73,23 @@
     border-radius: 3px;
     background-color: currentColor;
 } 
+
+.check {
+    width: 17px;
+    height: 17px;
+    margin: 0 5px 0 -2px;
+}
+
+.optionName {
+    flex-grow: 1;
+}
+
+.remove {
+    width: 18px;
+    height: 18px;
+    opacity: 0.6;
+}
+
+.unselected {
+    visibility: hidden;
+}

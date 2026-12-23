@@ -52,6 +52,9 @@
 }
 
 .footerBar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
   position: sticky;
   bottom: 0;
   background-color: var(--pl-palette-background-default);
@@ -61,4 +64,68 @@
 
 .notice {
   margin-bottom: 16px;
+}
+
+.review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.reviewHeader {
+  margin-bottom: 16px;
+}
+
+.reviewToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reviewAccount,
+.cardAccount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.discard {
+  color: var(--pl-palette-error-main);
+}
+
+.progressTitle {
+  margin-top: 12px;
+}
+
+.progress {
+  margin-top: 8px;
+}
+
+.footerDivider {
+  margin: 16px 0;
+}
+
+.dialogNote {
+  margin-top: 8px;
+}
+
+.rowDescription,
+.transactionType {
+  margin-bottom: 8px;
+}
+
+.rowCategories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.amountColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }

@@ -16,8 +16,8 @@ export default function Card({ title, icon, action, description, children, class
     <MuiCard className={[classes.card, className].filter(Boolean).join(" ")}>
       <MuiCardContent className={classes.content}>
         {(title || icon || action) && (
-            <Stack direction="row" alignItems="center" justifyContent="space-between" mb={description || children ? 2 : 0}>
-                <Stack direction="row" alignItems="center" spacing={2}>
+            <Stack direction="row" className={description || children ? `${classes.header} ${classes.followed}` : classes.header}>
+                <Stack direction="row" spacing={2} className={classes.heading}>
                     {icon}
                     {title && (
                         typeof title === 'string' ? 
@@ -30,7 +30,7 @@ export default function Card({ title, icon, action, description, children, class
         )}
 
         {description && (
-            <Box mb={children ? 2 : 0}>
+            <Box className={children ? classes.followed : undefined}>
                 {typeof description === 'string' ? (
                     <Typography variant="body2" color="text.secondary">
                         {description}

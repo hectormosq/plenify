@@ -1,5 +1,10 @@
 .page {
   max-width: 1000px;
+  padding: 24px;
+}
+
+.title {
+  margin-bottom: 16px;
 }
 
 .group {
@@ -46,4 +51,8 @@
   display: inline-block;
   margin-top: 8px;
   color: var(--pl-palette-primary-main);
+}
+
+.mergeWarning {
+  margin-top: 16px;
 }

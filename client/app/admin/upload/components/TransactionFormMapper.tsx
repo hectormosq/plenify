@@ -104,7 +104,7 @@ export default function TransactionFormMapper(
   }
 
   return (
-    <Box display="flex" gap={2} alignItems="flex-start" justifyContent="center" flexWrap="wrap" width="100%">
+    <Box className={classes.review}>
       <ReviewQueueSidebar
         rows={rowSummaries}
         rowStates={rowStates}
@@ -114,9 +114,9 @@ export default function TransactionFormMapper(
       />
 
       <Box className={classes.reviewContent}>
-        <Box sx={{ mb: 2 }}>
-          <Box display="flex" alignItems="center" justifyContent="space-between" gap={1}>
-            <Box display="flex" alignItems="center" gap={1}>
+        <Box className={classes.reviewHeader}>
+          <Box className={classes.reviewToolbar}>
+            <Box className={classes.reviewAccount}>
               <CreditCardIcon color="primary" />
               <Box>
                 <TextField
@@ -153,15 +153,15 @@ export default function TransactionFormMapper(
               onClose={() => setMenuAnchor(null)}
             >
               <MenuItem onClick={() => openDialog("finish")}>Finish import</MenuItem>
-              <MenuItem onClick={() => openDialog("discard")} sx={{ color: "error.main" }}>
+              <MenuItem onClick={() => openDialog("discard")} className={classes.discard}>
                 Discard import…
               </MenuItem>
             </Menu>
           </Box>
-          <Typography variant="h6" className={classes.sectionTitle} sx={{ mt: 1.5 }}>
+          <Typography variant="h6" className={`${classes.sectionTitle} ${classes.progressTitle}`}>
             {reviewedCount} of {totalRows} reviewed · {progress.toFixed(1)}%
           </Typography>
-          <LinearProgress variant="determinate" value={progress} sx={{ mt: 1 }} />
+          <LinearProgress variant="determinate" value={progress} className={classes.progress} />
           <Typography variant="caption" className={classes.mutedText}>
             Row {currentIndex + 1} of {totalRows}
           </Typography>
@@ -202,9 +202,9 @@ export default function TransactionFormMapper(
           </Notice>
         )}
 
-        <Divider sx={{ my: 2 }} />
+        <Divider className={classes.footerDivider} />
 
-        <Box display="flex" justifyContent="flex-end" gap={1} className={classes.footerBar}>
+        <Box className={classes.footerBar}>
           <Button onClick={goPrevious} disabled={currentIndex === 0}>
             Previous
           </Button>
@@ -236,7 +236,7 @@ export default function TransactionFormMapper(
                 : `All ${plural(totalRows, "transaction")} are reviewed.`}
             </DialogContentText>
             {isDirty && (
-              <DialogContentText sx={{ mt: 1 }}>
+              <DialogContentText className={classes.dialogNote}>
                 The open transaction has changes that are not saved yet.
               </DialogContentText>
             )}
@@ -262,7 +262,7 @@ export default function TransactionFormMapper(
             </DialogContentText>
             {createdCount > 0 && (
               <FormControlLabel
-                sx={{ mt: 1 }}
+                className={classes.dialogNote}
                 control={
                   <Checkbox
                     checked={removeCreated}
@@ -272,7 +272,7 @@ export default function TransactionFormMapper(
                 label={`Also remove the ${plural(createdCount, "transaction")} this import created`}
               />
             )}
-            <DialogContentText variant="body2" sx={{ mt: 1 }}>
+            <DialogContentText variant="body2" className={classes.dialogNote}>
               Transactions that existed before and were linked are never removed.
             </DialogContentText>
           </DialogContent>

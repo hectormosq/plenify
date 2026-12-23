@@ -62,7 +62,7 @@ function DeleteFilteredDialog({
 }) {
   return (
     <Dialog open onClose={onClose}>
-      <DialogTitle sx={{ color: "text.primary" }}>Delete {plural(count, "transaction")}?</DialogTitle>
+      <DialogTitle>Delete {plural(count, "transaction")}?</DialogTitle>
       <DialogContent>
         <DialogContentText>
           The {plural(count, "transaction")} shown for {group.name} will be deleted with their Categories. This

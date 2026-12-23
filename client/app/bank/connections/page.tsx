@@ -268,7 +268,7 @@ export default function BankConnectionsPage() {
             </div>
           </div>
         ))}
-        <p className={classes.subtext} style={{ marginTop: 8 }}>
+        <p className={`${classes.subtext} ${classes.connectionsNote}`}>
           Bank Transactions appear in the dashboard, the overview and the transaction list, and
           travel in the Drive backup. The connection itself stays on this device.
         </p>
@@ -279,7 +279,7 @@ export default function BankConnectionsPage() {
       <div className={classes.card}>
         <h2>Connect a bank</h2>
         {provider === DEMO_PROVIDER && (
-          <div className={classes.warning} style={{ marginBottom: 12 }}>
+          <div className={`${classes.warning} ${classes.demoNotice}`}>
             Demo banks: these banks are simulated and only produce Sample data, never real
             accounts.
           </div>
@@ -295,9 +295,9 @@ export default function BankConnectionsPage() {
           <TextField size="small" label="Find your bank" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
         {provider !== DEMO_PROVIDER && (
-          <details style={{ marginBottom: 12 }}>
+          <details className={classes.advanced}>
             <summary className={classes.subtext}>Advanced</summary>
-            <div className={classes.filters} style={{ marginTop: 8, marginBottom: 0 }}>
+            <div className={`${classes.filters} ${classes.advancedFilters}`}>
               <TextField
                 size="small"
                 type="number"

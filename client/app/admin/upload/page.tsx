@@ -227,10 +227,10 @@ export default function UploadPage() {
 
       {step === 0 && (
         <div className={classes.stepContainer}>
-          <Box display="flex" flexDirection="column" alignItems="center" gap={3} width="100%">
+          <Box className={classes.pickFile}>
             {drafts.length > 0 && (
-              <Box width="100%" maxWidth={480}>
-                <Typography variant="subtitle1" sx={{ mb: 1 }}>
+              <Box className={classes.drafts}>
+                <Typography variant="subtitle1" className={classes.draftsTitle}>
                   Resume an unfinished import
                 </Typography>
                 <List>
@@ -241,7 +241,7 @@ export default function UploadPage() {
                       <ListItem
                         key={draft.draftKey}
                         secondaryAction={
-                          <Box display="flex" gap={1}>
+                          <Box className={classes.actions}>
                             <Button size="small" variant="contained" onClick={() => resumeDraft(draft)}>
                               Resume
                             </Button>
@@ -285,21 +285,21 @@ export default function UploadPage() {
         </div>
       )}
       {step === 1 && !isParsingFile && !matchedDraft && _noDateCanBeRead() && (
-        <Box sx={{ textAlign: "center", mb: 1 }}>
+        <Box className={classes.problem}>
           <Typography variant="body2" color="error">
             No date can be read with this Date format: choose another before continuing.
           </Typography>
         </Box>
       )}
       {step === 1 && !isParsingFile && !matchedDraft && _missingColumnMapping() && (
-        <Box sx={{ textAlign: "center", mb: 1 }}>
+        <Box className={classes.problem}>
           <Typography variant="body2" color="error">
             Select a column for Date, Description, and Amount before continuing.
           </Typography>
         </Box>
       )}
       {step === 1 && !isParsingFile && !matchedDraft && firstUploadOfFile && (
-        <Box sx={{ display: "flex", justifyContent: "center", mb: 1 }}>
+        <Box className={classes.alreadyUploaded}>
           <Notice tone="warning">
             This file was already uploaded into this Account on {Formats.date(new Date(firstUploadOfFile.createdTs))}.
             Rows already uploaded won&apos;t be saved again.
@@ -309,18 +309,18 @@ export default function UploadPage() {
       {step === 1 && (
         <div className={classes.stepContainer}>
           {isParsingFile ? (
-            <Box display="flex" flexDirection="column" alignItems="center" gap={2} py={4}>
+            <Box className={classes.parsing}>
               <CircularProgress />
               <Typography variant="body2">Parsing file...</Typography>
             </Box>
           ) : matchedDraft ? (
-            <Box display="flex" flexDirection="column" alignItems="center" gap={2} maxWidth={480}>
-              <Typography variant="body1" textAlign="center">
+            <Box className={classes.matchedDraft}>
+              <Typography variant="body1" className={classes.matchedDraftText}>
                 This file matches an unfinished import: {matchedDraft.label} (
                 {Object.keys(matchedDraft.rowStates).length}/
                 {matchedDraft.rows.length - (matchedDraft.formValues.selectedRow as number)} reviewed).
               </Typography>
-              <Box display="flex" gap={1}>
+              <Box className={classes.actions}>
                 <Button variant="contained" onClick={() => resumeDraft(matchedDraft)}>
                   Resume
                 </Button>
@@ -329,8 +329,8 @@ export default function UploadPage() {
             </Box>
           ) : (
             maxLength ? (
-              <Box display="flex" flexDirection="column" gap={2} width="100%">
-                <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
+              <Box className={classes.parser}>
+                <Box className={classes.parserAccount}>
                   <Typography variant="subtitle1">Account</Typography>
                   {accountTarget && (
                     <AccountSelect

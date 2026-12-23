@@ -222,7 +222,7 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
             <Avatar
               src={session.user?.image || undefined}
               alt={session.user?.name || "User"}
-              sx={{ width: 64, height: 64 }}
+              className={classes.avatar}
             />
         }
         title={
@@ -252,7 +252,7 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
              />
         }
         description={
-            <Typography variant="body2" sx={{ mb: 1 }}>
+            <Typography variant="body2" className={classes.description}>
                 Backup your data to Google Drive to access it from other devices or restore it later.
                 <br/>
                 {lastSyncedDate && (
@@ -269,8 +269,8 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
               version would drop the data it does not know, so it does not push over it.
             </Notice>
           )}
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-          {successMsg && <Alert severity="success" sx={{ mb: 2 }}>{successMsg}</Alert>}
+          {error && <Alert severity="error" className={classes.notice}>{error}</Alert>}
+          {successMsg && <Alert severity="success" className={classes.notice}>{successMsg}</Alert>}
           
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} className={classes.actionStack}>
             <Button

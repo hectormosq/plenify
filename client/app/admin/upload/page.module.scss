@@ -12,3 +12,71 @@
   display: flex;
   justify-content: end;
 }
+
+.pickFile,
+.parsing,
+.matchedDraft,
+.parser {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pickFile,
+.parsing,
+.matchedDraft {
+  align-items: center;
+}
+
+.pickFile {
+  gap: 24px;
+  width: 100%;
+}
+
+.drafts {
+  width: 100%;
+  max-width: 480px;
+}
+
+.draftsTitle {
+  margin-bottom: 8px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.problem {
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.alreadyUploaded {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.parsing {
+  padding-block: 32px;
+}
+
+.matchedDraft {
+  max-width: 480px;
+}
+
+.matchedDraftText {
+  text-align: center;
+}
+
+.parser {
+  width: 100%;
+}
+
+.parserAccount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}

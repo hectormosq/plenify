@@ -129,26 +129,18 @@ export default function CategorySelector({
                 <li key={key} {...optionProps}>
                   <Box
                     component={DoneIcon}
-                    sx={{ width: 17, height: 17, mr: "5px", ml: "-2px" }}
-                    style={{
-                      visibility: selected ? "visible" : "hidden",
-                    }}
+                    className={selected ? classes.check : `${classes.check} ${classes.unselected}`}
                   />
                   <span
                     className={`${classes.swatch} ${swatch.className}`}
                     style={swatch.style}
                   />
-                  <Box
-                    sx={{ flexGrow: 1 }}
-                  >
+                  <Box className={classes.optionName}>
                     <span>{categories[option].name}</span>
                   </Box>
                   <Box
                     component={CloseIcon}
-                    sx={{ opacity: 0.6, width: 18, height: 18 }}
-                    style={{
-                      visibility: selected ? "visible" : "hidden",
-                    }}
+                    className={selected ? classes.remove : `${classes.remove} ${classes.unselected}`}
                   />
                 </li>
               );

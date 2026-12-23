@@ -43,7 +43,7 @@ export default function TransactionRowCard({
     >
       <CardContent>
         <div className={classes.cardHeader}>
-          <Box display="flex" alignItems="center" gap={1}>
+          <Box className={classes.cardAccount}>
             <Typography variant="body2" className={classes.mutedText}>
               {transaction?.accountId ? accountName(plenifyService, transaction.accountId) : ""}
             </Typography>
@@ -58,7 +58,7 @@ export default function TransactionRowCard({
         <Grid container spacing={1} alignItems="flex-start">
           {/* Col 1: Description & Notes */}
           <Grid size={{ xs: 8, md: 4 }}>
-            <Box sx={{ mb: 1 }}>
+            <Box className={classes.rowDescription}>
               <Typography className={classes.sectionTitle} variant="body1">
                 {transaction.description}
               </Typography>
@@ -86,7 +86,7 @@ export default function TransactionRowCard({
                 onChange={(tags) => onTagsChange?.(tags)}
               />
             ) : (
-              <Box display="flex" gap={0.5} flexWrap="wrap">
+              <Box className={classes.rowCategories}>
                 {transaction.tags && transaction.tags.length > 0 ? (
                   transaction.tags.map((tag) => <CategoryTag key={tag} id={tag} />)
                 ) : (
@@ -119,7 +119,7 @@ export default function TransactionRowCard({
           </Grid>
 
           {/* Col 4: Amount */}
-          <Grid size={{ xs: 6, md: 2 }} display="flex" flexDirection="column" alignItems="flex-end">
+          <Grid size={{ xs: 6, md: 2 }} className={classes.amountColumn}>
             <Chip
               label={transaction?.transactionType}
               color={
@@ -129,7 +129,7 @@ export default function TransactionRowCard({
               }
               size="small"
               variant="outlined"
-              sx={{ mb: 1 }}
+              className={classes.transactionType}
             />
             {transaction?.amount != null && !Number.isNaN(transaction.amount) ? (
               <Typography
