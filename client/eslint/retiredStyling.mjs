@@ -2,8 +2,8 @@ import { hasColorCode, hasColorName, hasLiteralColor } from "./literalColors.mjs
 import * as styleSheetParser from "./styleSheetParser.mjs";
 
 const MUI_CLASS = /\.Mui[A-Z-]/;
-const HOLDS_A_COLOR = /color|background|border|outline|shadow|fill|stroke/i;
-const TAKES_VALUES = /^(?:include|return|each|if|else|mixin|function|use|forward)$/;
+const HOLDS_A_COLOR = /color|background|border|outline|shadow|^(?:fill|stroke|filter)$|^--/i;
+const SASS_AT_RULE_WITH_VALUES = /^(?:include|return|each|if|else|mixin|function|use|forward)$/;
 const PASSES_ITS_VALUE_ON = new Set([
   "ArrayExpression",
   "ArrowFunctionExpression",
@@ -24,11 +24,17 @@ const textIn = (node) => {
   return typeof node.value === "string" ? node.value : "";
 };
 
-const nameOfWhatHolds = (node) => {
+const selectsMuiClass = (key) =>
+  MUI_CLASS.test(textIn(key)) ||
+  (key.type === "TemplateLiteral" && key.expressions.some(({ object }) => /Classes$/.test(object?.name)));
+
+const nameOfTarget = (node) => {
   let value = node;
   while (PASSES_ITS_VALUE_ON.has(value.parent.type)) value = value.parent;
   const holder = value.parent;
   if (holder.type === "Property" && holder.value === value) return holder.key.name ?? textIn(holder.key);
+  if (holder.type === "AssignmentPattern") return holder.left.name ?? "";
+  if (holder.type === "AssignmentExpression") return holder.left.property?.name ?? holder.left.name ?? "";
   if (holder.type === "JSXAttribute") return String(holder.name.name);
   if (holder.type === "VariableDeclarator") return holder.id.name ?? "";
   return "";
@@ -41,10 +47,10 @@ const startOf = ({ source: { start } }) => ({ line: start.line, column: start.co
 const inStyleSheet = (styleSheet, report) => ({
   Program() {
     styleSheet.walk((node) => {
-      const found = (messageId) => report({ loc: startOf(node) }, messageId);
-      if (node.type === "rule" && MUI_CLASS.test(node.selector)) found("muiClass");
-      if (node.type === "decl" && hasLiteralColor(node.value)) found("literalColor");
-      if (node.type === "atrule" && TAKES_VALUES.test(node.name) && hasLiteralColor(node.params)) found("literalColor");
+      const reportNode = (messageId) => report({ loc: startOf(node) }, messageId);
+      if (node.type === "rule" && MUI_CLASS.test(node.selector)) reportNode("muiClass");
+      if (node.type === "decl" && hasLiteralColor(node.value)) reportNode("literalColor");
+      if (node.type === "atrule" && SASS_AT_RULE_WITH_VALUES.test(node.name) && hasLiteralColor(node.params)) reportNode("literalColor");
     });
   },
 });
@@ -52,16 +58,16 @@ const inStyleSheet = (styleSheet, report) => ({
 const inScript = (report) => {
   const reportLiteralColor = (node) => {
     const text = textIn(node);
-    const holder = nameOfWhatHolds(node);
-    if (holder === "href") return;
-    if (hasColorCode(text) || (HOLDS_A_COLOR.test(holder) && hasColorName(text))) report({ node }, "literalColor");
+    const target = nameOfTarget(node);
+    if (target === "href") return;
+    if (hasColorCode(text) || (HOLDS_A_COLOR.test(target) && hasColorName(text))) report({ node }, "literalColor");
   };
   return {
     ImportDeclaration(node) {
       if (importsStyled(node)) report({ node }, "styled");
     },
     Property({ key }) {
-      if (MUI_CLASS.test(textIn(key))) report({ node: key }, "muiClass");
+      if (selectsMuiClass(key)) report({ node: key }, "muiClass");
     },
     Literal: reportLiteralColor,
     TemplateLiteral: reportLiteralColor,

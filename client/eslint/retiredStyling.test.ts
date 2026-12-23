@@ -36,6 +36,7 @@ describe("MUI's internal classes", () => {
     ["a CSS module", "app/a.module.css", ":global(.MuiCard-root) { margin: 0; }"],
     ["a selector in sx", "app/a.js", 'const sx = { "& .MuiTab-root": { minWidth: 0 } };'],
     ["a computed selector", "app/a.js", "const sx = { [`&.Mui-selected`]: { minWidth: 0 } };"],
+    ["MUI's class constants", "app/a.js", "const sx = { [`& .${tabClasses.root}`]: { minWidth: 0 } };"],
   ])("rejects an override through %s", (_, filename, code) => {
     expect(lint(filename, code)).toEqual([MUI_CLASS]);
   });
@@ -81,6 +82,10 @@ describe("literal colors", () => {
     ["a name in a style", 'const sx = { color: "white" };'],
     ["a name in a conditional style", 'const sx = { borderColor: failed ? "red" : undefined };'],
     ["a name in a computed style", "const row = { backgroundColor: `color-mix(in srgb, var(--pl-card), white ${depth}%)` };"],
+    ["a name in a CSS variable", 'const style = { "--accent": "red" };'],
+    ["a name in a filter", 'const sx = { filter: "drop-shadow(0 0 2px black)" };'],
+    ["a name as a default", 'const Icon = ({ color = "red" }) => color;'],
+    ["a name assigned to an element", 'icon.style.color = "red";'],
     ["a name in a prop", 'const icon = <Icon color="white" />;'],
     ["a name in a prop expression", 'const icon = <Icon stroke={"black"} />;'],
   ])("rejects %s in TypeScript", (_, code) => {
@@ -92,7 +97,9 @@ describe("literal colors", () => {
     ["a color computed at run time", "const sx = { color: `rgba(${red}, ${green}, ${blue}, 1)` };"],
     ["a name that is not a color", 'const category = { keywords: "orange", name: "red" };'],
     ["a fragment in a link", 'const link = <a href="#add">Add</a>;'],
-    ["an issue number", 'const text = "See #1234567";'],
+    ["a fragment in a path", 'router.push("/transactions#add");'],
+    ["a reference to an SVG gradient", 'const icon = <path fill="url(#fade)" />;'],
+    ["a prop whose name contains fill", 'const user = <User profile="Orange" />;'],
   ])("accepts %s in TypeScript", (_, code) => {
     expect(lint("app/a.jsx", code)).toEqual([]);
   });

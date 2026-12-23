@@ -37,7 +37,7 @@ Each fact lives in one place, so nothing restates what can go stale:
 
 When you remove every comment from a file listed in `client/eslint.comments-baseline.mjs`, remove it from that list.
 
-ESLint `plenify-styling/no-retired-styling` rejects the styling methods ADR 0005 (client) retires, in TypeScript and style sheets. When you migrate a file listed in `client/eslint.styling-baseline.mjs`, remove it from that list; lint fails if a clean or deleted file stays on it.
+ESLint `plenify-styling/no-retired-styling` rejects `styled()`, overrides of MUI's internal classes and literal colors outside the theme, in TypeScript and style sheets; the reasons are in ADR 0005 (client). When you migrate a file listed in `client/eslint.styling-baseline.mjs`, remove it from that list; lint fails if a clean or deleted file stays on it.
 
 ## Generated artifacts
 
