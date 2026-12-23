@@ -1,0 +1,138 @@
+import { expect, Page } from "@playwright/test";
+import { BANK_SOURCE } from "./inventedData.js";
+
+interface State {
+  name: string;
+  open: (page: Page) => Promise<void>;
+}
+
+async function visit(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+}
+
+const needingAttention = (page: Page) => page.getByRole("region", { name: "Transactions needing attention" });
+
+async function openList(page: Page) {
+  await visit(page, "/transaction-list");
+  await expect(needingAttention(page)).toBeVisible();
+}
+
+async function openAdd(page: Page) {
+  await visit(page, "/admin/add");
+  await expect(page.getByRole("heading", { name: "Add New Transaction" })).toBeVisible();
+}
+
+async function openEdit(page: Page) {
+  await visit(page, "/admin/add/rent");
+  await expect(page.getByRole("heading", { name: "Edit Transaction" })).toBeVisible();
+}
+
+export const TRANSACTION_STATES: State[] = [
+  { name: "list", open: openList },
+  {
+    name: "list with a focused search",
+    open: async (page) => {
+      await openList(page);
+      await page.getByLabel("Search descriptions").first().fill("invented");
+    },
+  },
+  {
+    name: "needing attention with a selection and a stored record",
+    open: async (page) => {
+      await openList(page);
+      await needingAttention(page).getByRole("checkbox", { name: "Select Invented undated" }).check();
+      await needingAttention(page).getByRole("button", { name: "Stored record" }).first().click();
+      await needingAttention(page).getByRole("textbox", { name: "Date" }).fill("2026-01-15");
+    },
+  },
+  {
+    name: "needing attention filter options",
+    open: async (page) => {
+      await openList(page);
+      await needingAttention(page).getByRole("combobox", { name: "Problem" }).click();
+      await expect(page.getByRole("listbox")).toBeVisible();
+    },
+  },
+  {
+    name: "delete selected dialog",
+    open: async (page) => {
+      await openList(page);
+      await needingAttention(page).getByRole("checkbox", { name: /^Select all/ }).check();
+      await needingAttention(page).getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  {
+    name: "matches to review",
+    open: async (page) => {
+      await visit(page, "/transaction-list?filter=matches-to-review");
+      await expect(page.getByRole("region", { name: "Kept as different movements" })).toBeVisible();
+    },
+  },
+  {
+    name: "one match decision above the list",
+    open: async (page) => {
+      await visit(page, "/transaction-list?match=rent");
+      await expect(page.getByRole("region", { name: "Match decision: Invented rent" })).toBeVisible();
+    },
+  },
+  {
+    name: "skipped records",
+    open: async (page) => {
+      await visit(page, `/sources/skipped?source=${BANK_SOURCE}`);
+      await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
+    },
+  },
+  { name: "add", open: openAdd },
+  {
+    name: "add with validation errors",
+    open: async (page) => {
+      await openAdd(page);
+      await page.getByRole("button", { name: "Submit" }).click();
+      await expect(page.getByText("Field is Required").first()).toBeVisible();
+    },
+  },
+  {
+    name: "add with an unnamed new Account",
+    open: async (page) => {
+      await openAdd(page);
+      await page.getByRole("combobox", { name: "Account" }).click();
+      await page.getByRole("option", { name: "New Account…" }).click();
+      await page.getByPlaceholder("EUR").fill("5");
+      await page.getByRole("button", { name: "expense" }).click();
+      await page.locator("#transactionType").scrollIntoViewIfNeeded();
+      await page.getByTestId("TagIcon").click();
+      await page.getByRole("option", { name: "Food" }).click();
+      await page.keyboard.press("Escape");
+      await page.getByRole("textbox").nth(3).fill("Invented");
+      await page.getByRole("button", { name: "Submit" }).click();
+      await expect(page.getByText("Name the new Account")).toBeVisible();
+    },
+  },
+  {
+    name: "add with the date picker open",
+    open: async (page) => {
+      await openAdd(page);
+      await page.getByRole("button", { name: /^Choose date/ }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  {
+    name: "add with the Category options open",
+    open: async (page) => {
+      await openAdd(page);
+      await page.getByTestId("TagIcon").click();
+      await expect(page.getByRole("option", { name: "Food" })).toBeVisible();
+    },
+  },
+  { name: "edit", open: openEdit },
+  {
+    name: "edit delete dialog",
+    open: async (page) => {
+      await openEdit(page);
+      await page.getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+];

@@ -2,7 +2,9 @@ import { expect, Page, test } from "@playwright/test";
 import axe from "axe-core";
 import knownPairs from "./contrast-baseline.json" with { type: "json" };
 import { connectDemoBank } from "./demoBank.js";
+import { restoreInventedData } from "./inventedData.js";
 import { SCREENS } from "./screens.js";
+import { TRANSACTION_STATES } from "./transactionStates.js";
 
 declare global {
   interface Window {
@@ -15,10 +17,9 @@ interface ContrastData {
   bgColor: string;
 }
 
-async function unreadablePairsOn(page: Page, screen: string) {
+async function unreadablePairsShown(page: Page, screen: string) {
   await page.mouse.move(0, 0);
-  await page.goto(screen);
-  await page.waitForLoadState("networkidle");
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   await page.evaluate(axe.source);
   const { violations } = await page.evaluate(
     (context) => window.axe.run(context, { runOnly: ["color-contrast"], resultTypes: ["violations"] }),
@@ -30,6 +31,13 @@ async function unreadablePairsOn(page: Page, screen: string) {
       const { fgColor, bgColor } = node.any[0].data as ContrastData;
       return { pair: `${screen} ${fgColor} on ${bgColor}`, element: node.html.slice(0, 160) };
     });
+}
+
+async function unreadablePairsOn(page: Page, screen: string) {
+  await page.mouse.move(0, 0);
+  await page.goto(screen);
+  await page.waitForLoadState("networkidle");
+  return unreadablePairsShown(page, screen);
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -47,6 +55,16 @@ for (const colorScheme of ["light", "dark"] as const) {
       expect(added, "text too close to its background").toEqual([]);
       const fixed = known.filter((pair) => !found.has(pair));
       expect(fixed, "readable now: remove them from contrast-baseline.json").toEqual([]);
+    });
+
+    test("the Transaction screens read with data in them", async ({ page }) => {
+      await restoreInventedData(page);
+      const unreadable: string[] = [];
+      for (const { name, open } of TRANSACTION_STATES) {
+        await open(page);
+        for (const { pair, element } of await unreadablePairsShown(page, name)) unreadable.push(`${pair}: ${element}`);
+      }
+      expect(unreadable, "text too close to its background").toEqual([]);
     });
   });
 }
