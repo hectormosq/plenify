@@ -1,4 +1,4 @@
-import { expect, Page } from "@playwright/test";
+import { expect, Locator, Page } from "@playwright/test";
 
 const ACCOUNT = "invented-account";
 export const BANK_SOURCE = "invented-source";
@@ -86,8 +86,31 @@ const tables = {
   },
 };
 
-export async function restoreInventedData(page: Page) {
-  const backup = JSON.stringify([tables, { dataVersion: 4 }]);
+const unassigned = (description: string, amount: number, cells: Record<string, unknown> = {}) => ({
+  ...transaction(description, amount, cells),
+  accountId: undefined,
+  account: "Old wallet",
+});
+
+const tablesWithoutAccounts = {
+  categories: tables.categories,
+  transactionCategories: {},
+  accounts: tables.accounts,
+  transactions: {
+    groceries: unassigned("Invented groceries", 24.5),
+    refund: unassigned("Invented refund", 80, { transactionType: "INCOME" }),
+    undated: { ...unassigned("Invented undated", 5), date: undefined },
+  },
+};
+
+export const restoreInventedData = (page: Page) =>
+  restore(page, tables, page.getByText("Invented salary"));
+
+export const restoreTransactionsWithoutAccount = (page: Page) =>
+  restore(page, tablesWithoutAccounts, page.getByRole("link", { name: "Set up your Accounts" }));
+
+async function restore(page: Page, restoredTables: object, shownOnceRestored: Locator) {
+  const backup = JSON.stringify([restoredTables, { dataVersion: 4 }]);
   page.once("dialog", (dialog) => dialog.accept());
   await page.goto("/dashboard");
   await page.waitForLoadState("networkidle");
@@ -98,5 +121,5 @@ export async function restoreInventedData(page: Page) {
   const restored = page.waitForEvent("load");
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await restored;
-  await expect(page.getByText("Invented salary")).toBeVisible();
+  await expect(shownOnceRestored).toBeVisible();
 }

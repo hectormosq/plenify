@@ -6,7 +6,7 @@
 
 .muted {
   font-size: 13px;
-  opacity: 0.7;
+  color: var(--pl-palette-text-secondary);
   margin-bottom: 8px;
 }
 
@@ -18,7 +18,7 @@
 }
 
 .list {
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--pl-palette-divider);
   overflow-y: auto;
   max-height: 75vh;
 }
@@ -36,13 +36,13 @@
   cursor: pointer;
 
   &:hover {
-    background: var(--componentBackground);
-    color: var(--foreground);
+    background: var(--pl-palette-background-paper);
+    color: var(--pl-palette-text-primary);
   }
 }
 
 .itemSelected {
-  border-left-color: var(--maincolor);
+  border-left-color: var(--pl-palette-primary-main);
   font-weight: 600;
 }
 
@@ -58,7 +58,7 @@
 }
 
 .warning {
-  color: var(--warningColor);
+  color: var(--pl-palette-warning-main);
 }
 
 .detail {
@@ -102,7 +102,7 @@
 
   td {
     padding: 4px 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--pl-palette-divider);
   }
 }
 
@@ -112,13 +112,13 @@
 }
 
 .income {
-  color: var(--incomescolor);
+  color: var(--pl-palette-income-main);
   text-align: right;
   white-space: nowrap;
 }
 
 .expense {
-  color: var(--expensescolor);
+  color: var(--pl-palette-expense-main);
   text-align: right;
   white-space: nowrap;
 }
