@@ -31,6 +31,8 @@ The repair changes what is wrong: the code, or a test that asserts the wrong thi
 
 `npm run check` passes, and `npm run e2e` when that job failed or the repair touches the client. Commit, then `git push origin HEAD:<branch>`. If the push is rejected, fetch, merge the branch and verify again.
 
+When you are told that the cause is on `main`, deliver instead a `fix/<issue>-<short-name>` branch from `origin/main` and its own pull request.
+
 ## Report
 
 - The cause, and the evidence for it.

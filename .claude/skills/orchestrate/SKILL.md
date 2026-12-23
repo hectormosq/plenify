@@ -13,11 +13,11 @@ The owner typing `/orchestrate` is the go-ahead to merge what passes the **merge
 
 Read the issue and its comments (`docs/agents/issue-tracker.md`), its sub-issues in order and the `blocked_by` of each. An issue without sub-issues is a queue of one.
 
-The queue is every open sub-issue labelled `ready-for-agent`. Show it to the owner as a table with order, blockers and what is left out and why, then start without waiting.
+The queue is every open sub-issue labelled `ready-for-agent` that nobody has claimed: no assignee, no open pull request, no pushed branch with its number. Other sessions work in this repository at the same time. Show it to the owner as a table with order, blockers and what is left out and why, then start without waiting.
 
 ## 2. Dispatch one implementer
 
-Take the first issue in the queue whose blockers are all closed and start the `issue-implementer` agent in the background. Its own file holds the fixed rules, so the prompt carries only what it cannot know:
+Take the first issue in the queue whose blockers are all closed, check again that it is unclaimed, **claim** it with `gh issue edit <n> --add-assignee @me`, and start the `issue-implementer` agent in the background. Its own file holds the fixed rules, so the prompt carries only what it cannot know:
 
 - the issue number and title;
 - the pull request in flight, if any, and which files it shares with this issue;
@@ -49,7 +49,7 @@ Passed: `gh pr merge <pr> --merge --match-head-commit <sha>`, confirm that the p
 
 Stopped only by the fifth: tell the owner what changes and why it needs them, ask whether to merge, and go on with issues that don't depend on it.
 
-A failed check: read the log (`gh run view <run> --log-failed`) and find which step failed and why. If the runner failed and not the code (network, a service down), rerun it once with `gh run rerun <run> --failed`. Otherwise start the `ci-fixer` agent with the pull request, the run and your diagnosis, once no implementer is using the shared ports. Then judge its commit as in step 3. After two repairs that leave CI red, stop and ask the owner.
+A failed check: read the log (`gh run view <run> --log-failed`) and find which step failed and why. If the runner failed and not the code (network, a service down), rerun it once with `gh run rerun <run> --failed`. Otherwise start the `ci-fixer` agent with the pull request, the run and your diagnosis, once no implementer is using the shared ports. When the cause is already on `main` and not in the pull request, look for the issue that covers it, claim it or open one, and have the repair delivered in a pull request of its own; the red one waits for it and then merges `main`. Then judge its commit as in step 3. After two repairs that leave CI red, stop and ask the owner.
 
 ## 5. Report as you go
 

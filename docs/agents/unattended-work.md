@@ -6,6 +6,7 @@ Rules for an agent that builds here with nobody to ask: `issue-implementer` and 
 
 - Take the choice that the issue, its parent and the ADRs support, and name it in the report. When they contradict each other or a criterion can't be met, do the rest and report that one as not met.
 - Stay in the scope. Report other problems instead of fixing them.
+- Another session may do your work first. Before you build and again before you push, `git fetch origin` and check that the issue is open and that `main` does not already hold the change. If it does, stop and report what yours adds.
 - Merging, closing issues and force-pushing belong to the orchestrator or the owner.
 
 ## Your worktree
