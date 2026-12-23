@@ -1,8 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, Page, test } from "@playwright/test";
-
-const PAGE = { light: "rgb(243, 244, 246)", dark: "rgb(10, 10, 10)" };
-const MOBILE = { width: 390, height: 800 };
+import { MOBILE, PAGE } from "./appearance.js";
+import { connectDemoBank } from "./demoBank.js";
 
 type Choice = "System" | "Light" | "Dark";
 
@@ -103,7 +102,12 @@ test("a downloaded Backup is the same whatever the Color scheme, and restoring i
     await page.getByRole("menuitem", { name: "Backup / Download DB" }).click();
     return readFile(await (await download).path(), "utf8");
   };
-  page.on("dialog", (dialog) => dialog.accept());
+  const messages: string[] = [];
+  page.on("dialog", (dialog) => {
+    messages.push(dialog.message());
+    return dialog.accept();
+  });
+  await connectDemoBank(page);
   await page.goto("/dashboard");
   await page.waitForLoadState("networkidle");
   const withSystem = await downloadBackup();
@@ -116,9 +120,9 @@ test("a downloaded Backup is the same whatever the Color scheme, and restoring i
   const fileChooser = page.waitForEvent("filechooser");
   await page.getByRole("menuitem", { name: "Import / Restore DB" }).click();
   await (await fileChooser).setFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(withDark) });
-  const reloaded = page.waitForEvent("load");
-  await page.getByRole("button", { name: /^Restore/ }).click();
-  await reloaded;
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect.poll(() => messages).toEqual(["Database restored successfully!"]);
+  await expect(page.getByRole("dialog")).toBeHidden();
   await page.emulateMedia({ colorScheme: "dark" });
   await expectPageIn(page, "light");
 });

@@ -1,5 +1,4 @@
 :root {
-  color-scheme: light;
   --fontFamily: Arial, Helvetica, sans-serif;
   --background: var(--pl-palette-background-default);
   --foreground: var(--pl-palette-text-primary);
@@ -21,10 +20,6 @@
   --highlightColor: var(--pl-palette-error-main);
   --componentBackground: var(--pl-palette-background-paper);
   --componentForeground: var(--pl-palette-text-primary);
-}
-
-:root[data-color-scheme="dark"] {
-  color-scheme: dark;
 }
 
 body {

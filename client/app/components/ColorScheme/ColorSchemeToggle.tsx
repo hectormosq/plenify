@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useColorScheme } from "@mui/material/styles";
+import CheckIcon from "@mui/icons-material/Check";
 import { colorSchemeOptions } from "./colorSchemeOptions";
 import classes from "./ColorScheme.module.scss";
 
@@ -15,7 +16,8 @@ export default function ColorSchemeToggle() {
       </span>
       <ToggleButtonGroup exclusive fullWidth size="small" value={picked ?? null} aria-labelledby={titleId}>
         {colorSchemeOptions.map(({ mode, label }) => (
-          <ToggleButton key={mode} value={mode} className={classes.toggleOption} onClick={() => setMode(mode)}>
+          <ToggleButton key={mode} value={mode} onClick={() => setMode(mode)}>
+            {mode === picked && <CheckIcon fontSize="inherit" className={classes.toggleCheck} />}
             {label}
           </ToggleButton>
         ))}
