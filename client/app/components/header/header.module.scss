@@ -85,6 +85,7 @@
 }
 
 .drawerContainer {
+  flex-shrink: 0;
   min-height: 100%;
   border: 1px solid var(--pl-palette-divider);
   min-width: 14rem;
