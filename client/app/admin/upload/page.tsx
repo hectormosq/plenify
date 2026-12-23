@@ -11,6 +11,7 @@ import {
   ListItemText,
   Step,
   StepLabel,
+  Stepper,
   Typography,
 } from "@mui/material";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
@@ -26,7 +27,6 @@ import {
   listDrafts,
   loadDraft,
 } from "./model/uploadDraft";
-import { StyledStepper } from "@/app/components/Stepper/StyledStepper";
 import TransactionFormMapper from "./components/TransactionFormMapper";
 import Loader from "@/app/components/loader";
 import { isCompleteTarget } from "@/app/components/accounts/AccountPicker";
@@ -201,13 +201,13 @@ export default function UploadPage() {
   return (
     <div>
       <div className={classes.stepper}>
-        <StyledStepper activeStep={step} alternativeLabel>
+        <Stepper activeStep={step} alternativeLabel>
           {steps.map((step) => (
             <Step key={step.title}>
               <StepLabel>{step.title}</StepLabel>
             </Step>
           ))}
-        </StyledStepper>
+        </Stepper>
       </div>
 
       {step !== 2 && (

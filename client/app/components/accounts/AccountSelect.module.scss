@@ -35,11 +35,11 @@
 
 .hint {
   font-size: 0.875rem;
-  color: var(--foreground);
+  color: var(--pl-palette-text-primary);
   opacity: 0.7;
 }
 
 .error {
   font-size: 0.875rem;
-  color: var(--errorColor);
+  color: var(--pl-palette-error-main);
 }

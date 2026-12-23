@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Button from "@app/components/buttons/Button";
+import { Button } from "@mui/material";
 import Amount from "@app/components/amount/Amount";
 import CategoryTag from "@app/components/categories/CategoryTag";
 import { plenifyService } from "@app/services";

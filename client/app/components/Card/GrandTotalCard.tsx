@@ -8,9 +8,7 @@ export default function GrandTotalCard({
 }) {
   return (
     <div className={classes.card}>
-      <div className={classes.cardHeader}>
-        <p>{title}</p>
-      </div>
+      <p>{title}</p>
       <h2 className={classes.cardDescription}>{description}</h2>
     </div>
   );

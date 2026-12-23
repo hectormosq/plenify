@@ -4,8 +4,13 @@
   padding: 0.5rem 1rem;
   border-radius: 4px;
   border: 1px solid var(--pl-palette-field-border);
-  background: var(--inputBackground);
+  background: var(--pl-palette-background-paper);
   font-size: 1.25rem;
   font-family: "Montserrat", sans-serif;
-  color: var(--inputText);
+  color: var(--pl-palette-text-primary);
+
+  &::placeholder {
+    color: var(--pl-palette-text-secondary);
+    opacity: 1;
+  }
 }

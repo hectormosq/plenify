@@ -4,6 +4,7 @@ import { useSession, signIn, signOut } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import {
   Box,
+  Button,
   Typography,
   Avatar,
   Stack,
@@ -20,7 +21,6 @@ import dayjs from "dayjs";
 
 import classes from "./profile.module.scss";
 import Card from "../components/Card/Card";
-import Button from "../components/buttons/Button";
 import BankConnectionsCard from "./BankConnectionsCard";
 
 import { DownloadedBackup, driveBackupDataVersion, driveService, SyncStatus } from "../services/driveService";

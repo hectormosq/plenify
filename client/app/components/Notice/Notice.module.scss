@@ -1,22 +1,22 @@
 .notice {
   padding: 10px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pl-palette-divider);
   border-left-width: 4px;
-  border-radius: var(--componentRadius);
-  color: var(--foreground);
+  border-radius: 8px;
+  color: var(--pl-palette-text-primary);
   background: transparent;
   font-size: 14px;
   line-height: 1.4;
 }
 
 .error {
-  border-color: var(--errorColor);
+  border-color: var(--pl-palette-error-main);
 }
 
 .warning {
-  border-color: var(--warningColor);
+  border-color: var(--pl-palette-warning-main);
 }
 
 .info {
-  border-color: var(--infoColor);
+  border-color: var(--pl-palette-info-main);
 }

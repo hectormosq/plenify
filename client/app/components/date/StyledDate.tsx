@@ -1,7 +1,5 @@
-import { styled } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs from "dayjs";
-
 
 export default function StyledDate({
   value: date,
@@ -11,21 +9,12 @@ export default function StyledDate({
   onChange: (date: Date | undefined) => void;
 }) {
   return (
-    <StyledDateLocal
-      className="datePicker"
+    <DatePicker
       value={dayjs(date)}
       onChange={(e) => {
         onChangeDate(e?.toDate());
       }}
+      slotProps={{ textField: { fullWidth: true } }}
     />
   );
 }
-
-const StyledDateLocal = styled(DatePicker)(() => ({
-  [`&.MuiFormControl-root`]: {
-    width: "100%",
-  },
-  [`.MuiSvgIcon-root`]: {
-    color: "var(--inputLabel)",
-  },
-}));

@@ -1,13 +1,9 @@
 .card {
-    padding: 20px;
-    background-color: var(--componentBackground);
-    border-radius: var(--componentRadius);
+  padding: 20px;
+  border-radius: 8px;
+  background-color: var(--pl-palette-background-paper);
 }
-.cardHeader {
-    
-}
+
 .cardDescription {
-
-        margin-bottom: 0;
-
+  margin-bottom: 0;
 }

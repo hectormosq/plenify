@@ -15,6 +15,13 @@ declare module "@mui/material/styles" {
   }
 }
 
+declare module "@mui/material/ToggleButton" {
+  interface ToggleButtonPropsColorOverrides {
+    income: true;
+    expense: true;
+  }
+}
+
 export const COLOR_SCHEME_ATTRIBUTE = "data-color-scheme";
 
 const WCAG_AA_TEXT = 4.5;
@@ -56,6 +63,9 @@ const dark: typeof light = {
 
 const DARK_HOVER_THAT_KEEPS_EXPENSES_READABLE = "rgba(255, 255, 255, 0.06)";
 
+const CARD_SHADOW = "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)";
+const opacity = { inputPlaceholder: 1 };
+
 const paletteOf = (roles: typeof light) => ({
   contrastThreshold: WCAG_AA_TEXT,
   background: { default: roles.page, paper: roles.card },
@@ -75,8 +85,9 @@ const paletteOf = (roles: typeof light) => ({
 const theme = createTheme({
   cssVariables: { cssVarPrefix: "pl", colorSchemeSelector: COLOR_SCHEME_ATTRIBUTE },
   colorSchemes: {
-    light: { palette: paletteOf(light) },
+    light: { palette: paletteOf(light), opacity },
     dark: {
+      opacity,
       palette: {
         ...paletteOf(dark),
         tonalOffset: HOVER_THAT_KEEPS_DARK_TEXT_READABLE,
@@ -86,12 +97,54 @@ const theme = createTheme({
   },
   components: {
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          borderRadius: 8,
+          variants: [{ props: ({ variant }) => variant !== "outlined", style: { boxShadow: CARD_SHADOW } }],
+        },
+      },
+    },
+    MuiButton: { styleOverrides: { root: { textTransform: "none" } } },
     MuiToggleButton: {
       styleOverrides: {
         root: ({ theme }) => ({
           color: theme.vars!.palette.text.primary,
           borderColor: theme.vars!.palette.field.border,
+          variants: (["income", "expense"] as const).map((color) => ({
+            props: { color },
+            style: {
+              borderColor: theme.vars!.palette[color].main,
+              "&.Mui-selected, &.Mui-selected:hover": {
+                backgroundColor: theme.vars!.palette[color].main,
+                color: theme.vars!.palette[color].contrastText,
+              },
+            },
+          })),
         }),
+      },
+    },
+    MuiTabs: {
+      styleOverrides: {
+        indicator: ({ theme }) => ({ backgroundColor: theme.vars!.palette.primary.light }),
+      },
+    },
+    MuiTab: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          color: theme.vars!.palette.text.primary,
+          "&.Mui-selected": { color: theme.vars!.palette.primary.light },
+        }),
+      },
+    },
+    MuiStepLabel: {
+      styleOverrides: {
+        label: ({ theme }) => ({ "&.Mui-completed": { color: theme.vars!.palette.primary.main } }),
+      },
+    },
+    MuiInputBase: {
+      styleOverrides: {
+        input: ({ theme }) => ({ "&::placeholder": { color: theme.vars!.palette.text.secondary } }),
       },
     },
     MuiOutlinedInput: {

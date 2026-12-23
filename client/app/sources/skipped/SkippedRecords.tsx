@@ -2,7 +2,7 @@
 
 import { ReactNode, useState } from "react";
 import Link from "next/link";
-import Button from "@app/components/buttons/Button";
+import { Button } from "@mui/material";
 import Amount from "@app/components/amount/Amount";
 import { plenifyService } from "@app/services";
 import { RestoredRecord, restoreRecord, skippedRecordsOf, sourceNameOf } from "@app/services/skippedRecords";
