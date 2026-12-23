@@ -84,6 +84,10 @@ _Avoid_: Date type (that is how the app stores a date)
 How the app shows an amount: its separators and number of decimals, taken from the user's language and region unless the user chooses another. Every amount on screen goes through it.
 _Avoid_: Number format (that is how a file writes amounts), locale
 
+**Color scheme**:
+Whether the app is shown in light or dark colors: System, which follows the browser, Light or Dark. Each device keeps its own.
+_Avoid_: Theme, dark mode, appearance
+
 **Bank connection**:
 The user's permission, given at their bank, for Plenify to read the accounts they chose there; it lasts a limited time and then needs renewing, and is held only on the device that made it.
 _Avoid_: Link, integration, consent (in user-facing language)
