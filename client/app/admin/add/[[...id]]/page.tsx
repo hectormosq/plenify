@@ -367,15 +367,15 @@ export default function AdminPage() {
                 </div>
               </div>
               <div className={classes.actions}>
-                <button className="button" type="submit">
+                <Button className={classes.submit} type="submit" variant="contained">
                   Submit
-                </button>
+                </Button>
               </div>
               <Button
                 onClick={generateFake}
                 disabled={accountTarget?.action !== "addTo"}
                 color="secondary"
-                style={{ marginTop: "1rem" }}
+                className={classes.generateFake}
               >
                 Generate Fake
               </Button>

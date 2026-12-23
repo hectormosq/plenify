@@ -18,9 +18,9 @@
   grid-template-columns: 7rem 1fr auto auto;
   align-items: center;
   gap: 1rem;
-  padding: var(--componentPadding);
-  border: 1px solid var(--border);
-  border-radius: var(--componentRadius);
+  padding: 10px;
+  border: 1px solid var(--pl-palette-divider);
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
 }
 
 .description {
@@ -39,7 +39,18 @@
 
 .outcome {
   margin: 0;
-  padding: var(--componentPadding);
-  border: 1px solid var(--border);
-  border-radius: var(--componentRadius);
+  padding: 10px;
+  border: 1px solid var(--pl-palette-divider);
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
+}
+
+@media only screen and (max-width: 768px) {
+  .record {
+    grid-template-columns: 1fr auto;
+  }
+
+  .date,
+  .description {
+    grid-column: 1 / -1;
+  }
 }

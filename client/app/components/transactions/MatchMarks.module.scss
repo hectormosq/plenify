@@ -6,7 +6,7 @@
 
 .mark {
   border: 1px solid currentColor;
-  border-radius: var(--buttonRadius);
+  border-radius: var(--pl-shape-borderRadius);
   padding: 0 0.4rem;
   font-size: 0.75rem;
   line-height: 1.4rem;
@@ -16,13 +16,13 @@
 }
 
 .possibleMatch {
-  color: color-mix(in srgb, var(--warningColor) 55%, var(--foreground));
+  color: color-mix(in srgb, var(--pl-palette-warning-main) 55%, var(--pl-palette-text-primary));
 }
 
 .matchedAutomatically {
-  color: color-mix(in srgb, var(--infoColor) 70%, var(--foreground));
+  color: color-mix(in srgb, var(--pl-palette-info-main) 70%, var(--pl-palette-text-primary));
 }
 
 .possibleGapOrDuplicate {
-  color: color-mix(in srgb, var(--errorColor) 60%, var(--foreground));
+  color: color-mix(in srgb, var(--pl-palette-error-main) 60%, var(--pl-palette-text-primary));
 }

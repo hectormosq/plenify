@@ -1,33 +1,5 @@
 .page {
-  color: var(--foreground);
   display: flex;
   flex-direction: column;
   gap: 12px;
-
-  :global(.MuiInputBase-root),
-  :global(.MuiSelect-icon),
-  :global(.MuiInputLabel-root),
-  :global(.MuiCheckbox-root),
-  :global(.MuiChip-root) {
-    color: inherit;
-  }
-
-  :global(.MuiInputLabel-root.Mui-focused) {
-    color: var(--maincolor);
-  }
-
-  :global(.MuiCheckbox-root.Mui-checked),
-  :global(.MuiCheckbox-root.MuiCheckbox-indeterminate) {
-    color: var(--maincolor);
-  }
-
-  :global(.MuiChip-outlined) {
-    border-color: currentColor;
-  }
-
-  :global(.MuiButton-root.Mui-disabled) {
-    color: var(--foreground);
-    border-color: var(--border);
-    opacity: 0.45;
-  }
 }

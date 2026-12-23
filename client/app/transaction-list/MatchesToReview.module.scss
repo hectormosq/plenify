@@ -9,9 +9,9 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
-  padding: var(--componentPadding);
-  border: 1px solid var(--border);
-  border-radius: var(--componentRadius);
+  padding: 10px;
+  border: 1px solid var(--pl-palette-divider);
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
   background-color: var(--pl-palette-background-paper);
 }
 
@@ -20,13 +20,13 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding: var(--componentPadding);
-  border-radius: var(--componentRadius);
+  padding: 10px;
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
 }
 
 .waiting {
   width: 100%;
-  border: 1px solid var(--warningColor);
+  border: 1px solid var(--pl-palette-warning-main);
 }
 
 .candidates {
@@ -37,7 +37,7 @@
 }
 
 .candidate {
-  border: 1px solid var(--border);
+  border: 1px solid var(--pl-palette-divider);
   align-items: flex-start;
 }
 
@@ -65,5 +65,5 @@
 
 .outcome {
   margin: 0;
-  color: color-mix(in srgb, var(--infoColor) 70%, var(--foreground));
+  color: color-mix(in srgb, var(--pl-palette-info-main) 70%, var(--pl-palette-text-primary));
 }
