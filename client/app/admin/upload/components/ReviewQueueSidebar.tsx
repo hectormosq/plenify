@@ -155,8 +155,7 @@ function ReviewQueueSidebar({
           setPage(1);
         }}
         variant="fullWidth"
-        // Four labels with counts don't fit the sidebar at MUI's default tab size.
-        sx={{ "& .MuiTab-root": { minWidth: 0, px: 0.5, fontSize: "0.75rem" } }}
+        tabClassName={classes.tab}
       />
       <TextField
         className={classes.filterInput}
@@ -171,7 +170,7 @@ function ReviewQueueSidebar({
           input: {
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon fontSize="small" sx={{ color: "var(--inputLabel)" }} />
+                <SearchIcon fontSize="small" color="secondary" />
               </InputAdornment>
             ),
           },
@@ -192,11 +191,12 @@ function ReviewQueueSidebar({
         </Select>
         <IconButton
           size="small"
+          color="inherit"
           aria-label="Go to current transaction"
           title="Go to current transaction"
           onClick={goToCurrent}
         >
-          <MyLocationIcon fontSize="small" sx={{ color: "var(--foreground)" }} />
+          <MyLocationIcon fontSize="small" />
         </IconButton>
       </Box>
       <List className={classes.list}>
@@ -228,6 +228,7 @@ function ReviewQueueSidebar({
             page={currentPage}
             onChange={(_, value) => setPage(value)}
             size="small"
+            color="primary"
           />
         </Box>
       )}

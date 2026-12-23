@@ -117,12 +117,11 @@ export default function TransactionFormMapper(
         <Box sx={{ mb: 2 }}>
           <Box display="flex" alignItems="center" justifyContent="space-between" gap={1}>
             <Box display="flex" alignItems="center" gap={1}>
-              <CreditCardIcon sx={{ color: "var(--maincolor)" }} />
+              <CreditCardIcon color="primary" />
               <Box>
                 <TextField
                   select
                   size="small"
-                  className={classes.themedTextField}
                   value={accountId}
                   onChange={(e) => chooseAccount(e.target.value)}
                   slotProps={{ select: { native: true }, htmlInput: { "aria-label": "Account" } }}
@@ -142,10 +141,11 @@ export default function TransactionFormMapper(
               </Box>
             </Box>
             <IconButton
+              color="inherit"
               aria-label="Import actions"
               onClick={(e) => setMenuAnchor(e.currentTarget)}
             >
-              <MoreVertIcon sx={{ color: "var(--foreground)" }} />
+              <MoreVertIcon />
             </IconButton>
             <Menu
               anchorEl={menuAnchor}

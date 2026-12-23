@@ -5,6 +5,7 @@ import { connectDemoBank } from "./demoBank.js";
 import { restoreInventedData } from "./inventedData.js";
 import { SCREENS } from "./screens.js";
 import { TRANSACTION_STATES } from "./transactionStates.js";
+import { UPLOAD_PARSER_STATES, UPLOAD_REVIEW_STATES } from "./uploadStates.js";
 
 declare global {
   interface Window {
@@ -56,14 +57,21 @@ for (const colorScheme of ["light", "dark"] as const) {
       expect(fixed, "readable now: remove them from contrast-baseline.json").toEqual([]);
     });
 
-    test("the Transaction screens read with data in them", async ({ page }) => {
-      await restoreInventedData(page);
-      const unreadable: string[] = [];
-      for (const { name, open } of TRANSACTION_STATES) {
-        await open(page);
-        for (const { pair, element } of await unreadablePairsShown(page, name)) unreadable.push(`${pair}: ${element}`);
-      }
-      expect(unreadable, "text too close to its background").toEqual([]);
-    });
+    for (const [screens, states] of [
+      ["Transaction screens", TRANSACTION_STATES],
+      ["Upload file and parser steps", UPLOAD_PARSER_STATES],
+      ["Upload review step", UPLOAD_REVIEW_STATES],
+    ] as const) {
+      test(`the ${screens} read with data in them`, async ({ page }) => {
+        test.slow();
+        await restoreInventedData(page);
+        const unreadable: string[] = [];
+        for (const { name, open } of states) {
+          await open(page);
+          for (const { pair, element } of await unreadablePairsShown(page, name)) unreadable.push(`${pair}: ${element}`);
+        }
+        expect(unreadable, "text too close to its background").toEqual([]);
+      });
+    }
   });
 }
