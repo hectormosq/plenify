@@ -80,7 +80,7 @@ export default class ChartService {
           label: "Others",
           value: Math.round(((rest * 100) / this._total) * 100) / 100,
           amount: Math.round(rest * 100) / 100,
-          color: index ? this._buildSubGroupColor(this._categories[parentCategory.categoryKey].color, series.length) : "#ccc",
+          color: this._buildSubGroupColor(this._categories[parentCategory.categoryKey].color, series.length),
         });
       }
     }

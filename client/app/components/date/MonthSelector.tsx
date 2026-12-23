@@ -15,15 +15,17 @@ export function MonthSelector({
 }) {
   const currentMonth = value || dayjs();
   return (
-    <div className={classes.monthSelector}>
+    <div>
       <IconButton
+        color="secondary"
         aria-label="previous month"
         onClick={() => onChange(currentMonth.subtract(1, "month"))}
       >
         <ArrowLeftIcon />
       </IconButton>
-      <button>{currentMonth.format("MMMM YYYY")}</button>
+      <button className={classes.month}>{currentMonth.format("MMMM YYYY")}</button>
       <IconButton
+        color="secondary"
         disabled={currentMonth.isSame(dayjs(), "month")}
         onClick={() => onChange(currentMonth.add(1, "month"))}
         aria-label="next month"

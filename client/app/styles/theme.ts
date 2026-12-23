@@ -1,4 +1,5 @@
 import { createTheme } from "@mui/material/styles";
+import type { PieChartProps } from "@mui/x-charts/PieChart";
 
 type ColorOfAmounts = { main: string; contrastText: string };
 
@@ -15,6 +16,9 @@ declare module "@mui/material/styles" {
     income?: ColorOfAmounts;
     expense?: ColorOfAmounts;
     field?: { border: string };
+  }
+  interface Components {
+    MuiPieChart?: { defaultProps?: Partial<PieChartProps> };
   }
 }
 
@@ -120,6 +124,9 @@ const theme = createTheme({
           },
         }),
       },
+    },
+    MuiPieChart: {
+      defaultProps: { slotProps: { noDataOverlay: { style: { fill: "var(--pl-palette-text-primary)" } } } },
     },
     MuiButton: { styleOverrides: { root: { textTransform: "none" } } },
     MuiToggleButton: {

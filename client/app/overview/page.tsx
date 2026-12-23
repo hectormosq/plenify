@@ -73,11 +73,12 @@ export default function TransactionListPage() {
         <div>
           <div className={pageClasses.yearSelector}>
             <h1>Overview for</h1>
-            <IconButton onClick={handlePreviousYear} aria-label="previous year">
+            <IconButton color="secondary" onClick={handlePreviousYear} aria-label="previous year">
               <ArrowLeftIcon />
             </IconButton>
             <h1>{selectedYear}</h1>
             <IconButton
+              color="secondary"
               onClick={handleNextYear}
               disabled={selectedYear >= currentYear}
               aria-label="next year"
