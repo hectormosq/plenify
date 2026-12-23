@@ -1,14 +1,7 @@
 import { execSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
-
-const REAL_BANK_VARIABLES = [
-  "REAL_BANK_USERS",
-  "ENABLE_BANKING_APP_ID",
-  "ENABLE_BANKING_PRIVATE_KEY_PATH",
-  "ENABLE_BANKING_PRIVATE_KEY_B64",
-];
-const ENV_FILES = ["server/.env", "client/.env.local"];
+import { copyEnvWithoutRealBank, mainCheckout } from "./worktree-env.mjs";
 
 const [issue, ...slugWords] = process.argv.slice(2);
 if (!/^\d+$/.test(issue ?? "") || slugWords.length === 0) {
@@ -18,7 +11,7 @@ if (!/^\d+$/.test(issue ?? "") || slugWords.length === 0) {
 
 const slug = slugWords.join("-").toLowerCase().replace(/[^a-z0-9-]+/g, "-");
 const branch = `feat/${issue}-${slug}`;
-const repoRoot = path.dirname(path.resolve(execSync("git rev-parse --git-common-dir").toString().trim()));
+const repoRoot = mainCheckout();
 const worktreePath = path.resolve(repoRoot, "..", `${path.basename(repoRoot)}-${issue}`);
 
 const run = (command, cwd = repoRoot) => execSync(command, { cwd, stdio: "inherit" });
@@ -31,20 +24,7 @@ if (existsSync(worktreePath)) {
 run("git fetch origin main");
 run(`git worktree add "${worktreePath}" -b ${branch} origin/main`);
 
-const withoutRealBank = (text) =>
-  text
-    .split(/\r?\n/)
-    .filter((line) => !REAL_BANK_VARIABLES.some((name) => line.trim().startsWith(`${name}=`)))
-    .join("\n");
-
-for (const file of ENV_FILES) {
-  const source = path.join(repoRoot, file);
-  if (!existsSync(source)) {
-    console.warn(`${file} not found in ${repoRoot}; create it in the worktree (docs/configuration.md).`);
-    continue;
-  }
-  writeFileSync(path.join(worktreePath, file), withoutRealBank(readFileSync(source, "utf8")));
-}
+copyEnvWithoutRealBank(repoRoot, worktreePath);
 
 run("npm i", worktreePath);
 

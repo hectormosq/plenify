@@ -9,6 +9,7 @@ npm run dev:windows        # client :3000 + server :3200; output also in artifac
 npm run dev:sandbox        # client :3001 + server :3201 with the mock bank and its own IndexedDB; safe for agents, runs beside dev:windows
 npm run sandbox:stop       # kills the sandbox's whole process tree; stopping its terminal or task leaves next/tsx listening on Windows
 npm run worktree -- 125 remove-connection   # ../plenify-125 on feat/125-remove-connection from origin/main, .env files copied without the real bank, npm i
+npm run worktree:setup     # prepares the worktree you are in the same way, when something else created it
 npm run check              # what CI runs on every pull request: lint, unused, typecheck, test, build:client; run it before pushing
 npm run worktree:clean     # lists merged worktrees and branches; -- --yes removes them. Keeps anything uncommitted, locked or without a merged pull request
 npm run roadmap            # what to build next: the open milestone's order with blockers, and decisions nobody builds yet
@@ -16,6 +17,7 @@ npm run test               # client then server; test:client and test:server run
 npm run typecheck          # client (ignores stale .next/types) then server; typecheck:client and typecheck:server run one
 npm run lint
 npm run e2e                # Playwright on :3002 + :3202 with the mock bank and an empty browser; one file: npm run e2e -- connect-bank. First time: npx playwright install chromium
+npm run shots:before       # photographs every screen in light and dark, desktop and mobile, into artifacts/shots; shots:compare fails on any pixel that changed since. One group: -- -g "Accounts"
 npm run unused             # fails on code only tests use; what waits for an issue is in scripts/unused-code-baseline.json
 ```
 
@@ -60,3 +62,4 @@ Session files (screenshots, exports, one-off scripts) go in the session scratchp
 - Issues: GitHub Issues for `hectormosq/plenify` via `gh`; see `docs/agents/issue-tracker.md`.
 - Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`; see `docs/agents/triage-labels.md`.
 - Domain docs: see `docs/agents/domain.md`.
+- Building the sub-issues of an issue unattended: the owner types `/orchestrate <issue>`; the rules its agents share are in `docs/agents/unattended-work.md`.
