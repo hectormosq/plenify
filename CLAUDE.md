@@ -37,7 +37,14 @@ Each fact lives in one place, so nothing restates what can go stale:
 
 When you remove every comment from a file listed in `client/eslint.comments-baseline.mjs`, remove it from that list.
 
-ESLint `plenify-styling/no-retired-styling` rejects `styled()`, overrides of MUI's internal classes and literal colors outside the theme, in TypeScript and style sheets; the reasons are in ADR 0005 (client). When you migrate a file listed in `client/eslint.styling-baseline.mjs`, remove it from that list; lint fails if a clean or deleted file stays on it.
+## Styling a screen
+
+- Use MUI components as they are: the theme in `client/app/styles/theme.ts` gives them their colors and the look of buttons, fields and tabs. A change to how one looks everywhere goes there.
+- Lay the screen out in an SCSS module beside it, also for spacing and alignment on MUI components; `sx`, `style` and MUI's layout props (`p`, `mb`, `display`) hold only values computed at run time.
+- Colors are roles, one value per role and color scheme: in an SCSS module `var(--pl-palette-…)`, such as `--pl-palette-text-secondary`; a new role goes in the theme. The screen follows the Color scheme picked in the settings menu, by default the browser's.
+- `client/app/styles/` holds the only global style sheets (reset, typography, base elements). MUI's styles sit in the CSS layer `mui`, so any SCSS module wins over them without `!important`.
+- ESLint `plenify-styling/no-retired-styling` rejects `styled()`, overrides of MUI's internal classes and literal colors outside the theme; the reasons are in ADR 0005 (client).
+- Add the screen to `e2e/tests/screens.ts` and look at it in light and dark, on desktop and mobile.
 
 ## Generated artifacts
 
@@ -47,7 +54,6 @@ Session files (screenshots, exports, one-off scripts) go in the session scratchp
 
 - The Drive backup is plaintext JSON despite the `.enc` extension; `encryptionService.ts` is not wired in.
 - IndexedDB is per browser profile and per origin: `localhost:3000` and `127.0.0.1:3000` hold different data.
-- Colors come from the MUI theme in `client/app/styles/theme.ts`, one value per role and color scheme, and follow the Color scheme picked in the settings menu, by default the browser's. A bare MUI component needs no color CSS; an SCSS module asks for a role with `var(--pl-palette-…)`, such as `--pl-palette-text-secondary`. The older variables in `client/app/styles/_main.scss` point at those roles until #247 removes them; don't use them in new code. MUI's styles sit in the CSS layer `mui`, so any SCSS module wins over them without `!important`. Look at every new or changed screen in both light and dark.
 
 ## Agent skills
 
