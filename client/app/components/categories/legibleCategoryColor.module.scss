@@ -1,0 +1,7 @@
+.shades {
+  --category-shade: var(--category-light);
+}
+
+:global([data-color-scheme="dark"]) .shades {
+  --category-shade: var(--category-dark);
+}

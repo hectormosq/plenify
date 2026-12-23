@@ -1,7 +1,9 @@
 import { DIFF_CATEGORY } from "@/app/models/categories";
 import { plenifyService } from "@/app/services";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
-import { Chip, styled } from "@mui/material";
+import { Chip } from "@mui/material";
+import { legibleCategoryColor } from "./legibleCategoryColor";
+import classes from "./CategoryTag.module.scss";
 
 export default function CategoryTag(props: {
   id: string;
@@ -22,22 +24,12 @@ export default function CategoryTag(props: {
     return {};
   };
   return (
-    <>
-      <StyledChip
-        label={category.name}
-        variant="outlined"
-        style={{
-          color: category.color,
-          borderColor: category.color,
-        }}
-        {...conditionalOnDelete()}
-      />
-    </>
+    <Chip
+      label={category.name}
+      variant="outlined"
+      {...legibleCategoryColor(category.color)}
+      classes={{ deleteIcon: classes.deleteIcon }}
+      {...conditionalOnDelete()}
+    />
   );
 }
-
-const StyledChip = styled(Chip)`
-  & .MuiChip-deleteIcon {
-    color: inherit;
-  }
-`;

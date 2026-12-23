@@ -126,3 +126,14 @@ test("a downloaded Backup is the same whatever the Color scheme, and restoring i
   await page.emulateMedia({ colorScheme: "dark" });
   await expectPageIn(page, "light");
 });
+
+test("a Category takes the shade of the Color scheme without a reload", async ({ page }) => {
+  await page.goto("/admin/categories");
+  const category = page.locator(".MuiChip-root", { hasText: "Supermercado" });
+  await expect(category).toHaveCSS("color", "rgb(56, 134, 59)");
+  await expect(category).toHaveCSS("border-top-color", "rgb(56, 134, 59)");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(category).toHaveCSS("color", "rgb(67, 160, 71)");
+  await expect(category).toHaveCSS("border-top-color", "rgb(67, 160, 71)");
+});

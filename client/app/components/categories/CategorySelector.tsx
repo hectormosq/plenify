@@ -1,13 +1,11 @@
 import {
   Autocomplete,
-  autocompleteClasses,
   AutocompleteCloseReason,
   Box,
   Button,
   ClickAwayListener,
   InputBase,
   Popper,
-  styled,
 } from "@mui/material";
 import CategoryTag from "./CategoryTag";
 import TagIcon from "@mui/icons-material/Tag";
@@ -15,6 +13,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import DoneIcon from "@mui/icons-material/Done";
 import { useState } from "react";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
+import { legibleCategoryColor } from "./legibleCategoryColor";
 import classes from "./CategorySelector.module.scss";
 
 interface PopperComponentProps {
@@ -50,6 +49,20 @@ export default function CategorySelector({
     setAnchorEl(null);
   };
 
+  const handleClickAway = (event: MouseEvent | TouchEvent) => {
+    const valueIsNotSetYet = event.type === "touchend";
+    if (!valueIsNotSetYet) handleClose();
+  };
+
+  const selectedFirst = () => {
+    const ids = Object.keys(categories);
+    const positionOf = (id: string) => {
+      const position = selectedCategories.indexOf(id);
+      return position === -1 ? selectedCategories.length + ids.indexOf(id) : position;
+    };
+    return [...ids].sort((a, b) => positionOf(a) - positionOf(b));
+  };
+
   const handleSelectTag = (event: React.MouseEvent<HTMLElement>) => {
     setPendingValue(selectedCategories);
     setAnchorEl(event.currentTarget);
@@ -75,20 +88,14 @@ export default function CategorySelector({
           <TagIcon />
         </Button>
       </div>
-      <StyledPopper
+      <Popper
         id="tag-selector"
+        className={classes.popper}
         open={open}
         anchorEl={anchorEl}
         placement="bottom-start"
       >
-        <ClickAwayListener
-          onClickAway={(event) => {
-            // At touchend event, value hasn't been set, so we need to wat for the next event to cloe the popper
-            if (event.type !== "touchend") {
-              handleClose();
-            }
-          }}
-        >
+        <ClickAwayListener onClickAway={handleClickAway}>
           <Autocomplete
             open
             multiple
@@ -117,6 +124,7 @@ export default function CategorySelector({
             noOptionsText="No labels"
             renderOption={(props, option, { selected }) => {
               const { key, ...optionProps } = props;
+              const swatch = legibleCategoryColor(categories[option].color);
               return (
                 <li key={key} {...optionProps}>
                   <Box
@@ -126,17 +134,9 @@ export default function CategorySelector({
                       visibility: selected ? "visible" : "hidden",
                     }}
                   />
-                  <Box
-                    component="span"
-                    sx={{
-                      width: 14,
-                      height: 14,
-                      flexShrink: 0,
-                      borderRadius: "3px",
-                      mr: 1,
-                      mt: "2px",
-                    }}
-                    style={{ backgroundColor: categories[option].color }}
+                  <span
+                    className={`${classes.swatch} ${swatch.className}`}
+                    style={swatch.style}
                   />
                   <Box
                     sx={{ flexGrow: 1 }}
@@ -153,101 +153,34 @@ export default function CategorySelector({
                 </li>
               );
             }}
-            options={[...Object.keys(categories)].sort((a, b) => {
-              // Display the selected labels first.
-              let ai = selectedCategories.indexOf(a);
-              ai =
-                ai === -1
-                  ? selectedCategories.length +
-                  Object.keys(categories).indexOf(a)
-                  : ai;
-              let bi = selectedCategories.indexOf(b);
-              bi =
-                bi === -1
-                  ? selectedCategories.length +
-                  Object.keys(categories).indexOf(b)
-                  : bi;
-              return ai - bi;
-            })}
+            options={selectedFirst()}
             getOptionLabel={(option) => categories[option].name}
             renderInput={(params) => (
-              <StyledInput
+              <InputBase
+                className={classes.search}
                 ref={params.InputProps.ref}
                 inputProps={params.inputProps}
                 autoFocus
                 placeholder="Filter Categories"
               />
             )}
+            classes={{
+              paper: classes.paper,
+              listbox: classes.listbox,
+              option: classes.option,
+            }}
             slots={{
               popper: PopperComponent,
             }}
           />
         </ClickAwayListener>
-      </StyledPopper>
+      </Popper>
     </>
   );
 }
 
-const StyledPopper = styled(Popper)(({ theme }) => ({
-  border: "1px solid var(--border)",
-  backgroundColor: "var(--componentBackground)",
-  boxShadow: theme.shadows[8],
-  color: "var(--foreground)",
-  borderRadius: 6,
-  width: 300,
-  zIndex: theme.zIndex.modal,
-  fontSize: 13,
-}));
-
-const StyledInput = styled(InputBase)(({ theme }) => ({
-  padding: 10,
-  width: "100%",
-  borderBottom: "1px solid var(--border)",
-  "& input": {
-    borderRadius: 4,
-    padding: 8,
-    transition: theme.transitions.create(["border-color", "box-shadow"]),
-    color: "var(--foreground)",
-    backgroundColor: "var(--inputBackground)",
-    border: "1px solid var(--pl-palette-field-border)",
-    "&:focus": {
-      boxShadow: "0px 0px 0px 3px color-mix(in srgb, var(--pl-palette-primary-main) 30%, transparent)",
-      borderColor: "var(--pl-palette-primary-main)",
-    },
-  },
-}));
-
-const StyledAutocompletePopper = styled("div")(() => ({
-  [`& .${autocompleteClasses.paper}`]: {
-    boxShadow: "none",
-    margin: 0,
-    color: "inherit",
-    fontSize: 13,
-  },
-  [`& .${autocompleteClasses.listbox}`]: {
-    padding: 0,
-    backgroundColor: "var(--componentBackground)",
-    [`& .${autocompleteClasses.option}`]: {
-      minHeight: "auto",
-      alignItems: "flex-start",
-      padding: "1rem",
-      borderBottom: "1px solid var(--border)",
-      '&[aria-selected="true"]': {
-        backgroundColor: "var(--pl-palette-action-selected)",
-      },
-      [`&.${autocompleteClasses.focused}, &.${autocompleteClasses.focused}[aria-selected="true"]`]:
-      {
-        backgroundColor: "var(--pl-palette-action-focus)",
-      },
-    },
-  },
-  [`&.${autocompleteClasses.popperDisablePortal}`]: {
-    position: "relative",
-  },
-}));
-
 function PopperComponent(props: PopperComponentProps) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { disablePortal, anchorEl, open, ...other } = props;
-  return <StyledAutocompletePopper {...other} />;
+  return <div {...other} />;
 }
