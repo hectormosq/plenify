@@ -52,6 +52,8 @@ const dark: typeof light = {
   info: "#3b8eea",
 };
 
+const DARK_HOVER_THAT_KEEPS_EXPENSES_READABLE = "rgba(255, 255, 255, 0.06)";
+
 const paletteOf = (roles: typeof light) => ({
   contrastThreshold: WCAG_AA_TEXT,
   background: { default: roles.page, paper: roles.card },
@@ -70,9 +72,26 @@ const paletteOf = (roles: typeof light) => ({
 
 const theme = createTheme({
   cssVariables: { cssVarPrefix: "pl", colorSchemeSelector: "media" },
-  colorSchemes: { light: { palette: paletteOf(light) }, dark: { palette: { ...paletteOf(dark), tonalOffset: HOVER_THAT_KEEPS_DARK_TEXT_READABLE } } },
+  colorSchemes: {
+    light: { palette: paletteOf(light) },
+    dark: {
+      palette: {
+        ...paletteOf(dark),
+        tonalOffset: HOVER_THAT_KEEPS_DARK_TEXT_READABLE,
+        action: { hover: DARK_HOVER_THAT_KEEPS_EXPENSES_READABLE },
+      },
+    },
+  },
   components: {
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          color: theme.vars!.palette.text.primary,
+          borderColor: theme.vars!.palette.field.border,
+        }),
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         notchedOutline: ({ theme }) => ({ borderColor: theme.vars!.palette.field.border }),
