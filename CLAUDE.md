@@ -37,6 +37,8 @@ Each fact lives in one place, so nothing restates what can go stale:
 
 When you remove every comment from a file listed in `client/eslint.comments-baseline.mjs`, remove it from that list.
 
+ESLint `plenify-styling/no-retired-styling` rejects the styling methods ADR 0005 (client) retires, in TypeScript and style sheets. When you migrate a file listed in `client/eslint.styling-baseline.mjs`, remove it from that list; lint fails if a clean or deleted file stays on it.
+
 ## Generated artifacts
 
 Session files (screenshots, exports, one-off scripts) go in the session scratchpad. If one must persist for review, use `artifacts/<task-name>-YYYY-MM-DD/` (gitignored); never the repo root.
