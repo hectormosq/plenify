@@ -1,0 +1,66 @@
+.intro { max-width: 60rem; margin: 0 auto 1rem; }
+.categoryStyle { display: flex; max-width: 60rem; margin: 0 auto 1rem; }
+
+.schemePane {
+  padding: 1rem;
+  color: var(--pl-palette-text-primary);
+  background: var(--pl-palette-background-default);
+
+  h2 { color: var(--pl-palette-text-primary); }
+}
+
+.sideBySide { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.paneTitle { font-weight: 600; }
+
+.screen, .contrast { max-width: 60rem; margin: 0 auto 1.5rem; display: grid; gap: 1rem; }
+.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+.label, .muted { color: var(--pl-palette-text-secondary); }
+.total { font-size: 1.5rem; font-weight: 600; }
+.income { color: var(--pl-palette-income-main); }
+.expense { color: var(--pl-palette-expense-main); }
+
+.transactions {
+  width: 100%;
+  margin-top: 0.5rem;
+
+  td { padding: 0.6rem 0.4rem; border-bottom: 1px solid var(--pl-palette-divider); }
+  td:last-child { text-align: right; font-weight: 600; white-space: nowrap; }
+}
+
+.dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1rem; }
+.stepper { margin: 1rem 0; }
+.notices { display: grid; gap: 0.5rem; }
+
+.contrast {
+  margin-bottom: 5rem;
+  table { font-size: 0.85rem; }
+  td { padding: 0.2rem 0.5rem; }
+  tr[data-passes="false"] td:last-child { color: var(--pl-palette-error-main); font-weight: 700; }
+}
+.swatch { padding: 0.1rem 0.5rem; border: 1px solid var(--pl-palette-divider); border-radius: 4px; font-weight: 600; }
+
+.bar {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  padding: 0.5rem 1rem;
+  border-radius: 1.5rem;
+  color: #fff;
+  background: #4527a0;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+
+  button { padding: 0.25rem 0.6rem; border-radius: 1rem; }
+  button[aria-pressed="true"] { color: #4527a0; background: #fff; }
+}
+.barGroup { display: flex; gap: 0.25rem; }
