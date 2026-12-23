@@ -1,24 +1,24 @@
 import { expect, Page, test } from "@playwright/test";
-import { openChooseAccounts, openSetUpAccounts } from "./accountStates.js";
-import { MOBILE } from "./appearance.js";
+import { openSetUpAccounts } from "./accountStates.js";
+import { DESKTOP, MOBILE } from "./appearance.js";
+import { openChooseAccounts } from "./demoBank.js";
 
-const DESKTOP = { width: 1280, height: 800 };
 const CLEAR_SPACE = 6;
 
 const spaceAboveEachAccountNameLabel = (page: Page) =>
   page.locator("main label", { hasText: "Account name" }).evaluateAll((labels) =>
     labels.map((label) => {
-      const own = label.parentElement!;
+      const field = label.parentElement!;
       const box = label.getBoundingClientRect();
       const walker = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
       const rects: DOMRect[] = [];
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const range = document.createRange();
         range.selectNodeContents(node);
-        if (!own.contains(node)) rects.push(...Array.from(range.getClientRects()));
+        if (!field.contains(node)) rects.push(...Array.from(range.getClientRects()));
       }
       for (const control of Array.from(document.querySelectorAll("main .MuiInputBase-root, main button"))) {
-        if (!own.contains(control)) rects.push(control.getBoundingClientRect());
+        if (!field.contains(control)) rects.push(control.getBoundingClientRect());
       }
       const above = rects.filter(
         (rect) => rect.width && rect.top < box.top && rect.left < box.right && rect.right > box.left,

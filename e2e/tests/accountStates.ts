@@ -1,4 +1,5 @@
 import { expect, Page } from "@playwright/test";
+import { openChooseAccounts } from "./demoBank.js";
 import { restoreInventedData, restoreTransactionsWithoutAccount } from "./inventedData.js";
 
 interface State {
@@ -12,16 +13,8 @@ export async function openSetUpAccounts(page: Page) {
   await expect(page.getByRole("textbox", { name: "Account name" })).toBeVisible();
 }
 
-export async function openChooseAccounts(page: Page) {
-  await page.goto("/bank/connections");
-  await page.getByRole("button", { name: "Demo Bank A" }).click();
-  await expect(page.getByRole("heading", { name: "Choose your accounts" })).toBeVisible();
-}
-
-async function chooseForFirstAccount(page: Page, action: string) {
-  await page.getByRole("combobox", { name: "What to do with this account" }).first().click();
-  await page.getByRole("option", { name: action }).click();
-}
+const openFirstAccountActions = (page: Page) =>
+  page.getByRole("combobox", { name: "What to do with this account" }).first().click();
 
 const SET_UP_ACCOUNTS_STATES: State[] = [
   { name: "set up with a new Account", open: openSetUpAccounts },
@@ -54,14 +47,17 @@ const CHOOSE_ACCOUNTS_STATES: State[] = [
   {
     name: "choose accounts with the actions open",
     open: async (page) => {
-      await page.getByRole("combobox", { name: "What to do with this account" }).first().click();
+      await openFirstAccountActions(page);
       await expect(page.getByRole("listbox")).toBeVisible();
       await page.keyboard.press("Escape");
     },
   },
   {
     name: "choose accounts ignoring one",
-    open: (page) => chooseForFirstAccount(page, "Ignore"),
+    open: async (page) => {
+      await openFirstAccountActions(page);
+      await page.getByRole("option", { name: "Ignore" }).click();
+    },
   },
   {
     name: "connections re-enabling the ignored account",
