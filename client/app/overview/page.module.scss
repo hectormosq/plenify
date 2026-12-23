@@ -1,3 +1,5 @@
+@use "../styles/shape";
+
 $totalsBackground: color-mix(in srgb, var(--pl-palette-background-paper) 96%, var(--pl-palette-text-primary));
 
 .summary {
@@ -8,7 +10,7 @@ $totalsBackground: color-mix(in srgb, var(--pl-palette-background-paper) 96%, va
 .tableContainer {
   padding: 10px;
   background-color: var(--pl-palette-background-paper);
-  border-radius: var(--componentRadius);
+  border-radius: shape.$component-radius;
   overflow: auto;
 }
 
@@ -56,12 +58,12 @@ $totalsBackground: color-mix(in srgb, var(--pl-palette-background-paper) 96%, va
   & th {
     background-color: $totalsBackground;
     & :first-child {
-      border-top-left-radius: var(--componentRadius);
-      border-bottom-left-radius: var(--componentRadius);
+      border-top-left-radius: shape.$component-radius;
+      border-bottom-left-radius: shape.$component-radius;
     }
     & :last-child {
-      border-top-right-radius: var(--componentRadius);
-      border-bottom-right-radius: var(--componentRadius);
+      border-top-right-radius: shape.$component-radius;
+      border-bottom-right-radius: shape.$component-radius;
     }
   }
 
@@ -112,6 +114,10 @@ $totalsBackground: color-mix(in srgb, var(--pl-palette-background-paper) 96%, va
   & :first-child {
     margin-left: 10px;
   }
+}
+
+.overviewRow {
+  cursor: pointer;
 }
 
 .overviewRow:hover > td:not(:first-child) {

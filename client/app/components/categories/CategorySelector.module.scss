@@ -1,3 +1,5 @@
+@use "../../styles/shape";
+
 .categorySelector {
     display: flex;
 
@@ -9,7 +11,7 @@
 
         &:not(:empty) {
             padding: 4px;
-            border-radius: var(--componentRadius);
+            border-radius: shape.$component-radius;
             background-color: var(--pl-palette-background-paper);
         }
     }
@@ -73,3 +75,23 @@
     border-radius: 3px;
     background-color: currentColor;
 } 
+
+.check {
+    width: 17px;
+    height: 17px;
+    margin: 0 5px 0 -2px;
+}
+
+.optionName {
+    flex-grow: 1;
+}
+
+.remove {
+    width: 18px;
+    height: 18px;
+    opacity: 0.6;
+}
+
+.unselected {
+    visibility: hidden;
+}

@@ -3,6 +3,7 @@ import { Button, Dialog, DialogActions, DialogContent, DialogContentText, Dialog
 import Notice from "../Notice/Notice";
 import type { RestoreOptions } from "../../services/plenify";
 import { compareWithDataVersion, DATA_VERSION, UNVERSIONED } from "../../services/dataVersion";
+import classes from "./RestoreBackupDialog.module.scss";
 
 type RestoreBackupDialogProps = {
   open: boolean;
@@ -40,7 +41,7 @@ export default function RestoreBackupDialog({ open, source, backupVersion, onCon
                 {versionsOf(backupVersion)}
               </Notice>
             )}
-            <DialogContentText sx={{ mt: comparison === "older" ? 2 : 0 }}>
+            <DialogContentText className={comparison === "older" ? classes.afterWarning : undefined}>
               You are about to restore data from <strong>{source}</strong>. This <strong>replaces</strong> all current
               data on this device with the Backup.
             </DialogContentText>

@@ -1,31 +1,10 @@
-:root {
-  --fontFamily: Arial, Helvetica, sans-serif;
-  --background: var(--pl-palette-background-default);
-  --foreground: var(--pl-palette-text-primary);
-  --disabled: var(--pl-palette-text-secondary);
-  --border: var(--pl-palette-divider);
-  --maincolor: var(--pl-palette-primary-main);
-  --gradientmaincolor: var(--pl-palette-primary-light);
-  --expensescolor: var(--pl-palette-expense-main);
-  --incomescolor: var(--pl-palette-income-main);
-  --inputLabel: var(--pl-palette-text-secondary);
-  --inputText: var(--pl-palette-text-primary);
-  --inputBackground: var(--pl-palette-background-paper);
-  --buttonRadius: 4px;
-  --componentRadius: 8px;
-  --componentPadding: 10px;
-  --errorColor: var(--pl-palette-error-main);
-  --warningColor: var(--pl-palette-warning-main);
-  --infoColor: var(--pl-palette-info-main);
-  --highlightColor: var(--pl-palette-error-main);
-  --componentBackground: var(--pl-palette-background-paper);
-  --componentForeground: var(--pl-palette-text-primary);
-}
-
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: var(--fontFamily);
+  color: var(--pl-palette-text-primary);
+  background: var(--pl-palette-background-default);
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: inherit;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 main {
@@ -34,7 +13,7 @@ main {
 h1,
 h2,
 h3 {
-  color: var(--foreground);
+  color: var(--pl-palette-text-primary);
 }
 
 h1 {

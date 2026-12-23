@@ -1,6 +1,5 @@
 "use client";
 
-import { Geist, Geist_Mono } from "next/font/google";
 import Header from "./components/header";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { actor, PlenifyContext } from "./context";
@@ -17,16 +16,6 @@ import "./styles/styles.scss";
 
 const COLOR_SCHEME_STORAGE_KEY = "plenify.colorScheme";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -34,9 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body>
         <InitColorSchemeScript attribute={COLOR_SCHEME_ATTRIBUTE} modeStorageKey={COLOR_SCHEME_STORAGE_KEY} />
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <ThemeProvider theme={theme} modeStorageKey={COLOR_SCHEME_STORAGE_KEY} disableTransitionOnChange>

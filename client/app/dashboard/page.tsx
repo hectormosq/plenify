@@ -37,11 +37,6 @@ export default function DashboardPage() {
               <Link href={`${ACCOUNT_SETUP_PATH}?next=/dashboard`}>Set up your Accounts</Link>
             </Alert>
           )}
-          {/* TODO: Add summary chart here 
-          <div className={classes.summaryContainer}>
-            <p>TODO Summary Chart</p>
-          </div>
-          */}
           <div className={classes.overviewContainer}>
             <MonthSelector
               value={dayjs(activeFromDate)}

@@ -35,7 +35,7 @@ export default function ChooseAccounts({ connection, onConfirm, busy }: Props) {
       </p>
       {proposals.map(({ bankAccount, linked, ignored }) => (
         <div key={bankAccount.id} className={classes.connection}>
-          <div style={{ flex: 1 }}>
+          <div className={classes.accountDetails}>
             <div className={classes.description}>
               {bankAccount.name} {bankAccount.ibanMasked}
             </div>
@@ -54,7 +54,7 @@ export default function ChooseAccounts({ connection, onConfirm, busy }: Props) {
           </div>
         </div>
       ))}
-      <Button variant="contained" onClick={confirm} disabled={busy || !everyChoiceComplete} style={{ marginTop: 12 }}>
+      <Button variant="contained" onClick={confirm} disabled={busy || !everyChoiceComplete} className={classes.confirmAccounts}>
         Continue
       </Button>
     </div>

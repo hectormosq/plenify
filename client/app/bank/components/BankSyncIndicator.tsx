@@ -8,6 +8,7 @@ import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import { tokenStore } from "../lib/tokenStore";
+import classes from "../bank.module.scss";
 
 dayjs.extend(relativeTime);
 
@@ -35,7 +36,7 @@ export default function BankSyncIndicator() {
       <Link
         href="/bank/connections"
         aria-label={label}
-        style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, opacity: 0.85 }}
+        className={classes.syncLink}
       >
         <Badge badgeContent={noticeCount} color="warning">
           {bankSyncing ? <CircularProgress size={18} color="inherit" /> : <SyncIcon fontSize="small" />}

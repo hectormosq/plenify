@@ -6,9 +6,9 @@ const THEME = "app/styles/theme.ts";
 
 const JSX: Linter.Config = { files: ["**/*.jsx"], languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } } };
 
-const lint = (filename: string, code: string, baseline: string[] = []) =>
+const lint = (filename: string, code: string) =>
   new Linter({ configType: "flat" })
-    .verify(code, [JSX, ...retiredStyling({ theme: THEME, baseline })] as Linter.Config[], { filename })
+    .verify(code, [JSX, ...retiredStyling({ theme: THEME })] as Linter.Config[], { filename })
     .map(({ message }) => message);
 
 const STYLED = expect.stringContaining("SCSS module");
@@ -108,20 +108,5 @@ describe("literal colors", () => {
     const code = 'const category = { color: "#ff0000" };';
     expect(lint(THEME, code)).toEqual([]);
     expect(lint("app/a.test.ts", code)).toEqual([]);
-  });
-});
-
-describe("the baseline", () => {
-  const RETIRED = ":global(.MuiCard-root) { color: red; }";
-  const STALE = expect.stringContaining("eslint.styling-baseline.mjs");
-
-  it.each(["app/a.module.scss", "app/add/[[...id]]/page.module.scss"])("exempts %s, which is on it", (filename) => {
-    expect(lint(filename, RETIRED, [filename])).toEqual([]);
-    expect(lint(filename, RETIRED, ["app/other.module.scss"])).toEqual([MUI_CLASS, COLOR]);
-  });
-
-  it("reports a file on it that no longer breaks any rule", () => {
-    expect(lint("app/a.module.scss", ".a { margin: 0; }", ["app/a.module.scss"])).toEqual([STALE]);
-    expect(lint("app/a.jsx", "const a = 1;", ["app/a.jsx"])).toEqual([STALE]);
   });
 });

@@ -2,7 +2,6 @@ import { expect, Page, test } from "@playwright/test";
 import axe from "axe-core";
 import { ACCOUNT_SCREENS } from "./accountStates.js";
 import { unreadableChartTextShown } from "./chartText.js";
-import knownPairs from "./contrast-baseline.json" with { type: "json" };
 import { connectDemoBank } from "./demoBank.js";
 import { restoreInventedData } from "./inventedData.js";
 import { SCREENS } from "./screens.js";
@@ -68,17 +67,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectStatesToRead(page, SUMMARY_STATES);
     });
 
-    test("every screen reads, apart from the pairs waiting for the color theme (#174)", async ({ page }) => {
+    test("every screen reads with a bank connected", async ({ page }) => {
       await connectDemoBank(page);
-      const found = new Map<string, string>();
+      const unreadable: string[] = [];
       for (const screen of SCREENS) {
-        for (const { pair, element } of await unreadablePairsOn(page, screen)) found.set(pair, element);
+        for (const { pair, element } of await unreadablePairsOn(page, screen)) unreadable.push(`${pair}: ${element}`);
       }
-      const known: string[] = knownPairs[colorScheme];
-      const added = [...found].filter(([pair]) => !known.includes(pair)).map(([pair, element]) => `${pair}: ${element}`);
-      expect(added, "text too close to its background").toEqual([]);
-      const fixed = known.filter((pair) => !found.has(pair));
-      expect(fixed, "readable now: remove them from contrast-baseline.json").toEqual([]);
+      expect(unreadable, "text too close to its background").toEqual([]);
     });
 
     for (const [screens, states] of [

@@ -40,8 +40,6 @@ const nameOfTarget = (node) => {
   return "";
 };
 
-const asGlob = (file) => file.replace(/[[\]]/g, "\\$&");
-
 const startOf = ({ source: { start } }) => ({ line: start.line, column: start.column - 1 });
 
 const inStyleSheet = (styleSheet, report) => ({
@@ -83,7 +81,6 @@ const noRetiredStyling = {
       muiClass: "Don't override MUI's internal classes. Set how MUI components look in the theme ({{theme}}).",
       literalColor:
         "Only the theme ({{theme}}) holds literal colors. Ask for a role: var(--pl-…), or a palette role in MUI props.",
-      stale: "This file no longer uses a retired styling method. Remove it from eslint.styling-baseline.mjs.",
     },
     schema: [
       {
@@ -95,24 +92,15 @@ const noRetiredStyling = {
   },
   create(context) {
     const [{ theme, allowed = [] }] = context.options;
-    const { isInStylingBaseline } = context.settings;
-    let usesRetiredStyling = false;
     const report = (where, messageId) => {
-      if (allowed.includes(messageId)) return;
-      usesRetiredStyling = true;
-      if (!isInStylingBaseline) context.report({ ...where, messageId, data: { theme } });
+      if (!allowed.includes(messageId)) context.report({ ...where, messageId, data: { theme } });
     };
     const { styleSheet } = context.sourceCode.parserServices;
-    return {
-      ...(styleSheet ? inStyleSheet(styleSheet, report) : inScript(report)),
-      "Program:exit"(node) {
-        if (isInStylingBaseline && !usesRetiredStyling) context.report({ node, messageId: "stale" });
-      },
-    };
+    return styleSheet ? inStyleSheet(styleSheet, report) : inScript(report);
   },
 };
 
-export default function retiredStyling({ theme, baseline }) {
+export default function retiredStyling({ theme }) {
   const rule = (options) => ({ "plenify-styling/no-retired-styling": ["error", { theme, ...options }] });
   return [
     { files: ["**/*.{css,scss}"], languageOptions: { parser: styleSheetParser } },
@@ -123,6 +111,5 @@ export default function retiredStyling({ theme, baseline }) {
     },
     { files: ["**/*.test.{ts,tsx}"], rules: rule({ allowed: ["literalColor"] }) },
     { files: [theme], rules: rule({ allowed: ["literalColor", "muiClass"] }) },
-    ...(baseline.length ? [{ files: baseline.map(asGlob), settings: { isInStylingBaseline: true } }] : []),
   ];
 }

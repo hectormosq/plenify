@@ -104,7 +104,7 @@ function MergeDialog({
               ))}
             </Select>
             {into && (
-              <DialogContentText sx={{ mt: 2 }}>
+              <DialogContentText className={classes.mergeWarning}>
                 {plural(account.transactionCount, "transaction")} and every Source of {account.name} will move to{" "}
                 {into.name}, and {account.name} will be deleted. This can&apos;t be undone.
               </DialogContentText>
@@ -206,8 +206,8 @@ export default function AccountsPage() {
   const anyBank = groups.some((group) => group.bank !== undefined);
 
   return (
-    <Box p={3} className={classes.page}>
-      <Typography variant="h5" mb={2}>
+    <Box className={classes.page}>
+      <Typography variant="h5" className={classes.title}>
         Accounts
       </Typography>
       {!groups.length && <p className={classes.muted}>No Accounts yet.</p>}
