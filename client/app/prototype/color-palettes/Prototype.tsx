@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { GlobalStyles, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { StyledEngineProvider, ThemeProvider, useColorScheme } from "@mui/material/styles";
 import { buildTheme, currentDark, lightPalettes, SCHEME_ATTRIBUTE } from "./palettes";
-import SampleScreen from "./SampleScreen";
+import SampleScreen, { CategoryStyle } from "./SampleScreen";
 import ContrastTable from "./ContrastTable";
 import classes from "./prototype.module.scss";
 
@@ -70,7 +70,7 @@ function SwitcherBar({
 
 function Body({ variant, compare }: { variant: string; compare: boolean }) {
   const { mode, systemMode } = useColorScheme();
-  const [categoryStyle, setCategoryStyle] = useState<"text" | "dot">("text");
+  const [categoryStyle, setCategoryStyle] = useState<CategoryStyle>("legible");
   const { name, idea, roles } = lightPalettes[variant];
   const shown = (mode === "system" ? systemMode : mode) === "dark" ? "dark" : "light";
   const schemes = compare ? (["light", "dark"] as const) : ([shown] as const);
@@ -79,7 +79,7 @@ function Body({ variant, compare }: { variant: string; compare: boolean }) {
     <>
       <p className={classes.intro}>
         <strong>Prototype for #174, invented data.</strong> Light palette {variant}, {name}: {idea} The dark scheme is
-        today&apos;s in every variant.
+        today&apos;s in every variant, with a lighter error red and field border.
       </p>
       <ToggleButtonGroup
         exclusive
@@ -90,13 +90,14 @@ function Body({ variant, compare }: { variant: string; compare: boolean }) {
         className={classes.categoryStyle}
       >
         <ToggleButton value="text">Category as colored text (today)</ToggleButton>
+        <ToggleButton value="legible">Same, shade adjusted to stay legible</ToggleButton>
         <ToggleButton value="dot">Category as colored dot</ToggleButton>
       </ToggleButtonGroup>
       <div className={compare ? classes.sideBySide : undefined}>
         {schemes.map((scheme) => (
           <section key={scheme} className={classes.schemePane} {...{ [SCHEME_ATTRIBUTE]: scheme }}>
-            {compare && <h2 className={classes.paneTitle}>{scheme === "light" ? `Light ${variant}` : "Dark (today)"}</h2>}
-            <SampleScreen categoryStyle={categoryStyle} />
+            {compare && <h2 className={classes.paneTitle}>{scheme === "light" ? `Light ${variant}` : "Dark"}</h2>}
+            <SampleScreen categoryStyle={categoryStyle} card={(scheme === "light" ? roles : currentDark).card} />
             <ContrastTable roles={scheme === "light" ? roles : currentDark} />
           </section>
         ))}

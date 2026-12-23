@@ -22,12 +22,23 @@ import {
 } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs from "dayjs";
+import { legibleColor } from "./legibleColor";
 import { CATEGORIES, TRANSACTIONS } from "./sampleData";
 import classes from "./prototype.module.scss";
 
-function CategoryChip({ category, categoryStyle }: { category: keyof typeof CATEGORIES; categoryStyle: "text" | "dot" }) {
-  const color = CATEGORIES[category];
-  if (categoryStyle === "text")
+export type CategoryStyle = "text" | "legible" | "dot";
+
+function CategoryChip({
+  category,
+  categoryStyle,
+  card,
+}: {
+  category: keyof typeof CATEGORIES;
+  categoryStyle: CategoryStyle;
+  card: string;
+}) {
+  const color = categoryStyle === "legible" ? legibleColor(CATEGORIES[category], card) : CATEGORIES[category];
+  if (categoryStyle !== "dot")
     return <Chip size="small" variant="outlined" label={category} style={{ color, borderColor: color }} />;
   return (
     <Chip
@@ -39,7 +50,7 @@ function CategoryChip({ category, categoryStyle }: { category: keyof typeof CATE
   );
 }
 
-export default function SampleScreen({ categoryStyle }: { categoryStyle: "text" | "dot" }) {
+export default function SampleScreen({ categoryStyle, card }: { categoryStyle: CategoryStyle; card: string }) {
   const [tab, setTab] = useState(0);
   const [type, setType] = useState("expense");
   const [account, setAccount] = useState("everyday");
@@ -82,7 +93,7 @@ export default function SampleScreen({ categoryStyle }: { categoryStyle: "text" 
                 <tr key={description}>
                   <td className={classes.muted}>{date}</td>
                   <td>{description}</td>
-                  <td><CategoryChip category={category} categoryStyle={categoryStyle} /></td>
+                  <td><CategoryChip category={category} categoryStyle={categoryStyle} card={card} /></td>
                   <td className={amount > 0 ? classes.income : classes.expense}>
                     {amount > 0 ? "+" : "−"}{Math.abs(amount).toFixed(2)} €
                   </td>
