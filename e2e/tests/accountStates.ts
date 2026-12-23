@@ -52,14 +52,25 @@ const SET_UP_ACCOUNTS_STATES: State[] = [
 const CHOOSE_ACCOUNTS_STATES: State[] = [
   { name: "choose accounts", open: openChooseAccounts },
   {
-    name: "choose accounts ignoring one",
-    open: (page) => chooseForFirstAccount(page, "Ignore"),
-  },
-  {
     name: "choose accounts with the actions open",
     open: async (page) => {
       await page.getByRole("combobox", { name: "What to do with this account" }).first().click();
       await expect(page.getByRole("listbox")).toBeVisible();
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    name: "choose accounts ignoring one",
+    open: (page) => chooseForFirstAccount(page, "Ignore"),
+  },
+  {
+    name: "connections re-enabling the ignored account",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.waitForURL("**/transaction-list");
+      await page.goto("/bank/connections");
+      await page.getByRole("button", { name: "Re-enable" }).click();
+      await expect(page.getByRole("button", { name: "Re-enable and sync" })).toBeVisible();
     },
   },
 ];
