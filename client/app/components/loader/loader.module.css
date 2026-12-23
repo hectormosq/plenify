@@ -1,5 +1,5 @@
 .loader {
-  --c:no-repeat linear-gradient(var(--inputLabel) 0 0);
+  --c:no-repeat linear-gradient(var(--pl-palette-text-secondary) 0 0);
   background: var(--c),var(--c),var(--c),var(--c);
   animation: l5 1.5s infinite cubic-bezier(0.3,1,0,1);
 }

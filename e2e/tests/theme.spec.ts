@@ -72,3 +72,18 @@ test("each side of the Income / Expense toggle keeps its own color all around", 
   await expect(page.getByRole("button", { name: "income" })).toHaveCSS("border-color", "rgb(50, 205, 50)");
   await expect(page.getByRole("button", { name: "expense" })).toHaveCSS("border-color", "rgb(255, 99, 71)");
 });
+
+test("the empty chart message follows the browser when its color scheme changes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/dashboard");
+  const message = page.getByText("No data to display");
+
+  for (const [colorScheme, textColor] of [
+    ["light", "rgb(23, 23, 23)"],
+    ["dark", "rgb(237, 237, 237)"],
+    ["light", "rgb(23, 23, 23)"],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(message).toHaveCSS("fill", textColor);
+  }
+});

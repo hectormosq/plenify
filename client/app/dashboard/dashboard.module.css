@@ -5,14 +5,10 @@
   gap: 0.5rem
 }
 
-.summaryContainer {
-  border: 1px solid red;
-}
-
 .transactionsHeader {
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--pl-palette-divider);
 }
 
 .overviewContainer{

@@ -1,10 +1,12 @@
 import { expect, Page, test } from "@playwright/test";
 import axe from "axe-core";
 import { ACCOUNT_SCREENS } from "./accountStates.js";
+import { unreadableChartTextShown } from "./chartText.js";
 import knownPairs from "./contrast-baseline.json" with { type: "json" };
 import { connectDemoBank } from "./demoBank.js";
 import { restoreInventedData } from "./inventedData.js";
 import { SCREENS } from "./screens.js";
+import { SUMMARY_STATES } from "./summaryStates.js";
 import { TRANSACTION_STATES } from "./transactionStates.js";
 import { UPLOAD_PARSER_STATES, UPLOAD_REVIEW_STATES } from "./uploadStates.js";
 
@@ -46,6 +48,7 @@ async function expectStatesToRead(page: Page, states: { name: string; open: (pag
   for (const { name, open } of states) {
     await open(page);
     for (const { pair, element } of await unreadablePairsShown(page, name)) unreadable.push(`${pair}: ${element}`);
+    unreadable.push(...(await unreadableChartTextShown(page, name)));
   }
   expect(unreadable, "text too close to its background").toEqual([]);
 }
@@ -59,6 +62,11 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectStatesToRead(page, states);
       });
     }
+
+    test("the dashboard, Overview and Profile read with and without data", async ({ page }) => {
+      test.slow();
+      await expectStatesToRead(page, SUMMARY_STATES);
+    });
 
     test("every screen reads, apart from the pairs waiting for the color theme (#174)", async ({ page }) => {
       await connectDemoBank(page);
