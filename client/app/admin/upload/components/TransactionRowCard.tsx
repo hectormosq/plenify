@@ -55,7 +55,7 @@ export default function TransactionRowCard({
         </div>
 
         {/* Body: Description/Notes | Categories | Date | Amount */}
-        <Grid container spacing={1} alignItems="flex-start">
+        <Grid container spacing={1} className={classes.rowColumns}>
           {/* Col 1: Description & Notes */}
           <Grid size={{ xs: 8, md: 4 }}>
             <Box className={classes.rowDescription}>

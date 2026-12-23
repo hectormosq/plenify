@@ -124,6 +124,10 @@
   gap: 4px;
 }
 
+.rowColumns {
+  align-items: flex-start;
+}
+
 .amountColumn {
   display: flex;
   flex-direction: column;

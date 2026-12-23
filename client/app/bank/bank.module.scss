@@ -1,3 +1,5 @@
+@use "../styles/shape";
+
 .navWrapper {
   margin-bottom: 20px;
 }
@@ -10,7 +12,7 @@
   padding: 10px 14px;
   background-color: var(--pl-palette-background-paper);
   color: var(--pl-palette-text-primary);
-  border-radius: calc(var(--pl-shape-borderRadius) * 2);
+  border-radius: shape.$component-radius;
 }
 
 .badge {
@@ -48,7 +50,7 @@
 .warning {
   margin-top: 10px;
   padding: 10px 14px;
-  border-radius: calc(var(--pl-shape-borderRadius) * 2);
+  border-radius: shape.$component-radius;
   font-size: 14px;
   a {
     text-decoration: underline;
@@ -69,7 +71,7 @@
   padding: 14px;
   background-color: var(--pl-palette-background-paper);
   color: var(--pl-palette-text-primary);
-  border-radius: calc(var(--pl-shape-borderRadius) * 2);
+  border-radius: shape.$component-radius;
   margin-bottom: 20px;
 
   h2 {
@@ -126,7 +128,7 @@
   gap: 10px;
   padding: 10px;
   border: 1px solid var(--pl-palette-divider);
-  border-radius: calc(var(--pl-shape-borderRadius) * 2);
+  border-radius: shape.$component-radius;
   background: transparent;
   color: inherit;
   text-align: left;
