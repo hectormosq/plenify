@@ -37,7 +37,7 @@
 
   &:hover {
     background: var(--componentBackground);
-    color: #ededed;
+    color: var(--foreground);
   }
 }
 
@@ -58,7 +58,7 @@
 }
 
 .warning {
-  color: #ffb300;
+  color: var(--warningColor);
 }
 
 .detail {

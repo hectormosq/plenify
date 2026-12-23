@@ -44,10 +44,4 @@
     border-color: var(--maincolor);
     opacity: 1;
   }
-
-  @media (prefers-color-scheme: dark) {
-    :global(input[type="date"]::-webkit-calendar-picker-indicator) {
-      filter: invert(1);
-    }
-  }
 }

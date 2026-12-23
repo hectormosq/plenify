@@ -4,7 +4,7 @@
   align-items: center;
   padding: 1rem;
   gap: 0.5rem;
-  border-bottom: 1px solid #454952;
+  border-bottom: 1px solid var(--border);
 }
 
 .descriptionContainer {

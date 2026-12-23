@@ -124,7 +124,7 @@ export default function CategorySelector({
                     sx={{ width: 17, height: 17, mr: "5px", ml: "-2px" }}
                     style={{
                       visibility: selected ? "visible" : "hidden",
-                      color: "var(--background)",
+                      color: "inherit",
                     }}
                   />
                   <Box
@@ -140,15 +140,7 @@ export default function CategorySelector({
                     style={{ backgroundColor: categories[option].color }}
                   />
                   <Box
-                    sx={(t) => ({
-                      flexGrow: 1,
-                      "& span": {
-                        color: "#8b949e",
-                        ...t.applyStyles("light", {
-                          color: "#586069",
-                        }),
-                      },
-                    })}
+                    sx={{ flexGrow: 1 }}
                   >
                     <span>{categories[option].name}</span>
                   </Box>
@@ -157,7 +149,7 @@ export default function CategorySelector({
                     sx={{ opacity: 0.6, width: 18, height: 18 }}
                     style={{
                       visibility: selected ? "visible" : "hidden",
-                      color: "var(--background)",
+                      color: "inherit",
                     }}
                   />
                 </li>
@@ -200,51 +192,34 @@ export default function CategorySelector({
 
 const StyledPopper = styled(Popper)(({ theme }) => ({
   border: "1px solid var(--border)",
-  backgroundColor: "var(--background)",
-  boxShadow: `0 8px 24px ${"rgba(149, 157, 165, 0.2)"}`,
-  color: "#24292e",
+  backgroundColor: "var(--componentBackground)",
+  boxShadow: theme.shadows[8],
+  color: "var(--foreground)",
   borderRadius: 6,
   width: 300,
   zIndex: theme.zIndex.modal,
   fontSize: 13,
-  ...theme.applyStyles("dark", {
-    border: "1px solid #30363d",
-    boxShadow: "0 8px 24px rgb(1, 4, 9)",
-    color: "#c9d1d9",
-    backgroundColor: "#1c2128",
-  }),
 }));
 
 const StyledInput = styled(InputBase)(({ theme }) => ({
   padding: 10,
   width: "100%",
-  borderBottom: "1px solid var(--foreground)",
-  ...theme.applyStyles("dark", {
-    borderBottom: "1px solid #30363d",
-  }),
+  borderBottom: "1px solid var(--border)",
   "& input": {
     borderRadius: 4,
     padding: 8,
     transition: theme.transitions.create(["border-color", "box-shadow"]),
     color: "var(--foreground)",
     backgroundColor: "var(--inputBackground)",
-    border: "1px solid #30363d",
-    ...theme.applyStyles("dark", {
-      backgroundColor: "#0d1117",
-      border: "1px solid #eaecef",
-    }),
+    border: "1px solid var(--pl-palette-field-border)",
     "&:focus": {
-      boxShadow: "0px 0px 0px 3px rgba(3, 102, 214, 0.3)",
-      borderColor: "#0366d6",
-      ...theme.applyStyles("dark", {
-        boxShadow: "0px 0px 0px 3px rgb(12, 45, 107)",
-        borderColor: "#388bfd",
-      }),
+      boxShadow: "0px 0px 0px 3px color-mix(in srgb, var(--maincolor) 30%, transparent)",
+      borderColor: "var(--maincolor)",
     },
   },
 }));
 
-const StyledAutocompletePopper = styled("div")(({ theme }) => ({
+const StyledAutocompletePopper = styled("div")(() => ({
   [`& .${autocompleteClasses.paper}`]: {
     boxShadow: "none",
     margin: 0,
@@ -253,24 +228,18 @@ const StyledAutocompletePopper = styled("div")(({ theme }) => ({
   },
   [`& .${autocompleteClasses.listbox}`]: {
     padding: 0,
-    backgroundColor: "var(--background)",
-    ...theme.applyStyles("dark", {
-      backgroundColor: "#1c2128",
-    }),
+    backgroundColor: "var(--componentBackground)",
     [`& .${autocompleteClasses.option}`]: {
       minHeight: "auto",
       alignItems: "flex-start",
       padding: "1rem",
       borderBottom: "1px solid var(--border)",
-      ...theme.applyStyles("dark", {
-        borderBottom: "1px solid #30363d",
-      }),
       '&[aria-selected="true"]': {
-        backgroundColor: "var(--inputBackground)",
+        backgroundColor: "var(--pl-palette-action-selected)",
       },
       [`&.${autocompleteClasses.focused}, &.${autocompleteClasses.focused}[aria-selected="true"]`]:
       {
-        backgroundColor: "var(--foreground)",
+        backgroundColor: "var(--pl-palette-action-focus)",
       },
     },
   },

@@ -1,27 +1,27 @@
 :root {
+  color-scheme: light dark;
   --fontFamily: Arial, Helvetica, sans-serif;
-  --background: #ffffff;
-  --foreground: #171717;
-  --disabled: #454952;
-  --border: #454952;
-  --maincolor: #32cd32;
-  --gradientmaincolor: #9acd32;
-  --expensescolor: #ff6347;
-  --incomescolor: #32cd32;
-  --inputLabel: #b3aea5;
-  --inputText: #171717;
+  --background: var(--pl-palette-background-default);
+  --foreground: var(--pl-palette-text-primary);
+  --disabled: var(--pl-palette-text-secondary);
+  --border: var(--pl-palette-divider);
+  --maincolor: var(--pl-palette-primary-main);
+  --gradientmaincolor: var(--pl-palette-primary-light);
+  --expensescolor: var(--pl-palette-expense-main);
+  --incomescolor: var(--pl-palette-income-main);
+  --inputLabel: var(--pl-palette-text-secondary);
+  --inputText: var(--pl-palette-text-primary);
+  --inputBackground: var(--pl-palette-background-paper);
   --buttonRadius: 4px;
   --componentRadius: 8px;
   --componentPadding: 10px;
-  --errorColor: #ed4337;
-  --warningColor: #e6a100;
-  --infoColor: #3b8eea;
-  --highlightColor: red;
-  --componentBackground: #1a1f25; // We need default colors for a default theme
-  --componentForeground: #ededed;
+  --errorColor: var(--pl-palette-error-main);
+  --warningColor: var(--pl-palette-warning-main);
+  --infoColor: var(--pl-palette-info-main);
+  --highlightColor: var(--pl-palette-error-main);
+  --componentBackground: var(--pl-palette-background-paper);
+  --componentForeground: var(--pl-palette-text-primary);
 }
-
-
 
 body {
   color: var(--foreground);
@@ -49,16 +49,6 @@ h2 {
   font-size: 1.2rem;
   font-weight: 400;
   margin-bottom: 15px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --inputBackground: #1c2027;
-    --inputText: #ddd6cb;
-    --componentBackground: #1a1f25;
-  }
 }
 
 @media only screen and (max-width: 768px) {

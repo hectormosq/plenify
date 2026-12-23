@@ -17,6 +17,10 @@ export default function TransactionTypeSelector(props: {
         props.value === TransactionType.INCOME
           ? "var(--incomescolor)"
           : "var(--expensescolor)",
+      color:
+        props.value === TransactionType.INCOME
+          ? "var(--pl-palette-income-contrastText)"
+          : "var(--pl-palette-expense-contrastText)",
     },
   }));
 

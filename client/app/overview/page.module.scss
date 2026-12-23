@@ -52,7 +52,7 @@
   }
 
   & th {
-    background-color: #22272f;
+    background-color: color-mix(in srgb, var(--componentBackground) 96%, var(--foreground));
     & :first-child {
       border-top-left-radius: var(--componentRadius);
       border-bottom-left-radius: var(--componentRadius);
@@ -74,17 +74,17 @@
     padding: 10px 10px;
   }
   & tr {
-    border-bottom: 1px solid #2c2f35;
+    border-bottom: 1px solid var(--border);
     &:last-child {
       border-bottom: none;
     }
   }
 
   & tfoot {
-    background-color: #22272f;
+    background-color: color-mix(in srgb, var(--componentBackground) 96%, var(--foreground));
 
     & td {
-      background-color: #22272f;
+      background-color: color-mix(in srgb, var(--componentBackground) 96%, var(--foreground));
       font-weight: bold;
       text-align: right;
     }
@@ -105,7 +105,7 @@
 
 .groupItem {
   td {
-    background-color: color-mix(in srgb, #22272f 95%, white 5%);
+    background-color: color-mix(in srgb, var(--componentBackground) 94%, var(--foreground));
   }
   & :first-child {
     margin-left: 10px;
@@ -113,7 +113,7 @@
 }
 
 .overviewRow:hover > td {
-  background: color-mix(in srgb, #22272f 75%, white 25%);
+  background: color-mix(in srgb, var(--componentBackground) 90%, var(--foreground));
 }
 
 .overviewColumn {

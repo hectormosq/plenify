@@ -2,16 +2,16 @@ import { TextField as MuiTextField, TextFieldProps as MuiTextFieldProps, styled 
 
 const StyledTextField = styled(MuiTextField)<MuiTextFieldProps>(() => ({
   "& .MuiInputLabel-root": {
-    color: "var(--secondary)",
+    color: "var(--inputLabel)",
   },
   "& .MuiInputLabel-root.Mui-focused": {
-    color: "var(--primary)",
+    color: "var(--maincolor)",
   },
   "& .MuiInputBase-input": {
     color: "var(--foreground)",
   },
   "& .MuiOutlinedInput-notchedOutline": {
-    borderColor: "rgba(255, 255, 255, 0.23)",
+    borderColor: "var(--pl-palette-field-border)",
   },
   "& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline": {
     borderColor: "var(--foreground)",

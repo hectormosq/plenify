@@ -111,7 +111,8 @@ export default function Header() {
       <IconButton
         color="inherit"
         onClick={handleDrawerToggle}
-        sx={{ mr: 2, display: { sm: "none" } }}
+        aria-label="Open navigation"
+        className={classes.drawerButton}
       >
         <MenuIcon />
       </IconButton>
@@ -162,11 +163,12 @@ export default function Header() {
             onClick={handleSettingsMenuClick}
             size="small"
             sx={{ ml: 1 }}
+            aria-label="Settings"
             aria-controls={settingsOpen ? "settings-menu" : undefined}
             aria-haspopup="true"
             aria-expanded={settingsOpen ? "true" : undefined}
           >
-            <SettingsIcon sx={{ color: "white" }} />
+            <SettingsIcon />
           </IconButton>
           <Menu
             anchorEl={anchorEl}
@@ -325,7 +327,7 @@ export default function Header() {
             >
               Import DB
             </Link>
-            <Divider sx={{ my: 1, bgcolor: 'rgba(255,255,255,0.1)' }} />
+            <Divider sx={{ my: 1 }} />
             {session ? (
               <>
                  <Link className={classes.linkItem} href="/profile">

@@ -13,7 +13,7 @@ const StyledCard = styled(MuiCard)(() => ({
       "&:last-child": { paddingBottom: "24px" }
   },
   "& .MuiTypography-colorTextSecondary": {
-    color: "var(--secondary)", // Using CSS Variable for secondary text
+    color: "var(--inputLabel)", // Using CSS Variable for secondary text
   },
   "& .MuiTypography-root": {
     color: "var(--foreground)", // Default to foreground for other typography

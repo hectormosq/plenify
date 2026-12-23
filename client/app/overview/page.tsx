@@ -324,7 +324,7 @@ function OverviewRow(props: {
   const rowStyle = {
     backgroundColor:
       depth > 0
-        ? `color-mix(in srgb, var(--componentBackground), white ${depth * 4}%)`
+        ? `color-mix(in srgb, var(--componentBackground), var(--foreground) ${depth * 4}%)`
         : undefined,
     cursor: "pointer",
   };

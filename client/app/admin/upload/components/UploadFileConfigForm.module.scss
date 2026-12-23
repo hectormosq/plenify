@@ -80,7 +80,7 @@
     }
 
     &:nth-child(odd) {
-      background-color: rgba(0, 0, 0, 0.3);
+      background-color: color-mix(in srgb, var(--componentBackground), var(--background));
     }
 
     &.selectedRow {
@@ -88,6 +88,11 @@
       opacity: 1;
       background-color: var(--foreground);
       color: var(--background);
+
+      .dateReading {
+        border-color: currentColor;
+        color: inherit;
+      }
     }
   }
 }

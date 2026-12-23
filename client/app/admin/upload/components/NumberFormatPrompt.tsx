@@ -8,9 +8,7 @@ const formatNames: Record<NumberFormat, string> = {
   decimalPoint: "decimal point (1,234.56)",
 };
 
-const textOnDarkCard = "#ddd6cb";
-
-const readableAlert = { color: textOnDarkCard, textTransform: "none" };
+const readableAlert = { color: "text.primary", textTransform: "none" };
 
 const allFormats: NumberFormat[] = ["decimalComma", "decimalPoint"];
 
@@ -44,9 +42,8 @@ function ReadingChoice({
             fontSize: "1.1rem",
             textTransform: "none",
             px: 3,
-            color: textOnDarkCard,
-            borderColor: "rgba(221, 214, 203, 0.5)",
-            "&.Mui-selected, &.Mui-selected:hover": { color: "#fff", backgroundColor: "rgba(255, 255, 255, 0.2)" },
+            color: "text.primary",
+            borderColor: "field.border",
           }}
         >
           {label}

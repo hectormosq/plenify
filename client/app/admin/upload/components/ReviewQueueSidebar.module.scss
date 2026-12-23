@@ -68,8 +68,6 @@
   padding: 0.5rem;
   border-top: 1px solid var(--border);
 
-  // MUI Pagination defaults to text.primary (near-black), same no-ThemeProvider
-  // contrast issue as the rest of this feature - invisible against the dark sidebar.
   :global(.MuiPaginationItem-root) {
     color: var(--foreground);
     border-color: var(--border);

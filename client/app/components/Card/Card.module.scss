@@ -6,6 +6,6 @@
   
   /* Ensure text inside content is readable */
   :global(.MuiTypography-colorTextSecondary) {
-    color: var(--secondary) !important;
+    color: var(--inputLabel) !important;
   }
 }
