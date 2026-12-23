@@ -1,5 +1,7 @@
 .shades {
   --category-shade: var(--category-light);
+  color: var(--category-shade);
+  border-color: var(--category-shade);
 }
 
 :global([data-color-scheme="dark"]) .shades {

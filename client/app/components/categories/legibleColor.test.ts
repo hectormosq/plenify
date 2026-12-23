@@ -38,9 +38,9 @@ describe.each(["light", "dark"] as const)("legible color on a %s card", (scheme)
   });
 
   it("changes a color by no more than it needs", () => {
-    const barelyPassing = shown.filter((color, index) => color !== seedColors[index]);
+    const adjusted = shown.filter((color, index) => color !== seedColors[index]);
 
-    expect(barelyPassing.filter((color) => exactContrast(color, card) > 4.6)).toEqual([]);
+    expect(adjusted.filter((color) => exactContrast(color, card) > 4.6)).toEqual([]);
   });
 });
 
