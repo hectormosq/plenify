@@ -1,14 +1,15 @@
 import { expect, Page } from "@playwright/test";
 
 const DRIVE_MODIFIED = "2026-03-02T10:00:00Z";
-const NEWER_DATA_VERSION = "999";
+export const CURRENT_DATA_VERSION = 4;
+const NEWER_DATA_VERSION = 999;
 
 interface DriveBackup {
   lastUpdated: number;
-  dataVersion?: string;
+  dataVersion?: number;
 }
 
-export async function signInToInventedDrive(page: Page, backup: DriveBackup | null) {
+async function signInToInventedDrive(page: Page, backup: DriveBackup | null) {
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({
       json: {
@@ -20,14 +21,14 @@ export async function signInToInventedDrive(page: Page, backup: DriveBackup | nu
   );
   await page.route("https://www.googleapis.com/**", (route) => {
     if (route.request().url().includes("alt=media")) {
-      return route.fulfill({ body: JSON.stringify([{ transactions: {}, categories: {}, transactionCategories: {} }, { dataVersion: 4 }]) });
+      return route.fulfill({ body: JSON.stringify([{ transactions: {}, categories: {}, transactionCategories: {} }, { dataVersion: CURRENT_DATA_VERSION }]) });
     }
     const file = backup && {
       id: "invented-backup",
       modifiedTime: DRIVE_MODIFIED,
       appProperties: {
         lastUpdated: String(backup.lastUpdated),
-        ...(backup.dataVersion ? { dataVersion: backup.dataVersion } : {}),
+        ...(backup.dataVersion ? { dataVersion: String(backup.dataVersion) } : {}),
       },
     };
     return route.fulfill({ json: { files: file ? [file] : [] } });

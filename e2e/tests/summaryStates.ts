@@ -1,6 +1,6 @@
 import { expect, Page } from "@playwright/test";
 import { restoreInventedData } from "./inventedData.js";
-import { newerDriveBackup, openSignedInProfile } from "./profileSession.js";
+import { CURRENT_DATA_VERSION, newerDriveBackup, openSignedInProfile } from "./profileSession.js";
 
 interface State {
   name: string;
@@ -12,16 +12,16 @@ const openScreen = async (page: Page, path: string) => {
   await page.waitForLoadState("networkidle");
 };
 
-const UNSUMMABLE = ["Invented unknown", "Invented unpriced"];
+const NEEDING_ATTENTION_WITHOUT_A_TOTAL = ["Invented unknown", "Invented unpriced"];
 
-const deleteTransactionsThatCannotBeAddedUp = async (page: Page) => {
+const deleteTransactionsNeedingAttention = async (page: Page) => {
   await openScreen(page, "/transaction-list");
-  for (const description of UNSUMMABLE) {
+  for (const description of NEEDING_ATTENTION_WITHOUT_A_TOTAL) {
     await page.getByRole("checkbox", { name: `Select ${description}` }).check();
   }
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByRole("button", { name: `Delete ${UNSUMMABLE.length} transactions` }).click();
-  await expect(page.getByRole("checkbox", { name: `Select ${UNSUMMABLE[0]}` })).toBeHidden();
+  await page.getByRole("button", { name: `Delete ${NEEDING_ATTENTION_WITHOUT_A_TOTAL.length} transactions` }).click();
+  await expect(page.getByRole("checkbox", { name: `Select ${NEEDING_ATTENTION_WITHOUT_A_TOTAL[0]}` })).toBeHidden();
 };
 
 export const SUMMARY_STATES: State[] = [
@@ -43,7 +43,7 @@ export const SUMMARY_STATES: State[] = [
     name: "dashboard with data",
     open: async (page) => {
       await restoreInventedData(page);
-      await deleteTransactionsThatCannotBeAddedUp(page);
+      await deleteTransactionsNeedingAttention(page);
       await openScreen(page, "/dashboard");
     },
   },
@@ -80,7 +80,7 @@ export const SUMMARY_STATES: State[] = [
   {
     name: "Profile after a pull",
     open: async (page) => {
-      await openSignedInProfile(page, { lastUpdated: 1, dataVersion: "4" }, "Local Changes (Push Needed)");
+      await openSignedInProfile(page, { lastUpdated: 1, dataVersion: CURRENT_DATA_VERSION }, "Local Changes (Push Needed)");
       await page.getByRole("button", { name: "Pull from Cloud" }).click();
       await expect(page.getByText("Successfully pulled and restored")).toBeVisible();
     },
