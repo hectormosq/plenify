@@ -17,10 +17,6 @@
 .filterInput {
   margin: 0.75rem;
 
-  :global(.MuiOutlinedInput-notchedOutline) {
-    border-color: var(--border);
-  }
-
   :global(.MuiInputBase-input) {
     color: var(--foreground);
   }
@@ -40,10 +36,6 @@
 
 .sortSelect {
   flex: 1;
-
-  :global(.MuiOutlinedInput-notchedOutline) {
-    border-color: var(--border);
-  }
 
   :global(.MuiSelect-select) {
     color: var(--foreground);
@@ -68,8 +60,6 @@
   padding: 0.5rem;
   border-top: 1px solid var(--border);
 
-  // MUI Pagination defaults to text.primary (near-black), same no-ThemeProvider
-  // contrast issue as the rest of this feature - invisible against the dark sidebar.
   :global(.MuiPaginationItem-root) {
     color: var(--foreground);
     border-color: var(--border);

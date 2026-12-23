@@ -27,13 +27,12 @@
     font-size: 1rem;
     font-family: "Montserrat", sans-serif;
     text-transform: uppercase;
-    color: #b3aea5;
+    color: var(--inputLabel);
     font-weight: bold;
   }
 
   & input,
-  textarea,
-  &__input {
+  textarea {
     @include inputs.field;
   }
 

@@ -2,19 +2,7 @@ import { expect, Page, test } from "@playwright/test";
 import axe from "axe-core";
 import knownPairs from "./contrast-baseline.json" with { type: "json" };
 import { connectDemoBank } from "./demoBank.js";
-
-const SCREENS = [
-  "/dashboard",
-  "/overview",
-  "/transaction-list",
-  "/admin/add",
-  "/admin/upload",
-  "/admin/accounts",
-  "/admin/categories",
-  "/bank/connections",
-  "/sources/skipped",
-  "/profile",
-];
+import { SCREENS } from "./screens.js";
 
 const CATEGORY_CHIPS = ".MuiChip-root";
 

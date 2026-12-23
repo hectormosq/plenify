@@ -5,8 +5,14 @@
   border-bottom: 1px solid var(--border);
   border-radius: var(--componentRadius);
 
-  &.Mui-selected {
-    background-color: var(--inputBackground) !important;
+  &:global(.Mui-focusVisible) {
+    background-color: transparent;
+    outline: 2px solid var(--pl-palette-primary-main);
+    outline-offset: -2px;
+  }
+
+  &:global(.Mui-selected) {
+    background-color: var(--pl-palette-background-default);
     border-left: 3px solid var(--maincolor);
   }
 }

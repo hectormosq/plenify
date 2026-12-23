@@ -1,11 +1,11 @@
 .textField {
   /* Override default MUI label colors for dark mode */
   :global(.MuiInputLabel-root) {
-      color: var(--secondary);
+      color: var(--inputLabel);
   }
   
   :global(.MuiInputLabel-root.Mui-focused) {
-      color: var(--primary); /* Or specific accent color */
+      color: var(--maincolor); /* Or specific accent color */
   }
 
   /* Input text color */
@@ -15,7 +15,7 @@
 
   /* Border colors */
   :global(.MuiOutlinedInput-notchedOutline) {
-      border-color: rgba(255, 255, 255, 0.23);
+      border-color: var(--pl-palette-field-border);
   }
 
   :global(.MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline) {

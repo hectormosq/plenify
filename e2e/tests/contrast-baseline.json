@@ -1,22 +1,4 @@
 {
-  "light": [
-    "/admin/add #b3aea5 on #ffffff",
-    "/admin/add #ffffff on #32cd32",
-    "/bank/connections #ffca28 on #ffffff",
-    "/dashboard #9acd32 on #ffffff",
-    "/dashboard #b3aea5 on #ffffff",
-    "/overview #171717 on #1a1f25",
-    "/overview #171717 on #22272f",
-    "/profile #171717 on #1a1f25",
-    "/profile #1976d2 on #1a1f25",
-    "/transaction-list #b3aea5 on #ffffff"
-  ],
-  "dark": [
-    "/admin/accounts #1976d2 on #0a0a0a",
-    "/admin/add #ededed on #ff6347",
-    "/admin/add #ffffff on #32cd32",
-    "/admin/categories #9c27b0 on #0a0a0a",
-    "/admin/upload #454952 on #0a0a0a",
-    "/profile #1976d2 on #1a1f25"
-  ]
+  "light": [],
+  "dark": []
 }

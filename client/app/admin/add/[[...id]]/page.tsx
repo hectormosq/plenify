@@ -267,7 +267,7 @@ export default function AdminPage() {
                     }}
                     render={({ field }) => (
                       <InputNumber
-                        className={classes.form__input}
+                        className={classes.form__item}
                         {...field}
                         prefix={accountCurrency}
                         onChange={(values) => {
@@ -313,7 +313,7 @@ export default function AdminPage() {
                     rules={{ required: REQUIRED_FIELD_ERROR }}
                     render={({ field }) => (
                       <TextField
-                        className={classes.form__input}
+                        className={classes.form__item}
                         {...field}
                         onChange={(e) => {
                           field.onChange(e.target.value);

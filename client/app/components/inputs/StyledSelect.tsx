@@ -38,14 +38,12 @@ export default function StyledSelect({
 const StyledSelectLocal = styled(Select)(() => ({
   [`&.MuiSelect-root`]: {
     width: "100%",
-    color: "#ddd6cb",
-    borderradius: "4px",
-    border: "1px solid var(--border)",
+    color: "var(--inputText)",
   },
   [`&.MuiSelect-select`]: {
     padding: 0,
   },
   [`.MuiSvgIcon-root`]: {
-    color: "#ddd6cb",
+    color: "var(--inputText)",
   },
 }));

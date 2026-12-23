@@ -12,8 +12,6 @@ type RestoreBackupDialogProps = {
   onCancel: () => void;
 };
 
-const followsColorScheme = { color: "var(--foreground)" };
-
 const versionsOf = (backupVersion: number) =>
   backupVersion === UNVERSIONED
     ? `It has no data version; this app uses data version ${DATA_VERSION}.`
@@ -26,9 +24,8 @@ export default function RestoreBackupDialog({ open, source, backupVersion, onCon
     <Dialog
       open={open}
       onClose={onCancel}
-      slotProps={{ paper: { sx: { backgroundColor: "var(--background)", ...followsColorScheme } } }}
     >
-      <DialogTitle sx={followsColorScheme}>Restore Backup</DialogTitle>
+      <DialogTitle>Restore Backup</DialogTitle>
       <DialogContent>
         {comparison === "newer" ? (
           <Notice tone="warning">
@@ -43,7 +40,7 @@ export default function RestoreBackupDialog({ open, source, backupVersion, onCon
                 {versionsOf(backupVersion)}
               </Notice>
             )}
-            <DialogContentText sx={{ ...followsColorScheme, mt: comparison === "older" ? 2 : 0 }}>
+            <DialogContentText sx={{ mt: comparison === "older" ? 2 : 0 }}>
               You are about to restore data from <strong>{source}</strong>. This <strong>replaces</strong> all current
               data on this device with the Backup.
             </DialogContentText>
