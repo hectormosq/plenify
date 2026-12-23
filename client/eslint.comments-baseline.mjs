@@ -15,7 +15,6 @@ export default [
   "app/components/AutoSyncHandler.tsx",
   "app/components/Card/Card.tsx",
   "app/components/categories/CategorySelector.tsx",
-  "app/components/header/index.tsx",
   "app/components/inputs/InputNumber.tsx",
   "app/dashboard/page.tsx",
   "app/lib/auth.ts",

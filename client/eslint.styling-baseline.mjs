@@ -13,7 +13,6 @@ export default [
   "app/components/categories/CategorySelector.tsx",
   "app/components/categories/CategoryTag.tsx",
   "app/components/date/StyledDate.tsx",
-  "app/components/header/index.tsx",
   "app/components/inputs/StyledSelect.tsx",
   "app/components/inputs/Switch.tsx",
   "app/components/inputs/TextField.module.scss",

@@ -15,6 +15,8 @@ declare module "@mui/material/styles" {
   }
 }
 
+export const COLOR_SCHEME_ATTRIBUTE = "data-color-scheme";
+
 const WCAG_AA_TEXT = 4.5;
 const HOVER_THAT_KEEPS_DARK_TEXT_READABLE = { light: 0.2, dark: 0.1 };
 
@@ -71,7 +73,7 @@ const paletteOf = (roles: typeof light) => ({
 });
 
 const theme = createTheme({
-  cssVariables: { cssVarPrefix: "pl", colorSchemeSelector: "media" },
+  cssVariables: { cssVarPrefix: "pl", colorSchemeSelector: COLOR_SCHEME_ATTRIBUTE },
   colorSchemes: {
     light: { palette: paletteOf(light) },
     dark: {
