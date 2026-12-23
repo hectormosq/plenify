@@ -5,6 +5,7 @@ import { DEFAULT_CURRENCY } from "../models/currencies";
 import { AccountTarget, createAccount } from "./accounts";
 import { descriptionMatches } from "../models/transaction";
 import { recordLegacyTransactions } from "./sourceRecords";
+import { changeDurably } from "./durableChange";
 
 export const UNASSIGNED_GROUP_NAME = "Unassigned";
 
@@ -183,6 +184,9 @@ export function reassignKnownLegacyAccounts(service: PlenifyService) {
   return moved;
 }
 
+const BACKUP_NOT_STORED =
+  "This browser could not store the Backup, so your earlier data was kept. Check the free space on this device and try again.";
+
 export async function restoreBackup(service: PlenifyService, json: string, options: RestoreOptions = {}) {
   const store = service.store;
   const records = store.getTable(Tables.legacyAccounts);
@@ -192,18 +196,23 @@ export async function restoreBackup(service: PlenifyService, json: string, optio
       return store.hasRow(Tables.accounts, accountId) ? [[accountId, store.getRow(Tables.accounts, accountId)]] : [];
     })
   );
-  await service.importDb(json, options);
-  store.transaction(() => {
-    for (const [accountId, account] of Object.entries(accounts)) {
-      if (!store.hasRow(Tables.accounts, accountId)) store.setRow(Tables.accounts, accountId, account);
-    }
-    for (const [recordId, record] of Object.entries(records)) {
-      if (!store.hasRow(Tables.legacyAccounts, recordId)) store.setRow(Tables.legacyAccounts, recordId, record);
-    }
-  });
-  reassignKnownLegacyAccounts(service);
-  recordLegacyTransactions(service);
-  await service.persister.save();
+  await changeDurably(
+    service.persister,
+    async () => {
+      await service.importDb(json, options);
+      store.transaction(() => {
+        for (const [accountId, account] of Object.entries(accounts)) {
+          if (!store.hasRow(Tables.accounts, accountId)) store.setRow(Tables.accounts, accountId, account);
+        }
+        for (const [recordId, record] of Object.entries(records)) {
+          if (!store.hasRow(Tables.legacyAccounts, recordId)) store.setRow(Tables.legacyAccounts, recordId, record);
+        }
+      });
+      reassignKnownLegacyAccounts(service);
+      recordLegacyTransactions(service);
+    },
+    BACKUP_NOT_STORED
+  );
 }
 
 export const hasTransactionsWithoutAccount = (service: PlenifyService) =>

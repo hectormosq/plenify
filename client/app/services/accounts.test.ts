@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import "fake-indexeddb/auto";
 import PlenifyService, { Tables } from "./plenify";
 import { assignLegacyAccounts, restoreBackup } from "./legacyAccounts";
 import {
@@ -12,13 +13,6 @@ import {
   renameAccount,
   setAccountKind,
 } from "./accounts";
-
-jest.mock("tinybase/persisters/persister-indexed-db", () => ({
-  createIndexedDbPersister: (store: unknown) => ({
-    getStore: () => store,
-    save: async () => undefined,
-  }),
-}));
 
 function makeService() {
   const service = new PlenifyService();
