@@ -1,0 +1,102 @@
+import { expect, Page } from "@playwright/test";
+
+const ACCOUNT = "invented-account";
+export const BANK_SOURCE = "invented-source";
+
+const today = new Date();
+today.setHours(12, 0, 0, 0);
+
+const transaction = (description: string, amount: number, cells: Record<string, unknown> = {}) => ({
+  accountId: ACCOUNT,
+  description,
+  notes: "",
+  amount,
+  currency: "EUR",
+  transactionType: "EXPENSE",
+  sample: false,
+  date: today.getTime(),
+  createdTs: 1,
+  ...cells,
+});
+
+const bankRecord = (description: string, amount: number, transactionId: string, dismissed = false) => ({
+  kind: "bank",
+  source: BANK_SOURCE,
+  entryReference: description,
+  bookingDate: today.toISOString().slice(0, 10),
+  amount: -amount,
+  currency: "EUR",
+  description,
+  transaction: transactionId,
+  dismissed,
+});
+
+const typedByHand = (transactionId: string) => ({ kind: "manual", transaction: transactionId });
+
+const tables = {
+  categories: {
+    food: { name: "Food", color: "#43a047" },
+    home: { name: "Home", color: "#795548" },
+    pay: { name: "Pay", color: "#fdd835" },
+  },
+  accounts: {
+    [ACCOUNT]: { name: "Invented account", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
+  },
+  sources: {
+    [BANK_SOURCE]: { sourceKind: "bank", account: ACCOUNT, status: "active", ibanMasked: "**** 0000" },
+  },
+  transactions: {
+    salary: transaction("Invented salary", 1500, { transactionType: "INCOME" }),
+    rent: transaction("Invented rent", 600, { matchedAutomatically: true }),
+    market: transaction("Invented market", 42.5, { possibleGapOrDuplicate: true }),
+    waiting: transaction("CARD PAYMENT COFFEE CORNER", 2.5, { possibleMatch: true }),
+    coffee: transaction("Coffee corner", 2.5, { notes: "With a friend" }),
+    apart: transaction("CARD PAYMENT BOOKSHOP", 12),
+    book: transaction("Bookshop", 12),
+    noDate: { ...transaction("Invented undated", 5), date: undefined },
+    noAmount: { ...transaction("Invented unpriced", 0), amount: undefined },
+    noDescription: transaction("", 9),
+    badType: transaction("Invented unknown", 7, { transactionType: "OTHER" }),
+  },
+  transactionCategories: {
+    salary: { transaction: "salary", category: "pay" },
+    rent: { transaction: "rent", category: "home" },
+    market: { transaction: "market", category: "food" },
+    coffee: { transaction: "coffee", category: "food" },
+  },
+  sourceRecords: {
+    waiting: bankRecord("CARD PAYMENT COFFEE CORNER", 2.5, "waiting"),
+    coffee: typedByHand("coffee"),
+    apart: bankRecord("CARD PAYMENT BOOKSHOP", 12, "apart"),
+    book: typedByHand("book"),
+    skipped: bankRecord("CARD PAYMENT SKIPPED KIOSK", 3.2, "", true),
+  },
+  differentMovements: {
+    "apart|book": { record: "apart", transaction: "book", ts: 1 },
+  },
+  changes: {
+    apart: {
+      transaction: "apart",
+      action: "differentMovements",
+      automatic: false,
+      record: "apart",
+      candidates: JSON.stringify(["book"]),
+      ts: 1,
+    },
+  },
+};
+
+export async function restoreInventedData(page: Page) {
+  const backup = JSON.stringify([tables, { dataVersion: 4 }]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.goto("/dashboard");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const fileChooser = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: "Import / Restore DB" }).click();
+  await (await fileChooser).setFiles({ name: "invented.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+  const restored = page.waitForEvent("load");
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await restored;
+  await expect(page.getByText("Invented salary")).toBeVisible();
+}

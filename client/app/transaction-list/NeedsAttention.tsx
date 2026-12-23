@@ -170,7 +170,7 @@ function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onD
         label="Account"
         value={accountId}
         onChange={(event) => setAccountId(event.target.value)}
-        sx={{ minWidth: 200 }}
+        className={classes.wideSelect}
       >
         {accounts.map((account) => (
           <MenuItem key={account.id} value={account.id}>
@@ -186,7 +186,7 @@ function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onD
       </Button>
       {confirmingDelete && (
         <Dialog open onClose={() => setConfirmingDelete(false)}>
-          <DialogTitle sx={{ color: "text.primary" }}>Delete {plural(count, "transaction")}?</DialogTitle>
+          <DialogTitle>Delete {plural(count, "transaction")}?</DialogTitle>
           <DialogContent>
             <DialogContentText>
               The selected {plural(count, "transaction")} will be deleted with their Categories. This can&apos;t be
@@ -226,7 +226,7 @@ function Filters({
         label="Account"
         value={filter.account}
         onChange={(event) => onChange({ ...filter, account: event.target.value })}
-        sx={{ minWidth: 200 }}
+        className={classes.wideSelect}
         SelectProps={{ displayEmpty: true }}
         InputLabelProps={{ shrink: true }}
       >
@@ -243,7 +243,7 @@ function Filters({
         label="Problem"
         value={filter.problem}
         onChange={(event) => onChange({ ...filter, problem: event.target.value as AttentionProblem | "" })}
-        sx={{ minWidth: 200 }}
+        className={classes.wideSelect}
         SelectProps={{ displayEmpty: true }}
         InputLabelProps={{ shrink: true }}
       >
@@ -345,7 +345,7 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
                 <td>{transaction.accountName}</td>
                 <td>
                   {transaction.problems.map((problem) => (
-                    <Chip key={problem} size="small" variant="outlined" label={problem} className={classes.problem} />
+                    <Chip key={problem} size="small" color="error" variant="outlined" label={problem} className={classes.problem} />
                   ))}
                 </td>
                 <td>
