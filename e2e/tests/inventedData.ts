@@ -98,5 +98,5 @@ export async function restoreInventedData(page: Page) {
   const restored = page.waitForEvent("load");
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await restored;
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Invented salary")).toBeVisible();
 }

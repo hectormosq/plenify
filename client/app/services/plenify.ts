@@ -613,7 +613,7 @@ export default class PlenifyService {
       notes: transaction.notes?.toString() || "",
       amount: typeof transaction.amount === "number" ? transaction.amount : NaN,
       currency: String(transaction.currency || DEFAULT_CURRENCY) as currency,
-      tags: transactionCategoriesGrouped[id],
+      tags: transactionCategoriesGrouped[id] ?? [],
       transactionType: String(transaction.transactionType ?? "") as TransactionType,
       ...matchMarksOf(transaction),
     };

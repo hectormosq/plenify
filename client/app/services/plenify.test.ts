@@ -124,6 +124,15 @@ describe("Transactions with missing cells in a month", () => {
     );
   });
 
+  it("gives a Transaction without Categories an empty list of them", async () => {
+    const service = new PlenifyService();
+    await service.importDb(backupOf({ ...originalTables, transactions: { uncategorized: validRow } }));
+
+    const { ALL } = service.getTransactionsByRangeDate("2025-11-01T00:00:00", "2025-12-31T23:59:59");
+
+    expect(ALL.map((t) => t.tags)).toEqual([[]]);
+  });
+
   it("keeps a Transaction of unknown type out of Income and Expense in a month", async () => {
     const service = new PlenifyService();
     await service.importDb(
