@@ -3,25 +3,56 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem 0.5rem;
-}
 
-.mainTitle {
-    font-weight: bold;
-    font-size: 1.5rem;
-  }
-
-@media (min-width: 768px) {
-  .header {
+  @media (min-width: 768px) {
     padding: 2rem;
   }
 }
 
+.mainTitle {
+  font-weight: bold;
+  font-size: 1.5rem;
+}
+
 .drawerButton {
   margin-right: 1rem;
+}
 
+.drawerButton,
+.mobileOnly {
   @media (min-width: 600px) {
     display: none;
   }
+}
+
+.desktopBar {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+
+  @media (min-width: 600px) {
+    display: flex;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+}
+
+.action {
+  margin-left: 0.5rem;
+}
+
+.signIn {
+  margin-left: 0.5rem;
+  text-transform: none;
+}
+
+.avatar {
+  width: 2rem;
+  height: 2rem;
 }
 
 .nav ul {
@@ -35,7 +66,7 @@
 
 .nav a {
   text-decoration: none;
-  color: var(--foreground);
+  color: var(--pl-palette-text-primary);
   font-weight: bold;
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
@@ -45,19 +76,8 @@
 .nav a:active {
   background: linear-gradient(
     90deg,
-    var(--maincolor),
-    var(--gradientmaincolor)
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.active {
-  background: linear-gradient(
-    90deg,
-    var(--maincolor),
-    var(--gradientmaincolor)
+    var(--pl-palette-primary-main),
+    var(--pl-palette-primary-light)
   );
   background-clip: text;
   -webkit-background-clip: text;
@@ -65,17 +85,22 @@
 }
 
 .drawerContainer {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  background-color: var(--componentBackground);
-  height: 100%;
+  flex-shrink: 0;
+  min-height: 100%;
+  border: 1px solid var(--pl-palette-divider);
   min-width: 14rem;
-
-  & .linkItem, Link {
-    color: var(--foreground);
-    padding: 0.5rem;
-  }
-  
 }
 
+.drawerLinks {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawerDivider {
+  margin: 0.5rem 0;
+}
+
+.linkItem {
+  color: var(--pl-palette-text-primary);
+  padding: 0.5rem;
+}

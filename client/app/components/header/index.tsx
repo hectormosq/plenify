@@ -10,7 +10,6 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import PersonIcon from "@mui/icons-material/Person";
 import {
-  Box,
   Divider,
   Drawer,
   IconButton,
@@ -29,6 +28,8 @@ import type { RestoreOptions } from "../../services/plenify";
 import RestoreBackupDialog from "../RestoreBackupDialog/RestoreBackupDialog";
 import { signIn, signOut, useSession } from "next-auth/react";
 import BankSyncIndicator from "../../bank/components/BankSyncIndicator";
+import ColorSchemeMenuItems from "../ColorScheme/ColorSchemeMenuItems";
+import ColorSchemeToggle from "../ColorScheme/ColorSchemeToggle";
 
 type PickedBackup = { name: string; content: string; dataVersion: number };
 
@@ -69,7 +70,6 @@ export default function Header() {
 
   const handleImportClick = () => {
     handleSettingsMenuClose();
-    // Trigger hidden input click or open dialog directly
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/json';
@@ -116,19 +116,12 @@ export default function Header() {
       >
         <MenuIcon />
       </IconButton>
-      <Box sx={{ display: { sm: "none" } }}>
+      <div className={classes.mobileOnly}>
         <BankSyncIndicator />
-      </Box>
+      </div>
 
-      <Box
-        sx={{
-          display: { xs: "none", sm: "flex" },
-          justifyContent: "space-between",
-          alignItems: "center",
-          width: "100%",
-        }}
-      >
-        <Link className={`${classes.mainTitle}`} href="/dashboard">
+      <div className={classes.desktopBar}>
+        <Link className={classes.mainTitle} href="/dashboard">
           Plenify
         </Link>
         <nav className={classes.nav}>
@@ -156,13 +149,12 @@ export default function Header() {
             </li>
           </ul>
         </nav>
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+        <div className={classes.actions}>
           <BankSyncIndicator />
-          {/* Settings Menu */}
           <IconButton
             onClick={handleSettingsMenuClick}
             size="small"
-            sx={{ ml: 1 }}
+            className={classes.action}
             aria-label="Settings"
             aria-controls={settingsOpen ? "settings-menu" : undefined}
             aria-haspopup="true"
@@ -191,22 +183,22 @@ export default function Header() {
               </ListItemIcon>
               <ListItemText>Import / Restore DB</ListItemText>
             </MenuItem>
+            <ColorSchemeMenuItems />
           </Menu>
 
-          {/* User Menu / Sign In */}
           {session ? (
             <>
               <Tooltip title={session.user?.name || "User"}>
                 <IconButton
                   onClick={handleUserMenuClick}
                   size="small"
-                  sx={{ ml: 1 }}
+                  className={classes.action}
                   aria-controls={userMenuOpen ? "user-menu" : undefined}
                   aria-haspopup="true"
                   aria-expanded={userMenuOpen ? "true" : undefined}
                 >
                   <Avatar
-                    sx={{ width: 32, height: 32 }}
+                    className={classes.avatar}
                     alt={session.user?.name || "User"}
                     src={session.user?.image || undefined}
                   >
@@ -243,13 +235,13 @@ export default function Header() {
               color="inherit"
               startIcon={<LoginIcon />}
               onClick={() => signIn("google")}
-              sx={{ ml: 1, textTransform: 'none' }}
+              className={classes.signIn}
             >
               Sign In
             </Button>
           )}
-        </Box>
-      </Box>
+        </div>
+      </div>
 
       {pickedBackup && (
         <RestoreBackupDialog
@@ -264,98 +256,97 @@ export default function Header() {
         <Drawer
           open={mobileOpen}
           onClose={handleDrawerToggle}
-          ModalProps={{
-            keepMounted: true, // Better open performance on mobile.
-          }}
-          sx={{
-            display: { xs: "block", sm: "none" },
-            "& .MuiDrawer-paper": { boxSizing: "border-box", width: "300" },
-          }}
+          ModalProps={{ keepMounted: true }}
+          className={classes.mobileOnly}
         >
-          <div className={classes.drawerContainer} onClick={handleDrawerToggle}>
-            <Link
-              className={`${classes.mainTitle} ${classes.linkItem}`}
-              href="/dashboard"
-            >
-              Plenify
-            </Link>
-            <Divider />
-            <Link className={classes.linkItem} href="/dashboard">
-              Main
-            </Link>
+          <div className={classes.drawerContainer}>
+            <div className={classes.drawerLinks} onClick={handleDrawerToggle}>
+              <Link
+                className={`${classes.mainTitle} ${classes.linkItem}`}
+                href="/dashboard"
+              >
+                Plenify
+              </Link>
+              <Divider />
+              <Link className={classes.linkItem} href="/dashboard">
+                Main
+              </Link>
 
-            <Link className={classes.linkItem} href="/transaction-list">
-              List
-            </Link>
+              <Link className={classes.linkItem} href="/transaction-list">
+                List
+              </Link>
 
-            <Link className={classes.linkItem} href="/overview">
-              Overview
-            </Link>
+              <Link className={classes.linkItem} href="/overview">
+                Overview
+              </Link>
 
-            <Link className={classes.linkItem} href="/admin/add">
-              Add
-            </Link>
+              <Link className={classes.linkItem} href="/admin/add">
+                Add
+              </Link>
 
-            <Link className={classes.linkItem} href="/admin/categories">
-              Categories
-            </Link>
+              <Link className={classes.linkItem} href="/admin/categories">
+                Categories
+              </Link>
 
-            <Link className={classes.linkItem} href="/admin/accounts">
-              Accounts
-            </Link>
+              <Link className={classes.linkItem} href="/admin/accounts">
+                Accounts
+              </Link>
 
-            <Link className={classes.linkItem} href="/admin/upload">
-              Upload
-            </Link>
-            <Link
-              className={classes.linkItem}
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                handleDownloadDb();
-              }}
-            >
-              Backup DB
-            </Link>
-            <Link
-              className={classes.linkItem}
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                handleImportClick();
-              }}
-            >
-              Import DB
-            </Link>
-            <Divider sx={{ my: 1 }} />
-            {session ? (
-              <>
-                 <Link className={classes.linkItem} href="/profile">
-                  Profile
-                </Link>
-                <Link
-                  className={classes.linkItem}
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    signOut();
-                  }}
-                >
-                  Sign Out
-                </Link>
-              </>
-            ) : (
+              <Link className={classes.linkItem} href="/admin/upload">
+                Upload
+              </Link>
               <Link
                 className={classes.linkItem}
                 href="#"
                 onClick={(e) => {
                   e.preventDefault();
-                  signIn("google");
+                  handleDownloadDb();
                 }}
               >
-                Sign In
+                Backup DB
               </Link>
-            )}
+              <Link
+                className={classes.linkItem}
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleImportClick();
+                }}
+              >
+                Import DB
+              </Link>
+              <Divider className={classes.drawerDivider} />
+              {session ? (
+                <>
+                   <Link className={classes.linkItem} href="/profile">
+                    Profile
+                  </Link>
+                  <Link
+                    className={classes.linkItem}
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      signOut();
+                    }}
+                  >
+                    Sign Out
+                  </Link>
+                </>
+              ) : (
+                <Link
+                  className={classes.linkItem}
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    signIn("google");
+                  }}
+                >
+                  Sign In
+                </Link>
+              )}
+            </div>
+            <Divider className={classes.drawerDivider} />
+            <ColorSchemeToggle />
           </div>
         </Drawer>
       </nav>

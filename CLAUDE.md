@@ -47,7 +47,7 @@ Session files (screenshots, exports, one-off scripts) go in the session scratchp
 
 - The Drive backup is plaintext JSON despite the `.enc` extension; `encryptionService.ts` is not wired in.
 - IndexedDB is per browser profile and per origin: `localhost:3000` and `127.0.0.1:3000` hold different data.
-- Colors come from the MUI theme in `client/app/styles/theme.ts`, one value per role and color scheme, and follow the browser. A bare MUI component needs no color CSS; an SCSS module asks for a role with `var(--pl-palette-…)`, such as `--pl-palette-text-secondary`. The older variables in `client/app/styles/_main.scss` point at those roles until #247 removes them; don't use them in new code. MUI's styles sit in the CSS layer `mui`, so any SCSS module wins over them without `!important`. Look at every new or changed screen in both light and dark.
+- Colors come from the MUI theme in `client/app/styles/theme.ts`, one value per role and color scheme, and follow the Color scheme picked in the settings menu, by default the browser's. A bare MUI component needs no color CSS; an SCSS module asks for a role with `var(--pl-palette-…)`, such as `--pl-palette-text-secondary`. The older variables in `client/app/styles/_main.scss` point at those roles until #247 removes them; don't use them in new code. MUI's styles sit in the CSS layer `mui`, so any SCSS module wins over them without `!important`. Look at every new or changed screen in both light and dark.
 
 ## Agent skills
 

@@ -1,0 +1,23 @@
+.menuTitle {
+  line-height: 2.25rem;
+}
+
+.check {
+  margin-left: 1rem;
+}
+
+.toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.toggleTitle {
+  color: var(--pl-palette-text-secondary);
+  font-size: 0.875rem;
+}
+
+.toggleCheck {
+  margin-right: 0.25rem;
+}
