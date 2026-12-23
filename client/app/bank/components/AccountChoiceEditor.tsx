@@ -42,7 +42,7 @@ export default function AccountChoiceEditor({
   };
 
   return (
-    <div className={classes.filters}>
+    <div className={classes.accountChoice}>
       <Select
         size="small"
         value={choice.action}

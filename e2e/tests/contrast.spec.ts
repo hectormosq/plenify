@@ -1,5 +1,6 @@
 import { expect, Page, test } from "@playwright/test";
 import axe from "axe-core";
+import { ACCOUNT_SCREENS } from "./accountStates.js";
 import knownPairs from "./contrast-baseline.json" with { type: "json" };
 import { connectDemoBank } from "./demoBank.js";
 import { restoreInventedData } from "./inventedData.js";
@@ -40,9 +41,24 @@ async function unreadablePairsOn(page: Page, screen: string) {
   return unreadablePairsShown(page, screen);
 }
 
+async function expectStatesToRead(page: Page, states: { name: string; open: (page: Page) => Promise<void> }[]) {
+  const unreadable: string[] = [];
+  for (const { name, open } of states) {
+    await open(page);
+    for (const { pair, element } of await unreadablePairsShown(page, name)) unreadable.push(`${pair}: ${element}`);
+  }
+  expect(unreadable, "text too close to its background").toEqual([]);
+}
+
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`${colorScheme} color scheme`, () => {
     test.use({ colorScheme });
+
+    for (const [screen, states] of Object.entries(ACCOUNT_SCREENS)) {
+      test(`${screen} reads with data in it`, async ({ page }) => {
+        await expectStatesToRead(page, states);
+      });
+    }
 
     test("every screen reads, apart from the pairs waiting for the color theme (#174)", async ({ page }) => {
       await connectDemoBank(page);
@@ -65,12 +81,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       test(`the ${screens} read with data in them`, async ({ page }) => {
         test.slow();
         await restoreInventedData(page);
-        const unreadable: string[] = [];
-        for (const { name, open } of states) {
-          await open(page);
-          for (const { pair, element } of await unreadablePairsShown(page, name)) unreadable.push(`${pair}: ${element}`);
-        }
-        expect(unreadable, "text too close to its background").toEqual([]);
+        await expectStatesToRead(page, states);
       });
     }
   });

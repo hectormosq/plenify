@@ -1,9 +1,8 @@
 import { expect, Page, test } from "@playwright/test";
-import { MOBILE, PAGE } from "./appearance.js";
+import { DESKTOP, MOBILE, PAGE } from "./appearance.js";
 import { SCREENS } from "./screens.js";
 
 const CARD = { light: "rgb(255, 255, 255)", dark: "rgb(26, 31, 37)" };
-const DESKTOP = { width: 1280, height: 800 };
 
 const drawerButton = (page: Page) => page.locator("header").getByLabel("Open navigation");
 
