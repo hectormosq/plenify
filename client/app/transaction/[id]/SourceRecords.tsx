@@ -4,11 +4,11 @@ import { formatDate } from "@app/components/accounts/wording";
 import { SOURCE_KIND_TEXT } from "@app/components/transactions/sourceKindText";
 import { DEFAULT_CURRENCY } from "@app/models/currencies";
 import { sourceRecordKindOf } from "@app/models/sources";
-import { isValidDate } from "@app/models/transaction";
+import { descriptionText, isValidDate } from "@app/models/transaction";
 import { plenifyService } from "@app/services";
 import { sourceNameOf } from "@app/services/skippedRecords";
 import { localMidnight, recordDate } from "@app/services/sourceRecords";
-import type { StoredRecord } from "@app/services/storedTransactions";
+import type { StoredSourceRecord } from "@app/services/storedTransactions";
 import classes from "./SourceRecords.module.scss";
 
 const dateText = (record: Row) => {
@@ -26,7 +26,7 @@ function SourceRecord({ record }: { record: Row }) {
       </div>
       <div className={classes.movement}>
         <span>{dateText(record)}</span>
-        <span className={classes.description}>{String(record.description ?? "").trim() || "No description"}</span>
+        <span className={classes.description}>{descriptionText(record.description)}</span>
         <span className={classes.amount}>
           {Number.isFinite(record.amount) ? (
             <Amount value={Number(record.amount)} currency={String(record.currency || DEFAULT_CURRENCY)} />
@@ -40,7 +40,7 @@ function SourceRecord({ record }: { record: Row }) {
   );
 }
 
-export default function SourceRecords({ records }: { records: StoredRecord[] }) {
+export default function SourceRecords({ records }: { records: StoredSourceRecord[] }) {
   return (
     <section aria-labelledby="source-records">
       <h2 id="source-records">Source records</h2>

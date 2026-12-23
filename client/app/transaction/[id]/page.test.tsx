@@ -95,6 +95,15 @@ describe("the page of a Transaction", () => {
     }
   });
 
+  it("marks a stored date beyond what a calendar can hold", () => {
+    plenifyService.store.setCell(Tables.transactions, "coffee", "date", 1e20);
+
+    const { container } = openTransaction("coffee");
+
+    expect(detail("Date")).toHaveTextContent("No valid date");
+    expect(container).not.toHaveTextContent("Invalid Date");
+  });
+
   it("keeps the stored record collapsed until it is opened", () => {
     openTransaction("coffee");
 

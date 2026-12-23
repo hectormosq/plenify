@@ -25,7 +25,14 @@ import {
   NO_ATTENTION_FILTER,
   setTransactionsDate,
 } from "@app/services/transactionsNeedingAttention";
-import { ATTENTION_PROBLEMS, AttentionProblem, StoredTransaction } from "@app/services/storedTransactions";
+import {
+  ATTENTION_PROBLEMS,
+  AttentionProblem,
+  isFiniteNumber,
+  isStoredDate,
+  StoredTransaction,
+} from "@app/services/storedTransactions";
+import { descriptionText } from "@app/models/transaction";
 import StoredRecord from "@app/components/transactions/StoredRecord";
 import TransactionLink from "@app/components/transactions/TransactionLink";
 import { plural } from "@app/components/accounts/wording";
@@ -33,10 +40,8 @@ import classes from "./NeedsAttention.module.scss";
 
 const PAGE_SIZE = 100;
 
-const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-
 const dateText = ({ cells }: StoredTransaction) =>
-  isFiniteNumber(cells.date) ? new Date(cells.date).toLocaleDateString() : "No valid date";
+  isStoredDate(cells.date) ? new Date(cells.date).toLocaleDateString() : "No valid date";
 
 const StoredAmount = ({ cells }: Pick<StoredTransaction, "cells">) =>
   isFiniteNumber(cells.amount) ? (
@@ -44,9 +49,6 @@ const StoredAmount = ({ cells }: Pick<StoredTransaction, "cells">) =>
   ) : (
     "No valid amount"
   );
-
-const descriptionText = ({ cells }: StoredTransaction) =>
-  String(cells.description ?? "").trim() || "No description";
 
 function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onDone: () => void }) {
   const accounts = useMemo(() => listOwnAccounts(plenifyService), []);
@@ -259,12 +261,12 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
                     size="small"
                     checked={selected.includes(transaction.id)}
                     onChange={() => toggle(transaction.id)}
-                    inputProps={{ "aria-label": `Select ${descriptionText(transaction)}` }}
+                    inputProps={{ "aria-label": `Select ${descriptionText(transaction.cells.description)}` }}
                   />
                 </td>
                 <td>{dateText(transaction)}</td>
                 <td>
-                  <TransactionLink id={transaction.id} description={descriptionText(transaction)} />
+                  <TransactionLink id={transaction.id} description={String(transaction.cells.description ?? "")} />
                 </td>
                 <td className={classes.amount}><StoredAmount cells={transaction.cells} /></td>
                 <td>{transaction.accountName}</td>

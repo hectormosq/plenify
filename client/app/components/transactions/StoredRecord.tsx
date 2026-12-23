@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Button } from "@mui/material";
-import { StoredTransaction, storedRecordHints, TRANSACTION_CELLS } from "@app/services/storedTransactions";
+import { descriptionText } from "@app/models/transaction";
+import { isStoredDate, StoredTransaction, storedRecordHints, TRANSACTION_CELLS } from "@app/services/storedTransactions";
 import classes from "./StoredRecord.module.scss";
 
-const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-
 const storedValueText = (cell: string, value: unknown) =>
-  (cell === "date" || cell === "createdTs") && isFiniteNumber(value)
+  (cell === "date" || cell === "createdTs") && isStoredDate(value)
     ? `${value} (${new Date(value).toISOString()})`
     : JSON.stringify(value);
 
@@ -30,7 +29,7 @@ export default function StoredRecord({ transaction }: { transaction: StoredTrans
   );
 
   return (
-    <div className={classes.record} aria-label={`Stored record of ${String(transaction.cells.description ?? "").trim() || "No description"}`}>
+    <div className={classes.record} aria-label={`Stored record of ${descriptionText(transaction.cells.description)}`}>
       {hints.length > 0 && (
         <ul className={classes.hints}>
           {hints.map((hint) => (

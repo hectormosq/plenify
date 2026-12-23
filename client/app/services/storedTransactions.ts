@@ -1,7 +1,7 @@
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { isTransactionType } from "../models/transaction";
+import { isTransactionType, isValidDate } from "../models/transaction";
 
 export type AttentionProblem = "No valid date" | "No valid amount" | "No description" | "Unknown type";
 
@@ -20,7 +20,7 @@ export const TRANSACTION_CELLS = [
   "createdTs",
 ];
 
-export interface StoredRecord {
+export interface StoredSourceRecord {
   id: string;
   cells: Row;
 }
@@ -31,13 +31,15 @@ export interface StoredTransaction {
   problems: AttentionProblem[];
   accountName: string;
   categories: string[];
-  sourceRecords: StoredRecord[];
+  sourceRecords: StoredSourceRecord[];
 }
 
-const isFiniteNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+export const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+export const isStoredDate = (value: unknown): value is number => isFiniteNumber(value) && isValidDate(new Date(value));
 
 export const attentionProblemsOf = (cells: Row): AttentionProblem[] => [
-  ...(isFiniteNumber(cells.date) ? [] : (["No valid date"] as const)),
+  ...(isStoredDate(cells.date) ? [] : (["No valid date"] as const)),
   ...(isFiniteNumber(cells.amount) ? [] : (["No valid amount"] as const)),
   ...(String(cells.description ?? "").trim() ? [] : (["No description"] as const)),
   ...(isTransactionType(cells.transactionType) ? [] : (["Unknown type"] as const)),

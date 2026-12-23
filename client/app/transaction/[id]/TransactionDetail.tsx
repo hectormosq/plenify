@@ -6,7 +6,7 @@ import CategoryTag from "@app/components/categories/CategoryTag";
 import { formatDate } from "@app/components/accounts/wording";
 import MatchMarks from "@app/components/transactions/MatchMarks";
 import StoredRecord from "@app/components/transactions/StoredRecord";
-import { signedAmount, Transaction, TransactionType } from "@app/models/transaction";
+import { descriptionText, signedAmount, Transaction, TransactionType } from "@app/models/transaction";
 import { plenifyService } from "@app/services";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
 import SourceRecords from "./SourceRecords";
@@ -70,7 +70,7 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
     <article className={classes.page}>
       <header className={classes.header}>
         <h1 className={stored.problems.includes("No description") ? classes.missing : undefined}>
-          {transaction.description.trim() || "No description"}
+          {descriptionText(transaction.description)}
         </h1>
         <Button component={Link} href={`/admin/add/${transactionId}`} variant="outlined">
           Edit transaction
