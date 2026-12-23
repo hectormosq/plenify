@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import Card from "../components/Card/Card";
-import Button from "../components/buttons/Button";
+import { Button } from "@mui/material";
 
 export default function BankConnectionsCard({ className }: { className?: string }) {
   return (

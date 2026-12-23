@@ -17,7 +17,7 @@
 
   &__error {
     margin-top: 0.5rem;
-    color: var(--errorColor);
+    color: var(--pl-palette-error-main);
   }
 
   & label,
@@ -27,7 +27,7 @@
     font-size: 1rem;
     font-family: "Montserrat", sans-serif;
     text-transform: uppercase;
-    color: var(--inputLabel);
+    color: var(--pl-palette-text-secondary);
     font-weight: bold;
   }
 

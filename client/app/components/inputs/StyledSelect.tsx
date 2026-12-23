@@ -1,4 +1,4 @@
-import { Select, SelectChangeEvent, styled } from "@mui/material";
+import { Select, SelectChangeEvent } from "@mui/material";
 
 export default function StyledSelect({
   name,
@@ -18,10 +18,11 @@ export default function StyledSelect({
   className?: string;
 }) {
   return (
-    <StyledSelectLocal
+    <Select
       className={className}
       value={value}
-      native={true}
+      native
+      fullWidth
       onChange={onChange}
       name={name}
     >
@@ -31,19 +32,6 @@ export default function StyledSelect({
           {option.label}
         </option>
       ))}
-    </StyledSelectLocal>
+    </Select>
   );
 }
-
-const StyledSelectLocal = styled(Select)(() => ({
-  [`&.MuiSelect-root`]: {
-    width: "100%",
-    color: "var(--inputText)",
-  },
-  [`&.MuiSelect-select`]: {
-    padding: 0,
-  },
-  [`.MuiSvgIcon-root`]: {
-    color: "var(--inputText)",
-  },
-}));

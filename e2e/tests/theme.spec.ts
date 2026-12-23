@@ -64,3 +64,12 @@ test("a focused field shows it in the primary color", async ({ page }) => {
   const border = country.locator("..").locator("fieldset");
   await expect(border).toHaveCSS("border-color", "rgb(50, 205, 50)");
 });
+
+test("each side of the Income / Expense toggle keeps its own color all around", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/admin/add");
+  await page.getByRole("button", { name: "income" }).click();
+  await expect(page.getByRole("button", { name: "income" })).toHaveCSS("background-color", "rgb(50, 205, 50)");
+  await expect(page.getByRole("button", { name: "income" })).toHaveCSS("border-color", "rgb(50, 205, 50)");
+  await expect(page.getByRole("button", { name: "expense" })).toHaveCSS("border-color", "rgb(255, 99, 71)");
+});
