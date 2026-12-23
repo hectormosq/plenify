@@ -89,9 +89,9 @@ export default function Header() {
 
   const handleImportConfirm = async (options: RestoreOptions) => {
     if (!pickedBackup) return;
+    setPickedBackup(null);
     try {
       await restoreBackup(plenifyService, pickedBackup.content, options);
-      setPickedBackup(null);
 
       alert("Database restored successfully!");
 

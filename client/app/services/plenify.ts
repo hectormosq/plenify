@@ -536,8 +536,6 @@ export default class PlenifyService {
     this.persister.getStore().setJson(json);
     this.store.setValue("dataVersion", DATA_VERSION);
     this.storeDefaultCategory();
-    // Ensure persistence
-    await this.persister.save();
   }
 
   private _validateSchema(data: unknown) {
