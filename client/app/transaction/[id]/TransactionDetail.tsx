@@ -63,7 +63,7 @@ function Detached({ transactionId }: { transactionId: string }) {
       <Link href={transactionHref(transactionId)}>
         {descriptionText(plenifyService.getTransaction(transactionId)?.description)}
       </Link>{" "}
-      is a Transaction of its own again.
+      is now a Transaction of its own.
     </p>
   );
 }
@@ -95,6 +95,7 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
       <MatchMarks transaction={transaction} />
       {detachedId && <Detached transactionId={detachedId} />}
       <SourceRecords
+        transactionId={transactionId}
         records={stored.sourceRecords}
         onDetach={(recordId) => setDetachedId(detachRecord(plenifyService, recordId))}
       />

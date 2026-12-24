@@ -5,9 +5,10 @@ import Amount from "@app/components/amount/Amount";
 import { formatDate } from "@app/components/accounts/wording";
 import { SOURCE_KIND_TEXT } from "@app/components/transactions/sourceKindText";
 import { DEFAULT_CURRENCY } from "@app/models/currencies";
-import { SourceRecordKind, sourceRecordKindOf } from "@app/models/sources";
+import { comesFromASource, sourceRecordKindOf } from "@app/models/sources";
 import { descriptionText, isValidDate } from "@app/models/transaction";
 import { plenifyService } from "@app/services";
+import { standingAutomaticMatches } from "@app/services/matcher";
 import { sourceNameOf } from "@app/services/skippedRecords";
 import { localMidnight, recordDate } from "@app/services/sourceRecords";
 import type { StoredSourceRecord } from "@app/services/storedTransactions";
@@ -18,12 +19,17 @@ const dateText = (record: Row) => {
   return isValidDate(date) ? formatDate(date) : "No date";
 };
 
-const DETACHABLE_KINDS = [SourceRecordKind.BANK, SourceRecordKind.FILE];
-
-function detachableIdsOf(records: StoredSourceRecord[]) {
+function detachableIdsOf(transactionId: string, records: StoredSourceRecord[]) {
   const live = records.filter(({ cells }) => cells.dismissed !== true);
   if (live.length < 2) return new Set<string>();
-  return new Set(live.filter(({ cells }) => DETACHABLE_KINDS.includes(sourceRecordKindOf(cells))).map(({ id }) => id));
+  const joinedAutomatically = standingAutomaticMatches(plenifyService, transactionId).map((match) => match.record);
+  const wouldStrandAutomaticMatch = (id: string) =>
+    live.length === 2 && live.some((other) => other.id !== id && joinedAutomatically.includes(other.id));
+  return new Set(
+    live
+      .filter(({ id, cells }) => comesFromASource(sourceRecordKindOf(cells)) && !wouldStrandAutomaticMatch(id))
+      .map(({ id }) => id)
+  );
 }
 
 function SourceRecord({ record, onDetach }: { record: Row; onDetach?: () => void }) {
@@ -63,12 +69,13 @@ function SourceRecord({ record, onDetach }: { record: Row; onDetach?: () => void
 }
 
 interface SourceRecordsProps {
+  transactionId: string;
   records: StoredSourceRecord[];
   onDetach: (recordId: string) => void;
 }
 
-export default function SourceRecords({ records, onDetach }: SourceRecordsProps) {
-  const detachableIds = detachableIdsOf(records);
+export default function SourceRecords({ transactionId, records, onDetach }: SourceRecordsProps) {
+  const detachableIds = detachableIdsOf(transactionId, records);
   return (
     <section aria-labelledby="source-records">
       <h2 id="source-records">Source records</h2>

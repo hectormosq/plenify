@@ -171,7 +171,7 @@ export const TRANSACTION_STATES: State[] = [
     open: async (page) => {
       await visit(page, "/transaction/salary");
       await page.getByRole("button", { name: "Detach" }).first().click();
-      await expect(page.getByRole("status")).toContainText("is a Transaction of its own again");
+      await expect(page.getByRole("status")).toContainText("is now a Transaction of its own");
     },
   },
 ];
