@@ -5,7 +5,9 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
-import { changesOf } from "@app/services/matcher";
+import { changesOf, joinRecord } from "@app/services/matcher";
+import { recordFileRow, rowIdentities, startImport } from "@app/services/fileImports";
+import { editTransactionByUser } from "@app/services/userEdits";
 import { joinCandidate, markPossibleMatch } from "@app/services/matchesToReview";
 import TransactionPage from "./page";
 
@@ -58,6 +60,7 @@ describe("the page of a Transaction", () => {
   beforeEach(() => {
     mockStoreReady = true;
     plenifyService.store.delTables();
+    plenifyService.defaultCategoryId = "c_default";
     plenifyService.store.setTable(Tables.accounts, {
       main: { name: "Main account", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
     });
@@ -236,6 +239,59 @@ describe("the page of a Transaction", () => {
       expect(changesOf(plenifyService, "coffee").map((change) => change.action)).toEqual(["match", "detach"]);
       expect(changesOf(plenifyService, "waiting").map((change) => change.action)).toEqual(["detach"]);
     });
+
+    it("keeps what the user edited after the match", () => {
+      editTransactionByUser(plenifyService, { id: "coffee", description: "Coffee with Ana", notes: "Her treat" });
+      openTransaction("coffee");
+
+      fireEvent.click(within(sourceRecords()[1]).getByRole("button", { name: "Detach" }));
+
+      expect(screen.getByRole("heading", { level: 1, name: "Coffee with Ana" })).toBeInTheDocument();
+      expect(detail("Notes")).toHaveTextContent("Her treat");
+    });
+  });
+
+  it("detaches a file row joined during an upload into a Transaction of its own", () => {
+    plenifyService.store.setTable(Tables.sources, { bank: { sourceKind: "bank", account: "main" } });
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      fromBank: { kind: "bank", source: "bank", bookingDate: "2026-03-10", amount: -2.5, description: "Coffee corner", transaction: "coffee" },
+    });
+    const row = { date: coffeeDay, amount: -2.5, description: "COFFEE ROW" };
+    const importId = startImport(plenifyService, { accountId: "main", fileName: "march.csv", fileHash: "march", rows: [row] });
+    const fileRecordId = recordFileRow(plenifyService, importId, rowIdentities([row])[0], row, "")!;
+    joinRecord(plenifyService, fileRecordId, "coffee", { automatic: false, candidates: ["coffee"] });
+    openTransaction("coffee");
+
+    fireEvent.click(within(sourceRecords()[1]).getByRole("button", { name: "Detach" }));
+
+    expect(within(screen.getByRole("status")).getByRole("link", { name: "COFFEE ROW" })).toBeInTheDocument();
+    expect(plenifyService.store.getRowIds(Tables.transactions)).toHaveLength(2);
+    expect(sourceRecords()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+  });
+
+  it.each(["bank", "file"])("offers no Detach on the only Source record, a %s one", (kind) => {
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      only: { kind, transaction: "coffee" },
+      skipped: { kind: "bank", transaction: "coffee", dismissed: true },
+    });
+
+    openTransaction("coffee");
+
+    expect(screen.queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+  });
+
+  it.each(["manual", "legacy"])("offers Detach on the bank record and not on the %s one beside it", (kind) => {
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      own: { kind, transaction: "coffee" },
+      fromBank: { kind: "bank", transaction: "coffee" },
+    });
+
+    openTransaction("coffee");
+
+    const [own, fromBank] = sourceRecords();
+    expect(within(own).queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+    expect(within(fromBank).getByRole("button", { name: "Detach" })).toHaveAccessibleDescription("From the bank");
   });
 
   it("leaves the store as it was", () => {
