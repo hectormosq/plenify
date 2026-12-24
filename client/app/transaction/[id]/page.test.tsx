@@ -5,6 +5,8 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
+import { changesOf } from "@app/services/matcher";
+import { joinCandidate, markPossibleMatch } from "@app/services/matchesToReview";
 import TransactionPage from "./page";
 
 let mockTransactionId = "";
@@ -197,6 +199,43 @@ describe("the page of a Transaction", () => {
 
     expect(screen.queryByText("Coffee corner")).not.toBeInTheDocument();
     expect(screen.queryByText("This Transaction no longer exists.")).not.toBeInTheDocument();
+  });
+
+  describe("after joining a candidate by hand in Matches to review", () => {
+    beforeEach(() => {
+      plenifyService.store.setTable(Tables.sources, {
+        bank: { sourceKind: "bank", account: "main" },
+        files: { sourceKind: "file", account: "main" },
+      });
+      plenifyService.store.setRow(Tables.transactions, "waiting", { ...coffee, description: "CARD PAYMENT COFFEE", notes: "" });
+      plenifyService.store.setTable(Tables.sourceRecords, {
+        fromFile: { kind: "file", source: "files", date: "2026-03-10", amount: -2.5, description: "Coffee corner", transaction: "coffee" },
+        fromBank: {
+          kind: "bank",
+          source: "bank",
+          bookingDate: "2026-03-10",
+          amount: -2.5,
+          currency: "EUR",
+          description: "CARD PAYMENT COFFEE",
+          transaction: "waiting",
+        },
+      });
+      markPossibleMatch(plenifyService, "waiting");
+      joinCandidate(plenifyService, "waiting", "coffee");
+    });
+
+    it("detaches the record, brings back the Transaction that was joined and links to it", () => {
+      openTransaction("coffee");
+
+      fireEvent.click(within(sourceRecords()[1]).getByRole("button", { name: "Detach" }));
+
+      expect(plenifyService.store.getRowIds(Tables.transactions).sort()).toEqual(["coffee", "waiting"]);
+      expect(screen.getByRole("status")).toHaveTextContent("Detached. CARD PAYMENT COFFEE is a Transaction of its own again.");
+      expect(within(screen.getByRole("status")).getByRole("link")).toHaveAttribute("href", "/transaction/waiting");
+      expect(sourceRecords()).toHaveLength(1);
+      expect(changesOf(plenifyService, "coffee").map((change) => change.action)).toEqual(["match", "detach"]);
+      expect(changesOf(plenifyService, "waiting").map((change) => change.action)).toEqual(["detach"]);
+    });
   });
 
   it("leaves the store as it was", () => {

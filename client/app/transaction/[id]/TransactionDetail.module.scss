@@ -57,6 +57,10 @@
   }
 }
 
+.outcome {
+  overflow-wrap: anywhere;
+}
+
 .missing {
   color: var(--pl-palette-error-main);
   font-weight: 600;

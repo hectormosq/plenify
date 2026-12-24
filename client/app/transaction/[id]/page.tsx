@@ -11,7 +11,7 @@ export default function TransactionPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <div className={dashboardClasses.dashboardContainer}>
-      {storeReady ? <TransactionDetail transactionId={decodeURIComponent(id)} /> : <Loader />}
+      {storeReady ? <TransactionDetail key={id} transactionId={decodeURIComponent(id)} /> : <Loader />}
     </div>
   );
 }
