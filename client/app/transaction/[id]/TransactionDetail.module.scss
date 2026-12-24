@@ -23,6 +23,9 @@
 .details {
   display: flex;
   flex-direction: column;
+  padding: 0 10px;
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
+  background: var(--pl-palette-background-paper);
 }
 
 .detail {
@@ -32,6 +35,10 @@
   gap: 1rem;
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--pl-palette-divider);
+
+  &:last-child {
+    border-bottom: none;
+  }
 
   dt {
     color: var(--pl-palette-text-secondary);
