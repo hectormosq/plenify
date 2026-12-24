@@ -66,6 +66,10 @@
 
 .outcome {
   overflow-wrap: anywhere;
+
+  a {
+    text-decoration: underline;
+  }
 }
 
 .missing {
