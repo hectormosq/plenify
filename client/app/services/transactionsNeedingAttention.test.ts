@@ -9,7 +9,6 @@ import {
   moveTransactionsToAccount,
   NO_ATTENTION_FILTER,
   setTransactionsDate,
-  storedRecordHints,
 } from "./transactionsNeedingAttention";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
@@ -148,18 +147,5 @@ describe("bulk actions", () => {
     expect(service.store.hasRow(Tables.transactions, "legacy")).toBe(false);
     expect(service.store.hasRow(Tables.transactions, "healthy")).toBe(true);
     expect(service.store.getTable(Tables.transactionCategories)).toEqual({});
-  });
-});
-
-describe("storedRecordHints", () => {
-  it("explains a missing date, a mis-decoded description and an unknown type", () => {
-    expect(
-      storedRecordHints({ description: "From SavingsÂ Plus", transactionType: "expense" })
-    ).toEqual([
-      "No date was stored: the file's date couldn't be read when it was uploaded.",
-      "The description has Â or Ã: the file was read as Latin-1 instead of UTF-8.",
-      'The type "expense" is neither INCOME nor EXPENSE.',
-    ]);
-    expect(storedRecordHints(healthy)).toEqual([]);
   });
 });

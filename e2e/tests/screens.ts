@@ -2,6 +2,7 @@ export const SCREENS = [
   "/dashboard",
   "/overview",
   "/transaction-list",
+  "/transaction/invented-missing",
   "/admin/add",
   "/admin/upload",
   "/admin/accounts",

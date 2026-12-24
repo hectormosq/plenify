@@ -78,6 +78,12 @@ describe("Set up your Accounts", () => {
     expect(Object.keys(plenifyService.store.getTable(Tables.transactions))).toHaveLength(3);
   });
 
+  it("links each description to the Transaction's page", () => {
+    render(<SetUpAccountsPage />);
+
+    expect(screen.getByRole("link", { name: "To Pocket" })).toHaveAttribute("href", "/transaction/undated-2");
+  });
+
   it("offers no bulk deletion while nothing is filtered", () => {
     render(<SetUpAccountsPage />);
 

@@ -6,6 +6,7 @@ import classes from "./transaction-list.module.css";
 import Link from "next/link";
 import Amount from "../amount/Amount";
 import MatchMarks from "./MatchMarks";
+import TransactionLink from "./TransactionLink";
 
 export default function TransactionList(props: {
   transactionList: Transaction[];
@@ -19,7 +20,7 @@ export default function TransactionList(props: {
           {transactionList.map((transaction) => (
             <div key={transaction.id} className={classes.row}>
               <div className={classes.descriptionContainer}>
-                <div>{transaction.description.trim() || "No description"}</div>
+                <TransactionLink id={transaction.id!} description={transaction.description} />
                 <MatchMarks transaction={transaction} />
                 <div className={classes.categories}>
                   {transaction.tags &&

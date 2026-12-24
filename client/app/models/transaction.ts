@@ -46,6 +46,8 @@ export const transactionTypeOf = (signed: number) => (signed < 0 ? TransactionTy
 export const isTransactionType =(value: unknown): value is TransactionType =>
   Object.values<unknown>(TransactionType).includes(value);
 
+export const descriptionText = (description: unknown) => String(description ?? "").trim() || "No description";
+
 const searchableText = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/gu, " ").trim().toLocaleLowerCase();
 

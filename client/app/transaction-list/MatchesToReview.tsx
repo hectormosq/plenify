@@ -16,17 +16,10 @@ import {
   reviewOf,
 } from "@app/services/matchesToReview";
 import { isValidDate, MatchMark, signedAmount, Transaction } from "@app/models/transaction";
-import { SourceRecordKind } from "@app/models/sources";
 import { plural } from "@app/components/accounts/wording";
+import { SOURCE_KIND_TEXT } from "@app/components/transactions/sourceKindText";
 import { MATCH_MARK_LABELS } from "@app/components/transactions/MatchMarks";
 import classes from "./MatchesToReview.module.scss";
-
-const SOURCE_KIND_TEXT: Record<SourceRecordKind, string> = {
-  [SourceRecordKind.BANK]: "From the bank",
-  [SourceRecordKind.FILE]: "From an uploaded file",
-  [SourceRecordKind.MANUAL]: "Typed by hand",
-  [SourceRecordKind.LEGACY]: "Recorded before Sources",
-};
 
 const descriptionOf = (transaction?: Transaction) => transaction?.description.trim() || "No description";
 

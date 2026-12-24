@@ -88,6 +88,12 @@ describe("Transactions needing attention on the List page", () => {
     expect(within(record).getByText(/No date was stored/)).toBeInTheDocument();
   });
 
+  it("links each description to the Transaction's page", () => {
+    render(<NeedsAttention onChanged={jest.fn()} />);
+
+    expect(screen.getByRole("link", { name: "To Pocket" })).toHaveAttribute("href", "/transaction/transfer");
+  });
+
   it("shows nothing when no Transaction needs attention", () => {
     plenifyService.store.delTable(Tables.transactions);
 

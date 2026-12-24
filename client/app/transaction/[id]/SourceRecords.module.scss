@@ -1,0 +1,40 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 10px;
+  border: 1px solid var(--pl-palette-divider);
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
+}
+
+.origin,
+.movement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.description {
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.secondary {
+  color: var(--pl-palette-text-secondary);
+  font-size: 0.875rem;
+}

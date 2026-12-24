@@ -30,6 +30,7 @@ import {
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 import Loader from "@app/components/loader";
+import TransactionLink from "@app/components/transactions/TransactionLink";
 import { dateRange, formatDate, plural } from "@app/components/accounts/wording";
 import classes from "./setup.module.scss";
 
@@ -137,7 +138,9 @@ function GroupPreview({ group, onDeleted }: { group: LegacyAccountGroup; onDelet
           {transactions.map((transaction) => (
             <tr key={transaction.id}>
               <td className={classes.date}>{transaction.date ? formatDate(transaction.date) : "No valid date"}</td>
-              <td>{transaction.description}</td>
+              <td>
+                <TransactionLink id={transaction.id} description={transaction.description} />
+              </td>
               <td className={transaction.transactionType === "INCOME" ? classes.income : classes.expense}>
                 <Amount
                   value={signedAmount(transaction.amount, transaction.transactionType)}
