@@ -1,0 +1,4 @@
+nextjs-portal,
+[data-behind] {
+  display: none !important;
+}
