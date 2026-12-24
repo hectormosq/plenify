@@ -5,6 +5,10 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
+import { changesOf, joinRecord, matchEarlierBankRecords, matchNewRecord } from "@app/services/matcher";
+import { recordFileRow, rowIdentities, startImport } from "@app/services/fileImports";
+import { editTransactionByUser } from "@app/services/userEdits";
+import { joinCandidate, markPossibleMatch } from "@app/services/matchesToReview";
 import TransactionPage from "./page";
 
 let mockTransactionId = "";
@@ -56,6 +60,8 @@ describe("the page of a Transaction", () => {
   beforeEach(() => {
     mockStoreReady = true;
     plenifyService.store.delTables();
+    plenifyService.store.delValues();
+    plenifyService.defaultCategoryId = "c_default";
     plenifyService.store.setTable(Tables.accounts, {
       main: { name: "Main account", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
     });
@@ -197,6 +203,130 @@ describe("the page of a Transaction", () => {
 
     expect(screen.queryByText("Coffee corner")).not.toBeInTheDocument();
     expect(screen.queryByText("This Transaction no longer exists.")).not.toBeInTheDocument();
+  });
+
+  describe("after joining a candidate by hand in Matches to review", () => {
+    beforeEach(() => {
+      plenifyService.store.setTable(Tables.sources, {
+        bank: { sourceKind: "bank", account: "main" },
+        files: { sourceKind: "file", account: "main" },
+      });
+      plenifyService.store.setRow(Tables.transactions, "waiting", { ...coffee, description: "CARD PAYMENT COFFEE", notes: "" });
+      plenifyService.store.setTable(Tables.sourceRecords, {
+        fromFile: { kind: "file", source: "files", date: "2026-03-10", amount: -2.5, description: "Coffee corner", transaction: "coffee" },
+        fromBank: {
+          kind: "bank",
+          source: "bank",
+          bookingDate: "2026-03-10",
+          amount: -2.5,
+          currency: "EUR",
+          description: "CARD PAYMENT COFFEE",
+          transaction: "waiting",
+        },
+      });
+      markPossibleMatch(plenifyService, "waiting");
+      joinCandidate(plenifyService, "waiting", "coffee");
+    });
+
+    it("detaches the record, brings back the Transaction that was joined and links to it", () => {
+      openTransaction("coffee");
+
+      fireEvent.click(within(sourceRecords()[1]).getByRole("button", { name: "Detach" }));
+
+      expect(plenifyService.store.getRowIds(Tables.transactions).sort()).toEqual(["coffee", "waiting"]);
+      expect(screen.getByRole("status")).toHaveTextContent("Detached. CARD PAYMENT COFFEE is now a Transaction of its own.");
+      expect(within(screen.getByRole("status")).getByRole("link")).toHaveAttribute("href", "/transaction/waiting");
+      expect(sourceRecords()).toHaveLength(1);
+      expect(changesOf(plenifyService, "coffee").map((change) => change.action)).toEqual(["match", "detach"]);
+      expect(changesOf(plenifyService, "waiting").map((change) => change.action)).toEqual(["detach"]);
+    });
+
+    it("keeps what the user edited after the match", () => {
+      editTransactionByUser(plenifyService, { id: "coffee", description: "Coffee with Ana", notes: "Her treat" });
+      openTransaction("coffee");
+
+      fireEvent.click(within(sourceRecords()[1]).getByRole("button", { name: "Detach" }));
+
+      expect(screen.getByRole("heading", { level: 1, name: "Coffee with Ana" })).toBeInTheDocument();
+      expect(detail("Notes")).toHaveTextContent("Her treat");
+    });
+  });
+
+  it("detaches a file row joined during an upload into a Transaction of its own", () => {
+    plenifyService.store.setTable(Tables.sources, { bank: { sourceKind: "bank", account: "main" } });
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      fromBank: { kind: "bank", source: "bank", bookingDate: "2026-03-10", amount: -2.5, description: "Coffee corner", transaction: "coffee" },
+    });
+    const row = { date: coffeeDay, amount: -2.5, description: "COFFEE ROW" };
+    const importId = startImport(plenifyService, { accountId: "main", fileName: "march.csv", fileHash: "march", rows: [row] });
+    const fileRecordId = recordFileRow(plenifyService, importId, rowIdentities([row])[0], row, "")!;
+    joinRecord(plenifyService, fileRecordId, "coffee", { automatic: false, candidates: ["coffee"] });
+    openTransaction("coffee");
+
+    fireEvent.click(within(sourceRecords()[1]).getByRole("button", { name: "Detach" }));
+
+    expect(within(screen.getByRole("status")).getByRole("link", { name: "COFFEE ROW" })).toBeInTheDocument();
+    expect(plenifyService.store.getRowIds(Tables.transactions)).toHaveLength(2);
+    expect(sourceRecords()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+  });
+
+  it("offers Detach only on the record an automatic match joined, not on the one that was there", () => {
+    plenifyService.store.setTable(Tables.sources, {
+      bank: { sourceKind: "bank", account: "main" },
+      files: { sourceKind: "file", account: "main" },
+    });
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      fromFile: { kind: "file", source: "files", date: "2026-03-10", amount: -2.5, description: "Coffee corner", transaction: "coffee" },
+      fromBank: { kind: "bank", source: "bank", bookingDate: "2026-03-10", amount: -2.5, description: "CARD PAYMENT", transaction: "" },
+    });
+    matchNewRecord(plenifyService, "fromBank");
+
+    openTransaction("coffee");
+
+    const [file, bank] = sourceRecords();
+    expect(within(file).queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+    fireEvent.click(within(bank).getByRole("button", { name: "Detach" }));
+    expect(screen.queryByRole("link", { name: "Matched automatically" })).not.toBeInTheDocument();
+  });
+
+  it("leaves a Legacy merge from before matching to Undo match", () => {
+    plenifyService.store.setTable(Tables.sources, { bank: { sourceKind: "bank", account: "main" } });
+    plenifyService.store.setTable(Tables.transactions, { coffee, fromBefore: coffee });
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      fromBank: { kind: "bank", source: "bank", bookingDate: "2026-03-10", amount: -2.5, description: "Coffee corner", transaction: "coffee" },
+      "legacy:fromBefore": { kind: "legacy", transaction: "fromBefore" },
+    });
+    expect(matchEarlierBankRecords(plenifyService)).toBe(1);
+
+    openTransaction("coffee");
+
+    expect(sourceRecords()).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+  });
+
+  it.each(["bank", "file"])("offers no Detach on the only Source record, a %s one", (kind) => {
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      only: { kind, transaction: "coffee" },
+      skipped: { kind: "bank", transaction: "coffee", dismissed: true },
+    });
+
+    openTransaction("coffee");
+
+    expect(screen.queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+  });
+
+  it.each(["manual", "legacy"])("offers Detach on the bank record and not on the %s one beside it", (kind) => {
+    plenifyService.store.setTable(Tables.sourceRecords, {
+      own: { kind, transaction: "coffee" },
+      fromBank: { kind: "bank", transaction: "coffee" },
+    });
+
+    openTransaction("coffee");
+
+    const [own, fromBank] = sourceRecords();
+    expect(within(own).queryByRole("button", { name: "Detach" })).not.toBeInTheDocument();
+    expect(within(fromBank).getByRole("button", { name: "Detach" })).toHaveAccessibleDescription("From the bank");
   });
 
   it("leaves the store as it was", () => {

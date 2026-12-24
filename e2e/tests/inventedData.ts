@@ -31,6 +31,16 @@ const bankRecord = (description: string, amount: number, transactionId: string, 
   dismissed,
 });
 
+const fileRecord = (description: string, amount: number, transactionId: string) => ({
+  kind: "file",
+  date: today.toISOString().slice(0, 10),
+  amount: -amount,
+  currency: "EUR",
+  description,
+  transaction: transactionId,
+  dismissed: false,
+});
+
 const typedByHand = (transactionId: string) => ({ kind: "manual", transaction: transactionId });
 
 const tables = {
@@ -68,6 +78,8 @@ const tables = {
     waiting: bankRecord("CARD PAYMENT COFFEE CORNER", 2.5, "waiting"),
     coffee: typedByHand("coffee"),
     apart: bankRecord("CARD PAYMENT BOOKSHOP", 12, "apart"),
+    salaryFromBank: bankRecord("TRANSFER INVENTED EMPLOYER", -1500, "salary"),
+    salaryFromFile: fileRecord("Invented payroll", -1500, "salary"),
     book: typedByHand("book"),
     skipped: bankRecord("CARD PAYMENT SKIPPED KIOSK", 3.2, "", true),
   },

@@ -153,7 +153,7 @@ function dropManualRecordsOf(service: PlenifyService, transactionId: string) {
   }
 }
 
-const standingAutomaticMatches = (service: PlenifyService, transactionId: string) =>
+export const standingAutomaticMatches = (service: PlenifyService, transactionId: string) =>
   changesOf(service, transactionId).filter(
     (change) =>
       change.action === "match" &&

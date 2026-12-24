@@ -9,7 +9,7 @@ Every page of the client, how the user reaches it and where it leads. Terms foll
 | `/` | Entry point; redirects to `/dashboard` (`client/next.config.ts`) | no | no | no |
 | `/dashboard` | Main: month selector, Expense / Income pie tabs, Add, the latest Transactions | Main | no | shows an alert linking to Set up your Accounts |
 | `/transaction-list` | Transaction list: month selector, description search, Transactions needing attention | List | no | no |
-| `/transaction/[id]` | Transaction: read-only details, Source records and stored record | no | no | no |
+| `/transaction/[id]` | Transaction: read-only details, Source records with Detach, and stored record | no | no | no |
 | `/overview` | Year grid of totals by Category and month | Overview | no | no |
 | `/admin/add` | Add a Transaction | Add | no | yes |
 | `/admin/add/[id]` | Edit or delete a Transaction | no | no | yes |
@@ -83,6 +83,7 @@ flowchart TD
   SETUP -->|"description in the preview"| DETAIL
   DETAIL -->|"Edit transaction"| EDIT
   DETAIL -->|"Match marks"| LIST
+  DETAIL -->|"Detach, then the Transaction it went to"| DETAIL
   DETAIL -->|"no longer exists: Back to the list"| LIST
   ACC -->|"Set up your Accounts"| SETUP
   PROF -->|"Manage bank connections"| CONN

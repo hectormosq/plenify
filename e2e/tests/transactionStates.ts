@@ -159,4 +159,19 @@ export const TRANSACTION_STATES: State[] = [
       await expect(page.getByRole("dialog")).toBeVisible();
     },
   },
+  {
+    name: "Transaction page with records to detach",
+    open: async (page) => {
+      await visit(page, "/transaction/salary");
+      await expect(page.getByRole("button", { name: "Detach" })).toHaveCount(2);
+    },
+  },
+  {
+    name: "Transaction page after detaching a record",
+    open: async (page) => {
+      await visit(page, "/transaction/salary");
+      await page.getByRole("button", { name: "Detach" }).first().click();
+      await expect(page.getByRole("status")).toContainText("is now a Transaction of its own");
+    },
+  },
 ];

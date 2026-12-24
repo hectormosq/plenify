@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import Link from "next/link";
 import { Button } from "@mui/material";
 import Amount from "@app/components/amount/Amount";
@@ -7,7 +7,9 @@ import { formatDate } from "@app/components/accounts/wording";
 import MatchMarks from "@app/components/transactions/MatchMarks";
 import StoredRecord from "@app/components/transactions/StoredRecord";
 import { descriptionText, signedAmount, Transaction, TransactionType } from "@app/models/transaction";
+import { transactionHref } from "@app/components/transactions/transactionRoutes";
 import { plenifyService } from "@app/services";
+import { detachRecord } from "@app/services/matcher";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
 import SourceRecords from "./SourceRecords";
 import classes from "./TransactionDetail.module.scss";
@@ -54,7 +56,20 @@ function Details({ transaction, stored }: { transaction: Transaction; stored: St
   );
 }
 
+function Detached({ transactionId }: { transactionId: string }) {
+  return (
+    <p role="status" className={classes.outcome}>
+      Detached.{" "}
+      <Link href={transactionHref(transactionId)}>
+        {descriptionText(plenifyService.getTransaction(transactionId)?.description)}
+      </Link>{" "}
+      is now a Transaction of its own.
+    </p>
+  );
+}
+
 export default function TransactionDetail({ transactionId }: { transactionId: string }) {
+  const [detachedId, setDetachedId] = useState<string>();
   const transaction = plenifyService.getTransaction(transactionId);
   const stored = storedTransactionOf(plenifyService, transactionId);
   if (!transaction || !stored) {
@@ -78,7 +93,12 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
       </header>
       <Details transaction={transaction} stored={stored} />
       <MatchMarks transaction={transaction} />
-      <SourceRecords records={stored.sourceRecords} />
+      {detachedId && <Detached transactionId={detachedId} />}
+      <SourceRecords
+        transactionId={transactionId}
+        records={stored.sourceRecords}
+        onDetach={(recordId) => setDetachedId(detachRecord(plenifyService, recordId))}
+      />
       <details className={classes.stored}>
         <summary>Stored record</summary>
         <StoredRecord transaction={stored} />
