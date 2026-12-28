@@ -115,6 +115,16 @@ describe("an edit by the user", () => {
   });
 });
 
+it("leaves the store as it was when an untouched Transaction in another currency than its Account is saved", () => {
+  const { service, coffee } = serviceWithCoffee();
+  service.store.setCell(Tables.transactions, coffee, "currency", "USD");
+  const before = service.store.getJson();
+
+  editTransactionByUser(service, { id: coffee, accountId: "main", description: "Coffee", tags: [] });
+
+  expect(service.store.getJson()).toBe(before);
+});
+
 describe("an edit of several Transactions at once", () => {
   it.each([
     ["date", (service: PlenifyService, ids: string[]) => setTransactionsDate(service, ids, march(12))],

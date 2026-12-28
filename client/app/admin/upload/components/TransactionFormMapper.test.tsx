@@ -7,6 +7,7 @@ import * as fileImports from "@/app/services/fileImports";
 import * as matcher from "@/app/services/matcher";
 import * as coverage from "@/app/services/coverage";
 import * as userEdits from "@/app/services/userEdits";
+import { moveTransactionsToAccount } from "@/app/services/transactionsNeedingAttention";
 import * as matchesToReview from "@/app/services/matchesToReview";
 
 const mockPush = jest.fn();
@@ -78,6 +79,10 @@ jest.mock("@/app/services/userEdits", () => ({
 }));
 
 const mockUserEdits = jest.mocked(userEdits);
+
+jest.mock("@/app/services/transactionsNeedingAttention", () => ({
+  moveTransactionsToAccount: jest.fn((_service: unknown, transactionIds: string[]) => transactionIds.length),
+}));
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -402,7 +407,7 @@ describe("TransactionFormMapper", () => {
     expect(loadDraft(draftKey)?.formValues.accountId).toBe("acc-2");
   });
 
-  it("moves a linked transaction to the chosen Account without rewriting it", () => {
+  it("moves a linked transaction to the chosen Account as an edit by the user", () => {
     mockMatcher.candidatesForFileRow.mockReturnValue([{ ...existingMatch, typedByHand: false }]);
     renderMapper();
     click("Save & Next");
@@ -410,7 +415,8 @@ describe("TransactionFormMapper", () => {
 
     chooseAccount("acc-2");
 
-    expect(mockService.moveTransactionToAccount).toHaveBeenCalledWith("existing-1", "acc-2");
+    expect(moveTransactionsToAccount).toHaveBeenLastCalledWith(mockService, ["existing-1"], "acc-2");
+    expect(mockService.moveTransactionToAccount).not.toHaveBeenCalled();
     expect(mockService.updateTransaction).not.toHaveBeenCalled();
   });
 

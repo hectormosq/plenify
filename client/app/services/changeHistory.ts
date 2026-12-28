@@ -124,12 +124,12 @@ export interface AbsorbedTransaction {
 
 export const absorbedIn = (match: Change | undefined) => match?.before.absorbed as AbsorbedTransaction | undefined;
 
-const SEPARATIONS: unknown[] = ["undoMatch", "detach"];
+const SEPARATIONS: ChangeAction[] = ["undoMatch", "detach"];
 
 function survivorOfEachAbsorbed(service: PlenifyService) {
   const joinsAndSeparations = changesWhere(
     service,
-    (row) => SEPARATIONS.includes(row.action) || (row.action === "match" && String(row.before).includes('"absorbed"'))
+    (row) => SEPARATIONS.includes(row.action as ChangeAction) || (row.action === "match" && String(row.before).includes('"absorbed"'))
   );
   const survivors = new Map<string, string>();
   for (const change of joinsAndSeparations) {

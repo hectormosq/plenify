@@ -11,15 +11,24 @@ export function editedFieldsOf(service: PlenifyService, transactionId: string): 
   return Array.isArray(parsed) ? (parsed as EditableField[]) : [];
 }
 
+const valuesAskedFor = (
+  service: PlenifyService,
+  { date, tags, ...others }: TransactionChanges
+): TransactionValues => ({
+  ...others,
+  ...(date ? { date: date.getTime() } : {}),
+  ...(tags ? { tags: tags.length ? tags : [service.defaultCategoryId] } : {}),
+});
+
 export function editTransactionByUser(service: PlenifyService, changes: TransactionChanges, now = Date.now()) {
   if (!service.getTransaction(changes.id)) return service.updateTransaction(changes);
-  let result: ReturnType<PlenifyService["updateTransaction"]> = {};
+  const before = transactionValuesOf(service, changes.id);
+  let result: ReturnType<PlenifyService["updateTransaction"]> = { [changes.id]: changes };
+  if (!fieldsChangedBetween(before, valuesAskedFor(service, changes)).length) return result;
   service.store.transaction(() => {
-    const before = transactionValuesOf(service, changes.id);
     result = service.updateTransaction(changes);
     const after = transactionValuesOf(service, changes.id);
     const changed = fieldsChangedBetween(before, after);
-    if (!changed.length) return;
     const onlyChanged = (values: TransactionValues) => Object.fromEntries(changed.map((field) => [field, values[field]]));
     const edited = new Set([...editedFieldsOf(service, changes.id), ...changed]);
     service.store.setCell(Tables.transactions, changes.id, "editedFields", JSON.stringify([...edited]));

@@ -60,7 +60,6 @@ function canHold(service: PlenifyService, field: TransactionField, value: unknow
     case "date":
       return isStoredDate(value);
     case "description":
-      return !!String(value).trim();
     case "notes":
       return true;
     case "tags":

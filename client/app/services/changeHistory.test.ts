@@ -132,6 +132,16 @@ describe("the Change history of a Transaction that absorbed others", () => {
 });
 
 describe("deleting Transactions", () => {
+  it("keeps the history of one that a Match absorbed before", () => {
+    const service = serviceWith("a", "b");
+    editTransactionByUser(service, { id: "a", notes: "note of a" });
+    join(service, "a", "b");
+
+    service.deleteTransaction("a");
+
+    expect(notesHistoryOf(service, "b")).toEqual([["note of a", "a"]]);
+  });
+
   it("deletes the Changes of each one, leaving the others' and one action for them all", () => {
     const service = serviceWith("a", "b", "c");
     for (const id of ["a", "b", "c"]) editTransactionByUser(service, { id, notes: "note" });

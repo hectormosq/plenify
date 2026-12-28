@@ -7,6 +7,7 @@ import { transactionHref } from "@app/components/transactions/transactionRoutes"
 import { SourceRecordKind, sourceRecordKindOf } from "@app/models/sources";
 import { descriptionText, isTransactionType } from "@app/models/transaction";
 import { plenifyService } from "@app/services";
+import { withAbsorbed } from "@app/services/changeHistory";
 import { Tables } from "@app/services/plenify";
 import { isFiniteNumber, isStoredDate } from "@app/services/storedTransactions";
 import { FieldChange, HistoryEntry, historyOf, restoreValue, undoChange } from "@app/services/transactionHistory";
@@ -31,10 +32,10 @@ const FIELD_NAMES: Record<TransactionField, string> = {
 };
 
 const RECORD_TEXT: Record<SourceRecordKind, string> = {
-  [SourceRecordKind.BANK]: "a movement from the bank",
-  [SourceRecordKind.FILE]: "a row from an uploaded file",
-  [SourceRecordKind.MANUAL]: "a Transaction typed by hand",
-  [SourceRecordKind.LEGACY]: "a Transaction recorded before Sources",
+  [SourceRecordKind.BANK]: "a record from the bank",
+  [SourceRecordKind.FILE]: "a record from an uploaded file",
+  [SourceRecordKind.MANUAL]: "a record typed by hand",
+  [SourceRecordKind.LEGACY]: "a record from before Sources",
 };
 
 const OTHERS_SHOWN_INLINE = 3;
@@ -79,7 +80,8 @@ function TransactionName({ id, openedId, description }: TransactionNameProps) {
   if (id === openedId) return "this Transaction";
   const transaction = plenifyService.getTransaction(id);
   if (transaction) return <Link href={transactionHref(id)}>{descriptionText(transaction.description)}</Link>;
-  return description === undefined ? "a Transaction that no longer exists" : descriptionText(description);
+  if (description !== undefined) return descriptionText(description);
+  return withAbsorbed(plenifyService, [openedId]).has(id) ? "the joined Transaction" : "a Transaction that no longer exists";
 }
 
 function TransactionNames({ ids, openedId }: { ids: string[]; openedId: string }) {
@@ -101,7 +103,6 @@ function TransactionNames({ ids, openedId }: { ids: string[]; openedId: string }
 function WhatHappened({ entry, openedId }: { entry: HistoryEntry; openedId: string }) {
   const { change, joined, otherIds } = entry;
   const others = <TransactionNames ids={otherIds} openedId={openedId} />;
-  const wasSeparated = change.chosen === change.transaction;
   const theOther = otherIds.length ? others : "a Transaction that no longer exists";
   switch (change.action) {
     case "edit":
@@ -118,14 +119,13 @@ function WhatHappened({ entry, openedId }: { entry: HistoryEntry; openedId: stri
         </>
       );
     case "undoMatch":
-      if (wasSeparated) return <>Match undone: separated from {theOther}</>;
-      return otherIds.length ? (
-        <>Match undone: {others} is a Transaction of its own again</>
+      return change.chosen ? (
+        <>Match undone: separated from {theOther}</>
       ) : (
-        "Match undone: the uploaded row left this Transaction"
+        "Match undone: the record left this Transaction"
       );
     case "detach":
-      return wasSeparated ? <>Detached from {theOther}</> : <>Detached {theOther} as a Transaction of its own</>;
+      return change.chosen === change.transaction ? <>Detached from {theOther}</> : <>Detached {theOther} as a Transaction of its own</>;
     case "differentMovements":
       return <>Kept as a different movement from {theOther}</>;
     case "undoDifferentMovements":

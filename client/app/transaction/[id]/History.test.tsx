@@ -5,7 +5,7 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
-import { changesOf, detachRecord, joinRecord, matchNewRecord } from "@app/services/matcher";
+import { changesOf, detachRecord, joinRecord, matchNewRecord, releaseJoinedRecord } from "@app/services/matcher";
 import { editTransactionByUser } from "@app/services/userEdits";
 import { joinCandidate, markDifferentMovements, markPossibleMatch } from "@app/services/matchesToReview";
 import { setTransactionsDate } from "@app/services/transactionsNeedingAttention";
@@ -185,6 +185,49 @@ describe("the History of a Transaction", () => {
     expect(within(entries()[1]).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
+  it("offers no Undo on a Match with a Transaction typed by hand that was linked twice while uploading", () => {
+    addTransaction("coffee", "manual");
+    const byHand = { automatic: false, candidates: ["coffee"] };
+    addRecord("row", "file");
+    joinRecord(plenifyService, "row", "coffee", byHand);
+    releaseJoinedRecord(plenifyService, "row");
+    joinRecord(plenifyService, "row", "coffee", byHand);
+    addRecord("card", "bank");
+    joinRecord(plenifyService, "card", "coffee", byHand);
+
+    openTransaction("coffee");
+
+    expect(entries().map((entry) => within(entry).queryByRole("button", { name: "Undo" }) !== null)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("names a Transaction joined again as the joined one, not as deleted", () => {
+    addTransaction("coffee", "file");
+    addTransaction("card", "bank");
+    join("card", "coffee");
+    detachRecord(plenifyService, "record-card");
+    join("card", "coffee");
+
+    openTransaction("coffee");
+
+    expect(history().getByText("Detached the joined Transaction as a Transaction of its own")).toBeInTheDocument();
+    expect(screen.queryByText(/no longer exists/)).not.toBeInTheDocument();
+  });
+
+  it("restores a description that was blank", () => {
+    addTransaction("coffee", "manual");
+    plenifyService.store.setCell(Tables.transactions, "coffee", "description", "");
+    editTransactionByUser(plenifyService, { id: "coffee", description: "Named" });
+
+    openTransaction("coffee");
+
+    expect(history().getByRole("button", { name: "Restore this value" })).toBeInTheDocument();
+  });
+
   it("undoes a Match made by hand, says so and links both Transactions", () => {
     addTransaction("coffee", "file");
     addTransaction("card", "bank");
@@ -194,7 +237,7 @@ describe("the History of a Transaction", () => {
     fireEvent.click(history().getByRole("button", { name: "Undo" }));
 
     expect(screen.getByRole("status")).toHaveTextContent("Match undone. The card is now a Transaction of its own.");
-    expect(entries()[0]).toHaveTextContent("Match undone: The card is a Transaction of its own again");
+    expect(entries()[0]).toHaveTextContent("Match undone: separated from The card");
     expect(within(entries()[0]).getByRole("link", { name: "The card" })).toHaveAttribute("href", "/transaction/card");
     expect(history().queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     unmount();
@@ -212,7 +255,7 @@ describe("the History of a Transaction", () => {
     matchNewRecord(plenifyService, "row", 2000);
     openTransaction("coffee");
     const [, onCard] = entries();
-    expect(onCard).toHaveTextContent("Matched automatically with a movement from the bank");
+    expect(onCard).toHaveTextContent("Matched automatically with a record from the bank");
     expect(onCard).toHaveTextContent("by the app");
 
     fireEvent.click(within(onCard).getByRole("button", { name: "Undo" }));

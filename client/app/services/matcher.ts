@@ -17,7 +17,7 @@ import {
 } from "./sourceRecords";
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
-import { categoriesOf } from "./transactionValues";
+import { categoriesOf, transactionValuesOf } from "./transactionValues";
 import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
 export { changesOf } from "./changeHistory";
@@ -111,11 +111,8 @@ function setCategories(service: PlenifyService, transactionId: string, categorie
 const RESTORABLE_FIELDS = ["date", "description", "notes", "transactionType"] as const;
 
 function restorableValuesOf(service: PlenifyService, transactionId: string): Record<string, unknown> {
-  const row = service.store.getRow(Tables.transactions, transactionId);
-  return {
-    ...Object.fromEntries(RESTORABLE_FIELDS.map((field) => [field, row[field] ?? ""])),
-    tags: categoriesOf(service, transactionId),
-  };
+  const values = transactionValuesOf(service, transactionId);
+  return Object.fromEntries([...RESTORABLE_FIELDS, "tags"].map((field) => [field, values[field]]));
 }
 
 const DATE_RANK: Record<SourceRecordKind, number> = {
@@ -305,14 +302,17 @@ export function wouldStrandAutomaticMatch(service: PlenifyService, transactionId
 
 function joinedOneTypedByHand(service: PlenifyService, match: Change) {
   const changes = changesOf(service, match.transaction);
-  const matches = changes.filter((change) => change.action === "match");
-  if (matches[0]?.id !== match.id) return false;
-  const joinedRecords = new Set(matches.map((change) => change.record));
-  const recordsItHasHad = [
-    ...liveRecordsOf(service, match.transaction).map(([recordId]) => recordId),
-    ...changes.filter((change) => change.action === "undoMatch" || change.action === "detach").map((change) => change.record),
-  ];
-  return recordsItHasHad.every((recordId) => joinedRecords.has(recordId));
+  const joinedRecords = new Set(changes.filter((change) => change.action === "match").map((change) => change.record));
+  const hasOwnRecord = liveRecordsOf(service, match.transaction).some(([recordId]) => !joinedRecords.has(recordId));
+  const recordsHeld = new Set<string>();
+  for (const change of changes) {
+    if (change.id === match.id) break;
+    if (change.action === "match") recordsHeld.add(change.record);
+    if (change.action !== "undoMatch" && change.action !== "detach") continue;
+    if (!joinedRecords.has(change.record)) return false;
+    recordsHeld.delete(change.record);
+  }
+  return !hasOwnRecord && recordsHeld.size === 0;
 }
 
 export function canUndoMatch(service: PlenifyService, match: Change) {

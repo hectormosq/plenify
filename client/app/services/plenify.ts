@@ -289,6 +289,7 @@ export default class PlenifyService {
 
   deleteTransaction(transactionId: string, now = Date.now()) {
     const store = this.persister.getStore();
+    if (!store.hasRow(Tables.transactions, transactionId)) return;
     store.transaction(() => {
       const deletedIds = withAbsorbed(this, [transactionId]);
       store.delRow(Tables.transactions, transactionId);

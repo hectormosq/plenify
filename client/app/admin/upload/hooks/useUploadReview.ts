@@ -29,6 +29,7 @@ import {
   startImport,
 } from "@/app/services/fileImports";
 import { CandidateTransaction, candidatesForFileRow, joinRecord } from "@/app/services/matcher";
+import { moveTransactionsToAccount } from "@/app/services/transactionsNeedingAttention";
 import { editTransactionByUser } from "@/app/services/userEdits";
 import { flagPossibleGapOrDuplicate } from "@/app/services/coverage";
 import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
@@ -471,8 +472,12 @@ export function useUploadReview(params: UploadReviewParams) {
 
     let updatedCount = 0;
     try {
+      const linkedIds = Object.values(rowStates).flatMap(({ linked, transactionId }) =>
+        linked && transactionId ? [transactionId] : []
+      );
+      updatedCount += moveTransactionsToAccount(plenifyService, linkedIds, chosenAccountId);
       Object.values(rowStates).forEach((state) => {
-        if (!state.transactionId) return;
+        if (!state.transactionId || state.linked) return;
         if (plenifyService.moveTransactionToAccount(state.transactionId, chosenAccountId)) {
           updatedCount += 1;
         }
