@@ -2,6 +2,7 @@ import { expect, Page, test } from "@playwright/test";
 import axe from "axe-core";
 import { ACCOUNT_SCREENS } from "./accountStates.js";
 import { unreadableChartTextShown } from "./chartText.js";
+import { DATA_DELETION_STATES } from "./dataDeletionStates.js";
 import { connectDemoBank } from "./demoBank.js";
 import { restoreInventedData } from "./inventedData.js";
 import { SCREENS } from "./screens.js";
@@ -61,6 +62,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectStatesToRead(page, states);
       });
     }
+
+    test("Delete my data reads at every step", async ({ page }) => {
+      await expectStatesToRead(page, DATA_DELETION_STATES);
+    });
 
     test("the dashboard, Overview and Profile read with and without data", async ({ page }) => {
       test.slow();

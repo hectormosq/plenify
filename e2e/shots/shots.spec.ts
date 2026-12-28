@@ -1,6 +1,7 @@
 import { expect, Page, test } from "@playwright/test";
 import { ACCOUNT_SCREENS } from "../tests/accountStates.js";
 import { DESKTOP, MOBILE } from "../tests/appearance.js";
+import { DATA_DELETION_STATES } from "../tests/dataDeletionStates.js";
 import { connectDemoBank } from "../tests/demoBank.js";
 import { restoreInventedData } from "../tests/inventedData.js";
 import { SCREENS } from "../tests/screens.js";
@@ -31,6 +32,7 @@ const GROUPS: Record<string, Group> = {
   "screens with a bank": { prepare: connectDemoBank, states: screens },
   ...Object.fromEntries(Object.entries(ACCOUNT_SCREENS).map(([name, states]) => [name, { states }])),
   "summary": { states: SUMMARY_STATES },
+  "data deletion": { states: DATA_DELETION_STATES },
   "transactions": { prepare: restoreInventedData, states: TRANSACTION_STATES },
   "upload parser": { prepare: restoreInventedData, states: UPLOAD_PARSER_STATES },
   "upload review": { prepare: restoreInventedData, states: UPLOAD_REVIEW_STATES },
