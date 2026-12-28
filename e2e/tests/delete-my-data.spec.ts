@@ -21,7 +21,8 @@ test("a Guest deletes everything from Profile and can start over", async ({ page
   expect(await cookieNames(page)).toContain("plenify_guest");
   await page.context().addCookies([{ name: "plenify_bank_pending", value: "invented", url: page.url() }]);
 
-  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("menuitem", { name: "Profile" }).click();
   await openDeleteMyData(page);
   await expect(page.getByRole("checkbox", { name: /Drive Backup/ })).toHaveCount(0);
   const revocation = page.waitForResponse(

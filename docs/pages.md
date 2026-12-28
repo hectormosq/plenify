@@ -17,7 +17,7 @@ Every page of the client, how the user reaches it and where it leads. Terms foll
 | `/admin/accounts` | Accounts: rename, kind, merge, Transactions not in an Account yet | Accounts | no | links to Set up your Accounts |
 | `/admin/upload` | Upload a file into an Account: upload, set up the parser, review | Upload | no | yes |
 | `/accounts/setup?next=` | Set up your Accounts: put Transactions without an Account into one | no | no | it is the gate's target |
-| `/profile` | Profile, Drive Backup, Bank connections card, Delete my data | user menu; signed out, the Profile button | Drive Backup only | no |
+| `/profile` | Profile, Drive Backup, Bank connections card, Delete my data | user menu; signed out, the Settings menu (the menu drawer on mobile) | Drive Backup only | no |
 | `/bank/connections` | Bank connections: connect, renew, remove, choose accounts; every Source, bank and file, with its Coverage periods, Skipped rows and Imports | no | no | no |
 | `/sources/skipped?source=` | Skipped: the Dismissed records of one Source, to restore them | no | no | no |
 | `/bank/callback` | Where the bank returns after its login; finishes the Bank connection and the first Sync | no | no | no |

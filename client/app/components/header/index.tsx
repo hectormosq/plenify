@@ -183,6 +183,14 @@ export default function Header() {
               </ListItemIcon>
               <ListItemText>Import / Restore DB</ListItemText>
             </MenuItem>
+            {!session && (
+              <MenuItem component={Link} href="/profile">
+                <ListItemIcon>
+                  <PersonIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>Profile</ListItemText>
+              </MenuItem>
+            )}
             <ColorSchemeMenuItems />
           </Menu>
 
@@ -231,27 +239,14 @@ export default function Header() {
               </Menu>
             </>
           ) : (
-            <>
-              <Tooltip title="Profile">
-                <IconButton
-                  component={Link}
-                  href="/profile"
-                  size="small"
-                  className={classes.action}
-                  aria-label="Profile"
-                >
-                  <AccountCircleIcon />
-                </IconButton>
-              </Tooltip>
-              <Button
-                color="inherit"
-                startIcon={<LoginIcon />}
-                onClick={() => signIn("google")}
-                className={classes.signIn}
-              >
-                Sign In
-              </Button>
-            </>
+            <Button
+              color="inherit"
+              startIcon={<LoginIcon />}
+              onClick={() => signIn("google")}
+              className={classes.signIn}
+            >
+              Sign In
+            </Button>
           )}
         </div>
       </div>

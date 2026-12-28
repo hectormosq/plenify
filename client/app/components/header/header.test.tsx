@@ -15,10 +15,12 @@ const guest = { data: null, status: "unauthenticated" } as ReturnType<typeof use
 describe("Header for a Guest", () => {
   beforeEach(() => jest.mocked(useSession).mockReturnValue(guest));
 
-  it("links to Profile on desktop", () => {
+  it("links to Profile from the Settings menu on desktop", () => {
     render(<Header />);
 
-    expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+
+    expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
   });
 
   it("links to Profile in the mobile menu too", () => {
