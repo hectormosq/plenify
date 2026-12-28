@@ -1,7 +1,9 @@
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen, waitFor, waitForElementToBeRemoved, within } from "@testing-library/react";
 import { useSession } from "next-auth/react";
+import type { ReactNode } from "react";
 import ProfileView from "./ProfileView";
+import DeleteMyDataProvider from "./DeleteMyDataProvider";
 import { deleteMyData, DeletionResult } from "../services/deleteMyData";
 import { plenifyService } from "../services/index";
 import { reloadPage } from "../services/reloadPage";
@@ -25,13 +27,15 @@ const signedIn = {
 const guest = { data: null, status: "unauthenticated" } as Session;
 
 const deletion = jest.mocked(deleteMyData);
-const nothingLeft: DeletionResult = { unrevokedBanks: [], cookiesKept: false };
+const nothingLeft: DeletionResult = { unrevokedBanks: [], cookiesKept: false, storageKept: false };
+
+const App = ({ page = <ProfileView bankEnabled /> }: { page?: ReactNode }) => <DeleteMyDataProvider>{page}</DeleteMyDataProvider>;
 
 async function openConfirmation(session: Session) {
   jest.mocked(useSession).mockReturnValue(session);
-  render(<ProfileView bankEnabled />);
+  const app = render(<App />);
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Delete my data" })));
-  return within(screen.getByRole("dialog"));
+  return { ...within(screen.getByRole("dialog")), leaveProfile: () => app.rerender(<App page={null} />) };
 }
 
 type Dialog = Awaited<ReturnType<typeof openConfirmation>>;
@@ -147,7 +151,7 @@ describe("Delete my data", () => {
   });
 
   it("names the banks whose permission stays active", async () => {
-    deletion.mockResolvedValue({ unrevokedBanks: ["Demo Bank", "Other Bank"], cookiesKept: false });
+    deletion.mockResolvedValue({ unrevokedBanks: ["Demo Bank", "Other Bank"], cookiesKept: false, storageKept: false });
     const dialog = await openConfirmation(guest);
 
     await confirm(dialog);
@@ -158,11 +162,32 @@ describe("Delete my data", () => {
   });
 
   it("tells when the cookies of the Bank connections stayed", async () => {
-    deletion.mockResolvedValue({ unrevokedBanks: [], cookiesKept: true });
+    deletion.mockResolvedValue({ unrevokedBanks: [], cookiesKept: true, storageKept: false });
     const dialog = await openConfirmation(guest);
 
     await confirm(dialog);
 
     expect(dialog.getByRole("alert")).toHaveTextContent(/cookies/);
+  });
+
+  it("tells when something outside the data stayed in the browser", async () => {
+    deletion.mockResolvedValue({ unrevokedBanks: [], cookiesKept: false, storageKept: true });
+    const dialog = await openConfirmation(guest);
+
+    await confirm(dialog);
+
+    expect(dialog.getByRole("alert")).toHaveTextContent(/clear this site's data/i);
+  });
+
+  it("still shows the result when the user leaves Profile while it deletes", async () => {
+    let finish: (result: DeletionResult) => void = () => undefined;
+    deletion.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const dialog = await openConfirmation(guest);
+    await confirm(dialog);
+
+    dialog.leaveProfile();
+    await act(async () => finish(nothingLeft));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("Your data was deleted");
   });
 });

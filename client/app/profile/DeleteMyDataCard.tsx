@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@mui/material";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import Card from "../components/Card/Card";
-import DeleteMyDataDialog from "./DeleteMyDataDialog";
+import { useConfirmDeleteMyData } from "./DeleteMyDataProvider";
 
 export default function DeleteMyDataCard({
   driveAccessToken,
@@ -13,13 +12,7 @@ export default function DeleteMyDataCard({
   driveAccessToken?: string;
   className?: string;
 }) {
-  const [confirming, setConfirming] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  const open = () => {
-    setAttempt((previous) => previous + 1);
-    setConfirming(true);
-  };
+  const confirmDeleteMyData = useConfirmDeleteMyData();
 
   return (
     <Card
@@ -28,15 +21,9 @@ export default function DeleteMyDataCard({
       title="Delete my data"
       description="Erase everything Plenify keeps in this browser and remove your Bank connections."
     >
-      <Button variant="outlined" color="error" onClick={open}>
+      <Button variant="outlined" color="error" onClick={() => confirmDeleteMyData(driveAccessToken)}>
         Delete my data
       </Button>
-      <DeleteMyDataDialog
-        key={attempt}
-        open={confirming}
-        driveAccessToken={driveAccessToken}
-        onCancel={() => setConfirming(false)}
-      />
     </Card>
   );
 }

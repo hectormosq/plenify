@@ -23,7 +23,7 @@ import classes from "./DeleteMyDataDialog.module.scss";
 
 const CONFIRMATION_PHRASE = "delete my data";
 
-const listed = new Intl.ListFormat("en-GB", { type: "conjunction" });
+const conjunctionList = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 function Deleted({ result }: { result: DeletionResult }) {
   return (
@@ -32,13 +32,19 @@ function Deleted({ result }: { result: DeletionResult }) {
       <DialogContent className={classes.content}>
         {result.unrevokedBanks.length > 0 && (
           <Notice tone="warning">
-            Plenify could not revoke its permission at {listed.format(result.unrevokedBanks)}. It stays active until it
+            Plenify could not revoke its permission at {conjunctionList.format(result.unrevokedBanks)}. It stays active until it
             expires or you withdraw it at your bank; Plenify can no longer use it, because its token is gone.
           </Notice>
         )}
         {result.cookiesKept && (
           <Notice tone="warning">
             The cookies of the Bank connections could not be removed. They expire on their own within a week.
+          </Notice>
+        )}
+        {result.storageKept && (
+          <Notice tone="warning">
+            Some of what this browser keeps outside your data could not be removed. To remove it, clear this site&apos;s
+            data in your browser settings.
           </Notice>
         )}
         <DialogContentText>Close this to start again with an empty Plenify.</DialogContentText>

@@ -5,7 +5,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import type PlenifyService from "./plenify";
 import { Tables, tablesSchema, valuesSchema } from "./plenify";
-import { installBrowserStorage } from "../../test/browserStorage";
+import { installBrowserLocks, installBrowserStorage } from "../../test/browserStorage";
 import { DATABASES, LOCAL_STORAGE_KEYS, LOCAL_STORAGE_PREFIXES, SESSION_STORAGE_KEYS } from "./browserStorage";
 import type { BankConnection } from "../bank/lib/wire";
 
@@ -156,6 +156,7 @@ const deferred = <T>() => {
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
   installBrowserStorage();
+  installBrowserLocks();
   serveApp();
   page = await loadPage();
 });
@@ -212,7 +213,7 @@ describe("Deleting my data", () => {
       "DELETE /api/bank/connections",
       "DELETE /api/browser-data",
     ]);
-    expect(result).toEqual({ unrevokedBanks: [], cookiesKept: false });
+    expect(result).toEqual({ unrevokedBanks: [], cookiesKept: false, storageKept: false });
   });
 
   it.each([
@@ -305,6 +306,7 @@ describe("Deleting my data", () => {
 
     await page.deleteMyData(service);
     service.persister.destroy();
+    installBrowserLocks();
     page = await loadPage();
     const reloaded = await openApp();
     await connectAndSync(reloaded);
@@ -370,5 +372,78 @@ describe("Deleting my data", () => {
     serveApp({ revoke: () => json({ data: { revoked: false } }) });
     await expect(page.removeBankConnection(service, "c-other")).resolves.toEqual({ revoked: false });
   });
-});
 
+  it("waits for a Sync under way in another tab, and holds the ones it starts", async () => {
+    const service = await openApp();
+    await connect("c-real");
+    page.applyAccountChoices(service, connection("c-real", "enablebanking"), [
+      { bankAccountId: "bank-account", action: "create", name: "Main account", kind: "Current" },
+    ]);
+    await page.waitForPendingSaves(service.persister);
+    const thisTab = page;
+    page = await loadPage();
+    const otherTab = page;
+    const otherService = await openApp();
+    const bankAnswer = deferred<Response>();
+    const askedBank = deferred<void>();
+    serveApp({
+      sync: () => {
+        askedBank.resolve();
+        return bankAnswer.promise;
+      },
+    });
+    const syncing = otherTab.syncBanks(otherService);
+    await askedBank.promise;
+
+    let deleted = false;
+    const deleting = thisTab.deleteMyData(service).then(() => (deleted = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(deleted).toBe(false);
+    let syncedAfterwards = false;
+    void otherTab.syncBanks(otherService).then(() => (syncedAfterwards = true));
+    bankAnswer.resolve(
+      json({
+        data: {
+          syncedAt: "2026-03-03T00:00:00Z",
+          accounts: [{ connectionId: "c-real", accountId: "bank-account", transactions: [BANK_ENTRY], complete: true }],
+          errors: [],
+        },
+      })
+    );
+    await syncing;
+    await deleting;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(syncedAfterwards).toBe(false);
+    expect(transactionDescriptions(service)).toEqual([]);
+    expect(await thisTab.tokenStore.list()).toEqual([]);
+  });
+
+  it("still finishes, and says so, when something outside the store can't be removed", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const service = await appWithATransaction();
+    jest.spyOn(IDBFactory.prototype, "deleteDatabase").mockImplementation(() => {
+      throw new Error("Internal error");
+    });
+
+    const result = await page.deleteMyData(service);
+
+    expect(result).toEqual({ unrevokedBanks: [], cookiesKept: false, storageKept: true });
+    expect(transactionDescriptions(service)).toEqual([]);
+  });
+
+  it("says the Drive Backup is already gone when the browser then can't store the deletion", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const service = await appWithATransaction();
+    serveApp({ driveFiles: ["backup-1"] });
+    const open = IDBFactory.prototype.open;
+    jest.spyOn(IDBFactory.prototype, "open").mockImplementation(function (this: IDBFactory, name, version) {
+      if (name === DATABASES.store && version !== undefined) throw new Error("QuotaExceededError");
+      return open.call(this, name, version);
+    });
+
+    await expect(page.deleteMyData(service, { driveAccessToken: "invented-access" })).rejects.toThrow(
+      /Drive Backup was already deleted/
+    );
+  });
+});

@@ -6,6 +6,7 @@ import { actor, PlenifyContext } from "./context";
 import SessionProvider from "./components/SessionProvider";
 import CheckoutBadge from "./components/CheckoutBadge/CheckoutBadge";
 import DataOperationFailure from "./components/DataOperationFailure/DataOperationFailure";
+import DeleteMyDataProvider from "./profile/DeleteMyDataProvider";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
 import { ThemeProvider } from "@mui/material/styles";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
@@ -33,7 +34,9 @@ export default function RootLayout({
                 <Header />
                 <main>
                   <LocalizationProvider dateAdapter={AdapterDayjs}>
-                    <DataOperationFailure>{children}</DataOperationFailure>
+                    <DeleteMyDataProvider>
+                      <DataOperationFailure>{children}</DataOperationFailure>
+                    </DeleteMyDataProvider>
                   </LocalizationProvider>
                 </main>
               </PlenifyContext.Provider>
