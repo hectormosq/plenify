@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from "@playwright/test";
+import { CURRENT_DATA_VERSION } from "./profileSession.js";
 
 const ACCOUNT = "invented-account";
 export const BANK_SOURCE = "invented-source";
@@ -95,6 +96,61 @@ const tables = {
       candidates: JSON.stringify(["book"]),
       ts: 1,
     },
+    payrollEdit: {
+      transaction: "payroll",
+      action: "edit",
+      actionId: "payroll-edit",
+      record: "",
+      before: JSON.stringify({ notes: "" }),
+      after: JSON.stringify({ notes: "Includes the bonus" }),
+      ts: 2,
+    },
+    salaryJoin: {
+      transaction: "salary",
+      action: "match",
+      actionId: "salary-join",
+      record: "salaryFromFile",
+      chosen: "salary",
+      before: JSON.stringify({
+        description: "TRANSFER INVENTED EMPLOYER",
+        notes: "",
+        tags: ["pay"],
+        absorbed: {
+          id: "payroll",
+          row: transaction("Invented payroll", 1500, { transactionType: "INCOME", notes: "Includes the bonus" }),
+          tags: ["pay"],
+        },
+      }),
+      after: JSON.stringify({ description: "Invented salary", notes: "", tags: ["pay"] }),
+      ts: 3,
+    },
+    salaryEdit: {
+      transaction: "salary",
+      action: "edit",
+      actionId: "salary-edit",
+      record: "",
+      before: JSON.stringify({ amount: 1450, tags: ["food", "home"], accountId: "closed-account" }),
+      after: JSON.stringify({ amount: 1500, tags: ["pay"], accountId: ACCOUNT }),
+      ts: 4,
+    },
+    rentDate: {
+      transaction: "rent",
+      action: "edit",
+      actionId: "several-dates",
+      record: "",
+      before: JSON.stringify({ date: "" }),
+      after: JSON.stringify({ date: today.getTime() }),
+      ts: 5,
+    },
+    marketDate: {
+      transaction: "market",
+      action: "edit",
+      actionId: "several-dates",
+      record: "",
+      before: JSON.stringify({ date: "" }),
+      after: JSON.stringify({ date: today.getTime() }),
+      ts: 5,
+    },
   },
 };
 
@@ -122,7 +178,7 @@ export const restoreTransactionsWithoutAccount = (page: Page) =>
   restore(page, tablesWithoutAccounts, page.getByRole("link", { name: "Set up your Accounts" }));
 
 async function restore(page: Page, restoredTables: object, shownOnceRestored: Locator) {
-  const backup = JSON.stringify([restoredTables, { dataVersion: 4 }]);
+  const backup = JSON.stringify([restoredTables, { dataVersion: CURRENT_DATA_VERSION }]);
   page.once("dialog", (dialog) => dialog.accept());
   await page.goto("/dashboard");
   await page.waitForLoadState("networkidle");

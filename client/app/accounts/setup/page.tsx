@@ -66,8 +66,8 @@ function DeleteFilteredDialog({
       <DialogTitle>Delete {plural(count, "transaction")}?</DialogTitle>
       <DialogContent>
         <DialogContentText>
-          The {plural(count, "transaction")} shown for {group.name} will be deleted with their Categories. This
-          can&apos;t be undone.
+          The {plural(count, "transaction")} shown for {group.name} will be deleted with their Categories and
+          History. This can&apos;t be undone.
         </DialogContentText>
       </DialogContent>
       <DialogActions>

@@ -6,6 +6,7 @@ import { AccountTarget, createAccount } from "./accounts";
 import { descriptionMatches } from "../models/transaction";
 import { recordLegacyTransactions } from "./sourceRecords";
 import { changeDurably } from "./durableChange";
+import { deleteTransactions } from "./transactionsNeedingAttention";
 
 export const UNASSIGNED_GROUP_NAME = "Unassigned";
 
@@ -125,10 +126,7 @@ export function deleteLegacyAccountTransactions(
 ) {
   if (!isFilteringLegacyAccountTransactions(filter)) return 0;
   const transactionIds = legacyAccountTransactionsMatching(service, value, filter).map(([id]) => id);
-  service.store.transaction(() => {
-    for (const transactionId of transactionIds) service.deleteTransaction(transactionId);
-  });
-  return transactionIds.length;
+  return deleteTransactions(service, transactionIds);
 }
 
 export const legacyAccountId = (value: string) => `legacy-account:${value}`;

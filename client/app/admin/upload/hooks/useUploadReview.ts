@@ -29,6 +29,7 @@ import {
   startImport,
 } from "@/app/services/fileImports";
 import { CandidateTransaction, candidatesForFileRow, joinRecord } from "@/app/services/matcher";
+import { moveTransactionsToAccount } from "@/app/services/transactionsNeedingAttention";
 import { editTransactionByUser } from "@/app/services/userEdits";
 import { flagPossibleGapOrDuplicate } from "@/app/services/coverage";
 import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
@@ -269,14 +270,14 @@ export function useUploadReview(params: UploadReviewParams) {
     let currentImportId = importId;
     try {
       if (skip) {
+        // Only remove what this import created - a linked transaction existed before
+        // the import, so skipping just leaves it untouched.
+        if (createdId) plenifyService.deleteTransaction(createdId);
         const fileRow = fileRowOf(currentItem.processedRow);
         if (!isAlreadyUploaded && accountId && Number.isFinite(fileRow.amount)) {
           currentImportId = currentImportId ?? startImportOfThisFile();
           skipFileRow(plenifyService, currentImportId, rowIdentity, fileRow);
         }
-        // Only remove what this import created - a linked transaction existed before
-        // the import, so skipping just leaves it untouched.
-        if (createdId) plenifyService.deleteTransaction(createdId);
       } else if (linkedId) {
         currentImportId = currentImportId ?? startImportOfThisFile();
         const previous = rowStates[currentIndex];
@@ -471,8 +472,12 @@ export function useUploadReview(params: UploadReviewParams) {
 
     let updatedCount = 0;
     try {
+      const linkedIds = Object.values(rowStates).flatMap(({ linked, transactionId }) =>
+        linked && transactionId ? [transactionId] : []
+      );
+      updatedCount += moveTransactionsToAccount(plenifyService, linkedIds, chosenAccountId);
       Object.values(rowStates).forEach((state) => {
-        if (!state.transactionId) return;
+        if (!state.transactionId || state.linked) return;
         if (plenifyService.moveTransactionToAccount(state.transactionId, chosenAccountId)) {
           updatedCount += 1;
         }

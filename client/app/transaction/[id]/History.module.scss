@@ -1,0 +1,78 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 10px;
+  border: 1px solid var(--pl-palette-divider);
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
+}
+
+.title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  a {
+    text-decoration: underline;
+  }
+}
+
+.others {
+  display: inline-block;
+  vertical-align: top;
+
+  summary {
+    cursor: pointer;
+  }
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+}
+
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+
+  dt {
+    flex: 0 0 6rem;
+    color: var(--pl-palette-text-secondary);
+  }
+
+  dd {
+    flex: 1 1 10rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.restore {
+  margin-left: auto;
+}
+
+.undo {
+  align-self: flex-start;
+}
+
+.lostNotes {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.secondary {
+  color: var(--pl-palette-text-secondary);
+  font-size: 0.875rem;
+}

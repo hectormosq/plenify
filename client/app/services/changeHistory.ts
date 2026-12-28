@@ -10,11 +10,12 @@ export type ChangeAction =
   | "differentMovements"
   | "undoDifferentMovements"
   | "dismiss"
-  | "restore";
+  | "restore"
+  | "edit";
 
 export interface NewChange {
   automatic: boolean;
-  record: string;
+  record?: string;
   candidates?: string[];
   chosen?: string;
   secondsToDecide?: number;
@@ -24,6 +25,7 @@ export interface NewChange {
 
 export interface Change extends Required<NewChange> {
   id: string;
+  actionId: string;
   transaction: string;
   action: ChangeAction;
   ts: number;
@@ -39,6 +41,7 @@ export const parsedJson = <T>(text: unknown, fallback: T): T => {
 
 const changeOf = (id: string, row: Row): Change => ({
   id,
+  actionId: String(row.actionId ?? ""),
   transaction: String(row.transaction ?? ""),
   action: String(row.action ?? "") as ChangeAction,
   automatic: row.automatic === true,
@@ -51,6 +54,18 @@ const changeOf = (id: string, row: Row): Change => ({
   ts: Number(row.ts ?? 0),
 });
 
+const actionsUnderWay = new WeakMap<PlenifyService, string>();
+
+export function asOneAction<T>(service: PlenifyService, act: () => T): T {
+  if (actionsUnderWay.has(service)) return act();
+  actionsUnderWay.set(service, v4());
+  try {
+    return act();
+  } finally {
+    actionsUnderWay.delete(service);
+  }
+}
+
 export function writeChange(
   service: PlenifyService,
   transactionId: string,
@@ -61,8 +76,9 @@ export function writeChange(
   service.store.setRow(Tables.changes, v4(), {
     transaction: transactionId,
     action,
+    actionId: actionsUnderWay.get(service) ?? v4(),
     automatic: change.automatic,
-    record: change.record,
+    record: change.record ?? "",
     candidates: JSON.stringify(change.candidates ?? []),
     chosen: change.chosen ?? "",
     secondsToDecide: change.secondsToDecide ?? 0,
@@ -84,3 +100,84 @@ export const changesOf = (service: PlenifyService, transactionId: string) =>
 
 export const changesOfRecord = (service: PlenifyService, recordId: string) =>
   changesWhere(service, (row) => row.record === recordId);
+
+const changesOfSameAction = (service: PlenifyService, change: Change) =>
+  change.actionId
+    ? changesWhere(service, (row) => row.actionId === change.actionId)
+    : changesOfRecord(service, change.record).filter(
+        (other) => !!other.record && !other.actionId && other.action === change.action && other.ts === change.ts
+      );
+
+export const transactionsOfSameAction = (service: PlenifyService, change: Change) => [
+  ...new Set(
+    changesOfSameAction(service, change)
+      .map((other) => other.transaction)
+      .filter((transactionId) => transactionId && transactionId !== change.transaction)
+  ),
+];
+
+export interface AbsorbedTransaction {
+  id: string;
+  row: Row;
+  tags: string[];
+}
+
+export const absorbedIn = (match: Change | undefined) => match?.before.absorbed as AbsorbedTransaction | undefined;
+
+const SEPARATIONS: ChangeAction[] = ["undoMatch", "detach"];
+
+function survivorOfEachAbsorbed(service: PlenifyService) {
+  const joinsAndSeparations = changesWhere(
+    service,
+    (row) => SEPARATIONS.includes(row.action as ChangeAction) || (row.action === "match" && String(row.before).includes('"absorbed"'))
+  );
+  const survivors = new Map<string, string>();
+  for (const change of joinsAndSeparations) {
+    const absorbed = absorbedIn(change);
+    if (absorbed) survivors.set(absorbed.id, change.transaction);
+    else if (SEPARATIONS.includes(change.action)) survivors.delete(change.chosen);
+  }
+  for (const absorbedId of survivors.keys()) {
+    if (service.store.hasRow(Tables.transactions, absorbedId)) survivors.delete(absorbedId);
+  }
+  return survivors;
+}
+
+export function withAbsorbed(service: PlenifyService, transactionIds: string[]) {
+  const absorbedBy = new Map<string, string[]>();
+  for (const [absorbedId, survivorId] of survivorOfEachAbsorbed(service)) {
+    absorbedBy.set(survivorId, [...(absorbedBy.get(survivorId) ?? []), absorbedId]);
+  }
+  const ids = new Set(transactionIds);
+  for (const id of ids) absorbedBy.get(id)?.forEach((absorbedId) => ids.add(absorbedId));
+  return ids;
+}
+
+export function changesWithAbsorbed(service: PlenifyService, transactionId: string) {
+  const ids = withAbsorbed(service, [transactionId]);
+  return changesWhere(service, (row) => ids.has(String(row.transaction)));
+}
+
+function removeChangesWhere(service: PlenifyService, isRemoved: (transactionId: string) => boolean) {
+  const removed = Object.entries(service.store.getTable(Tables.changes)).filter(([, row]) =>
+    isRemoved(String(row.transaction ?? ""))
+  );
+  for (const [changeId] of removed) service.store.delRow(Tables.changes, changeId);
+  return removed.length;
+}
+
+export const removeChangesOf = (service: PlenifyService, transactionIds: ReadonlySet<string>) =>
+  removeChangesWhere(service, (transactionId) => transactionIds.has(transactionId));
+
+export function removeOrphanedChanges(service: PlenifyService) {
+  const store = service.store;
+  if (store.getValue("orphanedChangesRemoved") === true) return 0;
+  let removed = 0;
+  store.transaction(() => {
+    const reachable = withAbsorbed(service, store.getRowIds(Tables.transactions));
+    removed = removeChangesWhere(service, (transactionId) => !!transactionId && !reachable.has(transactionId));
+    store.setValue("orphanedChangesRemoved", true);
+    if (removed) service.updateLastUpdated();
+  });
+  return removed;
+}

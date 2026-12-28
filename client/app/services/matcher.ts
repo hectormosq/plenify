@@ -17,7 +17,8 @@ import {
 } from "./sourceRecords";
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
-import { Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
+import { categoriesOf, transactionValuesOf } from "./transactionValues";
+import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
 export { changesOf } from "./changeHistory";
 
@@ -100,12 +101,6 @@ export function candidatesFor(service: PlenifyService, incoming: IncomingRecord)
     .map(({ transactionId, typedByHand }) => ({ transactionId, typedByHand }));
 }
 
-function categoriesOf(service: PlenifyService, transactionId: string) {
-  return Object.values(service.store.getTable(Tables.transactionCategories))
-    .filter((row) => row.transaction === transactionId)
-    .map((row) => String(row.category));
-}
-
 function setCategories(service: PlenifyService, transactionId: string, categories: string[]) {
   service.deleteTransactionCategories(transactionId);
   for (const category of categories) {
@@ -116,11 +111,8 @@ function setCategories(service: PlenifyService, transactionId: string, categorie
 const RESTORABLE_FIELDS = ["date", "description", "notes", "transactionType"] as const;
 
 function restorableValuesOf(service: PlenifyService, transactionId: string): Record<string, unknown> {
-  const row = service.store.getRow(Tables.transactions, transactionId);
-  return {
-    ...Object.fromEntries(RESTORABLE_FIELDS.map((field) => [field, row[field] ?? ""])),
-    tags: categoriesOf(service, transactionId),
-  };
+  const values = transactionValuesOf(service, transactionId);
+  return Object.fromEntries([...RESTORABLE_FIELDS, "tags"].map((field) => [field, values[field]]));
 }
 
 const DATE_RANK: Record<SourceRecordKind, number> = {
@@ -240,14 +232,6 @@ function restoreValuesBeforeMatch(service: PlenifyService, transactionId: string
   }
 }
 
-interface AbsorbedTransaction {
-  id: string;
-  row: Row;
-  tags: string[];
-}
-
-const absorbedIn = (match: Change | undefined) => match?.before.absorbed as AbsorbedTransaction | undefined;
-
 function bringBackAbsorbed(service: PlenifyService, absorbed: AbsorbedTransaction) {
   service.store.setRow(Tables.transactions, absorbed.id, absorbed.row);
   setCategories(service, absorbed.id, absorbed.tags);
@@ -294,8 +278,10 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
     flagPossibleGapOrDuplicate(service, transactionId);
     flagPossibleGapOrDuplicate(service, detachedId);
     const change = { automatic: false, record: recordId, chosen: detachedId };
-    writeChange(service, transactionId, action, { ...change, before, after: restorableValuesOf(service, transactionId) }, now);
-    writeChange(service, detachedId, action, { ...change, after: restorableValuesOf(service, detachedId) }, now);
+    asOneAction(service, () => {
+      writeChange(service, transactionId, action, { ...change, before, after: restorableValuesOf(service, transactionId) }, now);
+      writeChange(service, detachedId, action, { ...change, after: restorableValuesOf(service, detachedId) }, now);
+    });
     service.updateLastUpdated();
   });
   return detachedId;
@@ -304,10 +290,48 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
 export const detachRecord = (service: PlenifyService, recordId: string, now = Date.now()) =>
   moveRecordToOwnTransaction(service, recordId, "detach", now);
 
+export const undoMatchOfRecord = (service: PlenifyService, recordId: string, now = Date.now()) =>
+  moveRecordToOwnTransaction(service, recordId, "undoMatch", now);
+
+export function wouldStrandAutomaticMatch(service: PlenifyService, transactionId: string, recordId: string) {
+  const others = liveRecordsOf(service, transactionId).filter(([id]) => id !== recordId);
+  return (
+    others.length === 1 && standingAutomaticMatches(service, transactionId).some((match) => match.record === others[0][0])
+  );
+}
+
+function joinedOneTypedByHand(service: PlenifyService, match: Change) {
+  const changes = changesOf(service, match.transaction);
+  const joinedRecords = new Set(changes.filter((change) => change.action === "match").map((change) => change.record));
+  const hasOwnRecord = liveRecordsOf(service, match.transaction).some(([recordId]) => !joinedRecords.has(recordId));
+  const recordsHeld = new Set<string>();
+  for (const change of changes) {
+    if (change.id === match.id) break;
+    if (change.action === "match") recordsHeld.add(change.record);
+    if (change.action !== "undoMatch" && change.action !== "detach") continue;
+    if (!joinedRecords.has(change.record)) return false;
+    recordsHeld.delete(change.record);
+  }
+  return !hasOwnRecord && recordsHeld.size === 0;
+}
+
+export function canUndoMatch(service: PlenifyService, match: Change) {
+  const { transaction: transactionId, record: recordId } = match;
+  const live = liveRecordsOf(service, transactionId);
+  return (
+    match.action === "match" &&
+    lastMatchOf(service, transactionId, recordId)?.id === match.id &&
+    live.length > 1 &&
+    live.some(([id]) => id === recordId) &&
+    !wouldStrandAutomaticMatch(service, transactionId, recordId) &&
+    !joinedOneTypedByHand(service, match)
+  );
+}
+
 export function undoMatch(service: PlenifyService, transactionId: string, now = Date.now()) {
   const automaticMatch = standingAutomaticMatches(service, transactionId).pop();
   if (!automaticMatch) return undefined;
-  return moveRecordToOwnTransaction(service, automaticMatch.record, "undoMatch", now);
+  return undoMatchOfRecord(service, automaticMatch.record, now);
 }
 
 export function releaseJoinedRecord(service: PlenifyService, recordId: string, now = Date.now()) {

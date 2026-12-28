@@ -67,7 +67,7 @@ function dismissedRecord(service: PlenifyService, recordId: string, over: Record
 const recordOf = (service: PlenifyService, recordId: string) => service.store.getRow(Tables.sourceRecords, recordId);
 
 describe("Deleting a Transaction", () => {
-  it("leaves its bank, file and Legacy records Dismissed, each with a Change", () => {
+  it("leaves its bank, file and Legacy records Dismissed, each with a Change that names only the record", () => {
     const service = makeService();
     legacyTransaction(service, "t1");
     matchNewRecord(service, dismissedRecord(service, "bank-1", { dismissed: false }), NOW - 1);
@@ -88,7 +88,7 @@ describe("Deleting a Transaction", () => {
       expect(recordOf(service, recordId)).toMatchObject({ transaction: "", dismissed: true });
       expect(changesOfRecord(service, recordId).pop()).toMatchObject({
         action: "dismiss",
-        transaction: "t1",
+        transaction: "",
         automatic: false,
         ts: NOW,
       });

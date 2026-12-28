@@ -129,6 +129,7 @@ describe("Saving a Transaction that can't be updated", () => {
     jest.spyOn(plenifyService, "updateTransaction").mockImplementation(() => {
       throw new Error("Storage failed");
     });
+    fireEvent.change(screen.getByDisplayValue("Groceries"), { target: { value: "Weekly groceries" } });
 
     await saveAndSettle();
 

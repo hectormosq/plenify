@@ -1,6 +1,8 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { descriptionMatches } from "../models/transaction";
+import { descriptionMatches, isValidDate, TransactionChanges } from "../models/transaction";
+import { asOneAction } from "./changeHistory";
+import { editTransactionByUser } from "./userEdits";
 import { AttentionProblem, StoredTransaction, storedTransactionsWhere } from "./storedTransactions";
 
 export interface AttentionFilter {
@@ -28,33 +30,23 @@ export const filterTransactionsNeedingAttention = (
       descriptionMatches(String(transaction.cells.description ?? ""), search)
   );
 
-export function setTransactionsDate(service: PlenifyService, transactionIds: string[], date: Date) {
-  if (Number.isNaN(date.getTime())) return 0;
-  service.store.transaction(() => {
-    for (const transactionId of transactionIds) {
-      if (service.store.hasRow(Tables.transactions, transactionId)) {
-        service.store.setCell(Tables.transactions, transactionId, "date", date.getTime());
-      }
-    }
-    service.updateLastUpdated();
-  });
-  return transactionIds.length;
+function editEach(service: PlenifyService, transactionIds: string[], changes: Omit<TransactionChanges, "id">) {
+  const existing = transactionIds.filter((id) => service.store.hasRow(Tables.transactions, id));
+  service.store.transaction(() =>
+    asOneAction(service, () => existing.forEach((id) => editTransactionByUser(service, { id, ...changes })))
+  );
+  return existing.length;
 }
 
-export function moveTransactionsToAccount(service: PlenifyService, transactionIds: string[], accountId: string) {
-  if (!service.store.hasRow(Tables.accounts, accountId)) return 0;
-  let moved = 0;
-  service.store.transaction(() => {
-    for (const transactionId of transactionIds) {
-      if (service.moveTransactionToAccount(transactionId, accountId)) moved++;
-    }
-  });
-  return moved;
-}
+export const setTransactionsDate = (service: PlenifyService, transactionIds: string[], date: Date) =>
+  isValidDate(date) ? editEach(service, transactionIds, { date }) : 0;
+
+export const moveTransactionsToAccount = (service: PlenifyService, transactionIds: string[], accountId: string) =>
+  service.store.hasRow(Tables.accounts, accountId) ? editEach(service, transactionIds, { accountId }) : 0;
 
 export function deleteTransactions(service: PlenifyService, transactionIds: string[]) {
-  service.store.transaction(() => {
-    for (const transactionId of transactionIds) service.deleteTransaction(transactionId);
-  });
+  service.store.transaction(() =>
+    asOneAction(service, () => transactionIds.forEach((id) => service.deleteTransaction(id)))
+  );
   return transactionIds.length;
 }

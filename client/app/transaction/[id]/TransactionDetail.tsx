@@ -6,18 +6,15 @@ import CategoryTag from "@app/components/categories/CategoryTag";
 import { formatDate } from "@app/components/accounts/wording";
 import MatchMarks from "@app/components/transactions/MatchMarks";
 import StoredRecord from "@app/components/transactions/StoredRecord";
-import { descriptionText, signedAmount, Transaction, TransactionType } from "@app/models/transaction";
+import { descriptionText, signedAmount, Transaction } from "@app/models/transaction";
 import { transactionHref } from "@app/components/transactions/transactionRoutes";
 import { plenifyService } from "@app/services";
 import { detachRecord } from "@app/services/matcher";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
+import History, { Outcome } from "./History";
 import SourceRecords from "./SourceRecords";
+import { TYPE_TEXT } from "./typeText";
 import classes from "./TransactionDetail.module.scss";
-
-const TYPE_TEXT: Record<TransactionType, string> = {
-  [TransactionType.INCOME]: "Income",
-  [TransactionType.EXPENSE]: "Expense",
-};
 
 function Detail({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -56,20 +53,25 @@ function Details({ transaction, stored }: { transaction: Transaction; stored: St
   );
 }
 
-function Detached({ transactionId }: { transactionId: string }) {
+function OutcomeMessage({ outcome: { text, separatedId } }: { outcome: Outcome }) {
   return (
     <p role="status" className={classes.outcome}>
-      Detached.{" "}
-      <Link href={transactionHref(transactionId)}>
-        {descriptionText(plenifyService.getTransaction(transactionId)?.description)}
-      </Link>{" "}
-      is now a Transaction of its own.
+      {text}
+      {separatedId && (
+        <>
+          {" "}
+          <Link href={transactionHref(separatedId)}>
+            {descriptionText(plenifyService.getTransaction(separatedId)?.description)}
+          </Link>{" "}
+          is now a Transaction of its own.
+        </>
+      )}
     </p>
   );
 }
 
 export default function TransactionDetail({ transactionId }: { transactionId: string }) {
-  const [detachedId, setDetachedId] = useState<string>();
+  const [outcome, setOutcome] = useState<Outcome>();
   const transaction = plenifyService.getTransaction(transactionId);
   const stored = storedTransactionOf(plenifyService, transactionId);
   if (!transaction || !stored) {
@@ -93,12 +95,13 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
       </header>
       <Details transaction={transaction} stored={stored} />
       <MatchMarks transaction={transaction} />
-      {detachedId && <Detached transactionId={detachedId} />}
+      {outcome && <OutcomeMessage outcome={outcome} />}
       <SourceRecords
         transactionId={transactionId}
         records={stored.sourceRecords}
-        onDetach={(recordId) => setDetachedId(detachRecord(plenifyService, recordId))}
+        onDetach={(recordId) => setOutcome({ text: "Detached.", separatedId: detachRecord(plenifyService, recordId) })}
       />
+      <History transactionId={transactionId} onChanged={setOutcome} />
       <details className={classes.stored}>
         <summary>Stored record</summary>
         <StoredRecord transaction={stored} />

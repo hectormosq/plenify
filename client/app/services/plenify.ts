@@ -25,6 +25,7 @@ import {
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
 import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
+import { asOneAction, removeChangesOf, withAbsorbed } from "./changeHistory";
 import { dismissRecord } from "./dismissedRecords";
 import dayjs from "dayjs";
 import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
@@ -134,6 +135,7 @@ export const tablesSchema = {
   [Tables.changes]: {
     transaction: { type: "string" },
     action: { type: "string" },
+    actionId: { type: "string" },
     automatic: { type: "boolean", default: false },
     record: { type: "string" },
     candidates: { type: "string", default: "[]" },
@@ -161,6 +163,7 @@ export const valuesSchema = {
   lastUpdated: { type: "number", default: 0 },
   lastSyncedRemoteVersion: { type: "number", default: 0 },
   earlierBankRecordsMatched: { type: "boolean", default: false },
+  orphanedChangesRemoved: { type: "boolean", default: false },
 } as const;
 
 function matchMarksOf(transaction: Row): { matchMarks?: MatchMark[] } {
@@ -286,14 +289,19 @@ export default class PlenifyService {
 
   deleteTransaction(transactionId: string, now = Date.now()) {
     const store = this.persister.getStore();
+    if (!store.hasRow(Tables.transactions, transactionId)) return;
     store.transaction(() => {
+      const deletedIds = withAbsorbed(this, [transactionId]);
       store.delRow(Tables.transactions, transactionId);
       this.deleteTransactionCategories(transactionId);
-      for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
-        if (record.transaction !== transactionId) continue;
-        if (sourceRecordKindOf(record) === SourceRecordKind.MANUAL) store.delRow(Tables.sourceRecords, recordId);
-        else dismissRecord(this, recordId, now);
-      }
+      removeChangesOf(this, deletedIds);
+      asOneAction(this, () => {
+        for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
+          if (!deletedIds.has(String(record.transaction ?? ""))) continue;
+          if (sourceRecordKindOf(record) === SourceRecordKind.MANUAL) store.delRow(Tables.sourceRecords, recordId);
+          else dismissRecord(this, recordId, now);
+        }
+      });
       this.updateLastUpdated();
     });
   }

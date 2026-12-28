@@ -114,7 +114,7 @@ function BulkActions({ transactionIds, onDone }: { transactionIds: string[]; onD
           <DialogTitle>Delete {plural(count, "transaction")}?</DialogTitle>
           <DialogContent>
             <DialogContentText>
-              The selected {plural(count, "transaction")} will be deleted with their Categories. This can&apos;t be
+              The selected {plural(count, "transaction")} will be deleted with their Categories and History. This can&apos;t be
               undone.
             </DialogContentText>
           </DialogContent>
