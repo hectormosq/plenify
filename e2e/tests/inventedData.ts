@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from "@playwright/test";
+import { CURRENT_DATA_VERSION } from "./profileSession.js";
 
 const ACCOUNT = "invented-account";
 export const BANK_SOURCE = "invented-source";
@@ -122,7 +123,7 @@ export const restoreTransactionsWithoutAccount = (page: Page) =>
   restore(page, tablesWithoutAccounts, page.getByRole("link", { name: "Set up your Accounts" }));
 
 async function restore(page: Page, restoredTables: object, shownOnceRestored: Locator) {
-  const backup = JSON.stringify([restoredTables, { dataVersion: 4 }]);
+  const backup = JSON.stringify([restoredTables, { dataVersion: CURRENT_DATA_VERSION }]);
   page.once("dialog", (dialog) => dialog.accept());
   await page.goto("/dashboard");
   await page.waitForLoadState("networkidle");

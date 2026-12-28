@@ -8,6 +8,7 @@ import { candidatesFor, releaseJoinedRecord } from "./matcher";
 import { clearPossibleMatch, markPossibleMatch } from "./matchesToReview";
 import { flagPossibleGapOrDuplicate, rowsNotReviewed } from "./coverage";
 import { accountName } from "./accounts";
+import { asOneAction } from "./changeHistory";
 import { dismissRecord, writeRestoreChange } from "./dismissedRecords";
 
 export interface FileRow {
@@ -253,9 +254,11 @@ export function skipFileRow(service: PlenifyService, importId: string, rowIdenti
   const store = service.store;
   store.transaction(() => {
     const formerTransaction = String(existing?.transaction ?? "");
-    if (existing) releaseJoinedRecord(service, recordId, now);
-    else store.setRow(Tables.sourceRecords, recordId, fileRecordCells(sourceId, importId, rowIdentity, row, ""));
-    dismissRecord(service, recordId, now, formerTransaction);
+    asOneAction(service, () => {
+      if (existing) releaseJoinedRecord(service, recordId, now);
+      else store.setRow(Tables.sourceRecords, recordId, fileRecordCells(sourceId, importId, rowIdentity, row, ""));
+      dismissRecord(service, recordId, now, formerTransaction);
+    });
     service.updateLastUpdated();
   });
   return recordId;

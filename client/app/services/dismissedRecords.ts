@@ -5,14 +5,11 @@ import { writeChange } from "./changeHistory";
 export const isDismissed = (service: PlenifyService, recordId: string) =>
   service.store.getCell(Tables.sourceRecords, recordId, "dismissed") === true;
 
-const transactionOfRecord = (service: PlenifyService, recordId: string) =>
-  String(service.store.getCell(Tables.sourceRecords, recordId, "transaction") ?? "");
-
 export function dismissRecord(
   service: PlenifyService,
   recordId: string,
   now = Date.now(),
-  transactionId = transactionOfRecord(service, recordId)
+  transactionId = ""
 ) {
   service.store.setPartialRow(Tables.sourceRecords, recordId, { transaction: "", dismissed: true });
   writeChange(

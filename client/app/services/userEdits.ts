@@ -1,7 +1,8 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { Transaction, TransactionChanges } from "../models/transaction";
-import { parsedJson } from "./changeHistory";
+import { TransactionChanges } from "../models/transaction";
+import { parsedJson, writeChange } from "./changeHistory";
+import { fieldsChangedBetween, TransactionValues, transactionValuesOf } from "./transactionValues";
 
 export type EditableField = keyof Omit<TransactionChanges, "id">;
 
@@ -10,26 +11,25 @@ export function editedFieldsOf(service: PlenifyService, transactionId: string): 
   return Array.isArray(parsed) ? (parsed as EditableField[]) : [];
 }
 
-const comparable = (value: unknown) =>
-  value instanceof Date ? value.getTime() : Array.isArray(value) ? value.join("|") : value;
-
-function fieldsChangedBy(current: Transaction, changes: TransactionChanges): EditableField[] {
-  return (Object.keys(changes) as (keyof TransactionChanges)[]).filter(
-    (field): field is EditableField =>
-      field !== "id" &&
-      changes[field] !== undefined &&
-      comparable(changes[field]) !== comparable(current[field as keyof Transaction])
-  );
-}
-
-export function editTransactionByUser(service: PlenifyService, changes: TransactionChanges) {
-  const current = service.getTransaction(changes.id);
-  if (!current) return service.updateTransaction(changes);
-  const edited = new Set([...editedFieldsOf(service, changes.id), ...fieldsChangedBy(current, changes)]);
+export function editTransactionByUser(service: PlenifyService, changes: TransactionChanges, now = Date.now()) {
+  if (!service.getTransaction(changes.id)) return service.updateTransaction(changes);
   let result: ReturnType<PlenifyService["updateTransaction"]> = {};
   service.store.transaction(() => {
+    const before = transactionValuesOf(service, changes.id);
     result = service.updateTransaction(changes);
-    if (edited.size) service.store.setCell(Tables.transactions, changes.id, "editedFields", JSON.stringify([...edited]));
+    const after = transactionValuesOf(service, changes.id);
+    const changed = fieldsChangedBetween(before, after);
+    if (!changed.length) return;
+    const onlyChanged = (values: TransactionValues) => Object.fromEntries(changed.map((field) => [field, values[field]]));
+    const edited = new Set([...editedFieldsOf(service, changes.id), ...changed]);
+    service.store.setCell(Tables.transactions, changes.id, "editedFields", JSON.stringify([...edited]));
+    writeChange(
+      service,
+      changes.id,
+      "edit",
+      { automatic: false, before: onlyChanged(before), after: onlyChanged(after) },
+      now
+    );
   });
   return result;
 }

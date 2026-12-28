@@ -6,6 +6,7 @@ import { incomingRecordOf } from "./sourceRecords";
 import { MatchResult, matchNewRecord, transactionOfOwnRecord } from "./matcher";
 import { markPossibleMatch } from "./matchesToReview";
 import { flagPossibleGapOrDuplicate } from "./coverage";
+import { asOneAction } from "./changeHistory";
 import { isDismissed, writeRestoreChange } from "./dismissedRecords";
 
 export interface SkippedRecord {
@@ -42,7 +43,7 @@ export function restoreRecord(service: PlenifyService, recordId: string, now = D
   const incoming = incomingRecordOf(service, recordId);
   if (!store.hasRow(Tables.accounts, incoming.accountId)) return undefined;
   let restored: RestoredRecord | undefined;
-  store.transaction(() => {
+  const restore = () => {
     store.setCell(Tables.sourceRecords, recordId, "dismissed", false);
     const match = matchNewRecord(service, recordId, now);
     const transactionId =
@@ -60,7 +61,8 @@ export function restoreRecord(service: PlenifyService, recordId: string, now = D
     writeRestoreChange(service, recordId, transactionId, now);
     service.updateLastUpdated();
     restored = { outcome: match.outcome, transactionId, candidates: match.candidates };
-  });
+  };
+  store.transaction(() => asOneAction(service, restore));
   return restored;
 }
 

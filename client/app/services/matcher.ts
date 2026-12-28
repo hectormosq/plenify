@@ -17,7 +17,8 @@ import {
 } from "./sourceRecords";
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
-import { Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
+import { categoriesOf } from "./transactionValues";
+import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
 export { changesOf } from "./changeHistory";
 
@@ -98,12 +99,6 @@ export function candidatesFor(service: PlenifyService, incoming: IncomingRecord)
   return ranked
     .sort((a, b) => b.similarity - a.similarity || a.dayDistance - b.dayDistance)
     .map(({ transactionId, typedByHand }) => ({ transactionId, typedByHand }));
-}
-
-function categoriesOf(service: PlenifyService, transactionId: string) {
-  return Object.values(service.store.getTable(Tables.transactionCategories))
-    .filter((row) => row.transaction === transactionId)
-    .map((row) => String(row.category));
 }
 
 function setCategories(service: PlenifyService, transactionId: string, categories: string[]) {
@@ -240,14 +235,6 @@ function restoreValuesBeforeMatch(service: PlenifyService, transactionId: string
   }
 }
 
-interface AbsorbedTransaction {
-  id: string;
-  row: Row;
-  tags: string[];
-}
-
-const absorbedIn = (match: Change | undefined) => match?.before.absorbed as AbsorbedTransaction | undefined;
-
 function bringBackAbsorbed(service: PlenifyService, absorbed: AbsorbedTransaction) {
   service.store.setRow(Tables.transactions, absorbed.id, absorbed.row);
   setCategories(service, absorbed.id, absorbed.tags);
@@ -294,8 +281,10 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
     flagPossibleGapOrDuplicate(service, transactionId);
     flagPossibleGapOrDuplicate(service, detachedId);
     const change = { automatic: false, record: recordId, chosen: detachedId };
-    writeChange(service, transactionId, action, { ...change, before, after: restorableValuesOf(service, transactionId) }, now);
-    writeChange(service, detachedId, action, { ...change, after: restorableValuesOf(service, detachedId) }, now);
+    asOneAction(service, () => {
+      writeChange(service, transactionId, action, { ...change, before, after: restorableValuesOf(service, transactionId) }, now);
+      writeChange(service, detachedId, action, { ...change, after: restorableValuesOf(service, detachedId) }, now);
+    });
     service.updateLastUpdated();
   });
   return detachedId;

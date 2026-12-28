@@ -269,14 +269,14 @@ export function useUploadReview(params: UploadReviewParams) {
     let currentImportId = importId;
     try {
       if (skip) {
+        // Only remove what this import created - a linked transaction existed before
+        // the import, so skipping just leaves it untouched.
+        if (createdId) plenifyService.deleteTransaction(createdId);
         const fileRow = fileRowOf(currentItem.processedRow);
         if (!isAlreadyUploaded && accountId && Number.isFinite(fileRow.amount)) {
           currentImportId = currentImportId ?? startImportOfThisFile();
           skipFileRow(plenifyService, currentImportId, rowIdentity, fileRow);
         }
-        // Only remove what this import created - a linked transaction existed before
-        // the import, so skipping just leaves it untouched.
-        if (createdId) plenifyService.deleteTransaction(createdId);
       } else if (linkedId) {
         currentImportId = currentImportId ?? startImportOfThisFile();
         const previous = rowStates[currentIndex];
