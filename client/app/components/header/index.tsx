@@ -231,14 +231,27 @@ export default function Header() {
               </Menu>
             </>
           ) : (
-            <Button
-              color="inherit"
-              startIcon={<LoginIcon />}
-              onClick={() => signIn("google")}
-              className={classes.signIn}
-            >
-              Sign In
-            </Button>
+            <>
+              <Tooltip title="Profile">
+                <IconButton
+                  component={Link}
+                  href="/profile"
+                  size="small"
+                  className={classes.action}
+                  aria-label="Profile"
+                >
+                  <AccountCircleIcon />
+                </IconButton>
+              </Tooltip>
+              <Button
+                color="inherit"
+                startIcon={<LoginIcon />}
+                onClick={() => signIn("google")}
+                className={classes.signIn}
+              >
+                Sign In
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -333,16 +346,21 @@ export default function Header() {
                   </Link>
                 </>
               ) : (
-                <Link
-                  className={classes.linkItem}
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    signIn("google");
-                  }}
-                >
-                  Sign In
-                </Link>
+                <>
+                  <Link className={classes.linkItem} href="/profile">
+                    Profile
+                  </Link>
+                  <Link
+                    className={classes.linkItem}
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      signIn("google");
+                    }}
+                  >
+                    Sign In
+                  </Link>
+                </>
               )}
             </div>
             <Divider className={classes.drawerDivider} />

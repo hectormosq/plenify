@@ -1,0 +1,15 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.losses {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.download {
+  align-self: flex-start;
+}
