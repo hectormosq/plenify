@@ -8,7 +8,7 @@ import { DEFAULT_CURRENCY } from "@app/models/currencies";
 import { comesFromASource, sourceRecordKindOf } from "@app/models/sources";
 import { descriptionText, isValidDate } from "@app/models/transaction";
 import { plenifyService } from "@app/services";
-import { standingAutomaticMatches } from "@app/services/matcher";
+import { wouldStrandAutomaticMatch } from "@app/services/matcher";
 import { sourceNameOf } from "@app/services/skippedRecords";
 import { localMidnight, recordDate } from "@app/services/sourceRecords";
 import type { StoredSourceRecord } from "@app/services/storedTransactions";
@@ -22,12 +22,12 @@ const dateText = (record: Row) => {
 function detachableIdsOf(transactionId: string, records: StoredSourceRecord[]) {
   const live = records.filter(({ cells }) => cells.dismissed !== true);
   if (live.length < 2) return new Set<string>();
-  const joinedAutomatically = standingAutomaticMatches(plenifyService, transactionId).map((match) => match.record);
-  const wouldStrandAutomaticMatch = (id: string) =>
-    live.length === 2 && live.some((other) => other.id !== id && joinedAutomatically.includes(other.id));
   return new Set(
     live
-      .filter(({ id, cells }) => comesFromASource(sourceRecordKindOf(cells)) && !wouldStrandAutomaticMatch(id))
+      .filter(
+        ({ id, cells }) =>
+          comesFromASource(sourceRecordKindOf(cells)) && !wouldStrandAutomaticMatch(plenifyService, transactionId, id)
+      )
       .map(({ id }) => id)
   );
 }

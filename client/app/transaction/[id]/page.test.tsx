@@ -52,7 +52,7 @@ function openTransaction(id: string) {
   return render(<TransactionPage />);
 }
 
-const detail = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling;
+const detail = (name: string) => screen.getAllByText(name, { selector: "dt" })[0].nextElementSibling;
 
 const sourceRecords = () => within(screen.getByRole("region", { name: "Source records" })).getAllByRole("listitem");
 

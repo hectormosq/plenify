@@ -293,10 +293,45 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
 export const detachRecord = (service: PlenifyService, recordId: string, now = Date.now()) =>
   moveRecordToOwnTransaction(service, recordId, "detach", now);
 
+export const undoMatchOfRecord = (service: PlenifyService, recordId: string, now = Date.now()) =>
+  moveRecordToOwnTransaction(service, recordId, "undoMatch", now);
+
+export function wouldStrandAutomaticMatch(service: PlenifyService, transactionId: string, recordId: string) {
+  const others = liveRecordsOf(service, transactionId).filter(([id]) => id !== recordId);
+  return (
+    others.length === 1 && standingAutomaticMatches(service, transactionId).some((match) => match.record === others[0][0])
+  );
+}
+
+function joinedOneTypedByHand(service: PlenifyService, match: Change) {
+  const changes = changesOf(service, match.transaction);
+  const matches = changes.filter((change) => change.action === "match");
+  if (matches[0]?.id !== match.id) return false;
+  const joinedRecords = new Set(matches.map((change) => change.record));
+  const recordsItHasHad = [
+    ...liveRecordsOf(service, match.transaction).map(([recordId]) => recordId),
+    ...changes.filter((change) => change.action === "undoMatch" || change.action === "detach").map((change) => change.record),
+  ];
+  return recordsItHasHad.every((recordId) => joinedRecords.has(recordId));
+}
+
+export function canUndoMatch(service: PlenifyService, match: Change) {
+  const { transaction: transactionId, record: recordId } = match;
+  const live = liveRecordsOf(service, transactionId);
+  return (
+    match.action === "match" &&
+    lastMatchOf(service, transactionId, recordId)?.id === match.id &&
+    live.length > 1 &&
+    live.some(([id]) => id === recordId) &&
+    !wouldStrandAutomaticMatch(service, transactionId, recordId) &&
+    !joinedOneTypedByHand(service, match)
+  );
+}
+
 export function undoMatch(service: PlenifyService, transactionId: string, now = Date.now()) {
   const automaticMatch = standingAutomaticMatches(service, transactionId).pop();
   if (!automaticMatch) return undefined;
-  return moveRecordToOwnTransaction(service, automaticMatch.record, "undoMatch", now);
+  return undoMatchOfRecord(service, automaticMatch.record, now);
 }
 
 export function releaseJoinedRecord(service: PlenifyService, recordId: string, now = Date.now()) {

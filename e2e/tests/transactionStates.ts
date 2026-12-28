@@ -160,6 +160,17 @@ export const TRANSACTION_STATES: State[] = [
     },
   },
   {
+    name: "Transaction page with its History",
+    open: async (page) => {
+      await visit(page, "/transaction/salary");
+      const history = page.getByRole("region", { name: "History" });
+      await expect(history.getByRole("listitem")).toHaveCount(3);
+      await expect(history.getByRole("button", { name: "Undo" })).toBeVisible();
+      await expect(history.getByRole("button", { name: "Restore this value" })).toHaveCount(2);
+      await history.scrollIntoViewIfNeeded();
+    },
+  },
+  {
     name: "Transaction page with records to detach",
     open: async (page) => {
       await visit(page, "/transaction/salary");
@@ -172,6 +183,15 @@ export const TRANSACTION_STATES: State[] = [
       await visit(page, "/transaction/salary");
       await page.getByRole("button", { name: "Detach" }).first().click();
       await expect(page.getByRole("status")).toContainText("is now a Transaction of its own");
+    },
+  },
+  {
+    name: "Transaction page after undoing different movements",
+    open: async (page) => {
+      await visit(page, "/transaction/apart");
+      const undo = page.getByRole("region", { name: "History" }).getByRole("button", { name: "Undo" });
+      if (await undo.isVisible()) await undo.click();
+      await expect(page.getByRole("link", { name: "Possible match" })).toBeVisible();
     },
   },
 ];

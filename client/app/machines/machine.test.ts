@@ -44,6 +44,19 @@ async function appAfterFailedUpdate() {
   return actor;
 }
 
+it("removes the Changes of deleted Transactions when the app starts", async () => {
+  globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ data: { categories: {} } }) });
+  plenifyService.store.delTables();
+  plenifyService.store.setTable(Tables.changes, {
+    orphan: { transaction: "deleted", action: "dismiss", record: "r1", ts: 1 },
+    recordOnly: { transaction: "", action: "dismiss", record: "r2", ts: 1 },
+  });
+
+  await loadedApp();
+
+  expect(plenifyService.store.getRowIds(Tables.changes)).toEqual(["recordOnly"]);
+});
+
 describe("A Transaction update that fails", () => {
   let reported: jest.SpyInstance;
 

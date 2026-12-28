@@ -101,6 +101,21 @@ export const changesOf = (service: PlenifyService, transactionId: string) =>
 export const changesOfRecord = (service: PlenifyService, recordId: string) =>
   changesWhere(service, (row) => row.record === recordId);
 
+const changesOfSameAction = (service: PlenifyService, change: Change) =>
+  change.actionId
+    ? changesWhere(service, (row) => row.actionId === change.actionId)
+    : changesOfRecord(service, change.record).filter(
+        (other) => !!other.record && !other.actionId && other.action === change.action && other.ts === change.ts
+      );
+
+export const transactionsOfSameAction = (service: PlenifyService, change: Change) => [
+  ...new Set(
+    changesOfSameAction(service, change)
+      .map((other) => other.transaction)
+      .filter((transactionId) => transactionId && transactionId !== change.transaction)
+  ),
+];
+
 export interface AbsorbedTransaction {
   id: string;
   row: Row;
@@ -120,7 +135,7 @@ function survivorOfEachAbsorbed(service: PlenifyService) {
   for (const change of joinsAndSeparations) {
     const absorbed = absorbedIn(change);
     if (absorbed) survivors.set(absorbed.id, change.transaction);
-    else survivors.delete(change.chosen);
+    else if (SEPARATIONS.includes(change.action)) survivors.delete(change.chosen);
   }
   for (const absorbedId of survivors.keys()) {
     if (service.store.hasRow(Tables.transactions, absorbedId)) survivors.delete(absorbedId);

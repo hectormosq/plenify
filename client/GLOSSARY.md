@@ -149,11 +149,11 @@ Money lent to or borrowed from a person and expected to come back; both the mone
 _Avoid_: Debt (for money lent), gift
 
 **Change**:
-One action recorded on a Transaction, by the user or by the app: which fields went from what to what, when, and whether it came from a suggestion. Dismissing or restoring a Source record is a Change on the Transaction it left or joined; a row skipped before it was ever saved belongs to none, so its Change names only the record. An action that touches several Transactions (a Split, both sides of a Transfer) leaves one Change on each. A Change is never edited or removed; undoing an action is a new Change.
+One action recorded on a Transaction, by the user or by the app: which fields went from what to what, when, and whether it came from a suggestion. Dismissing or restoring a Source record is a Change on the Transaction it left or joined; a row skipped before it was ever saved, or a record left behind by a deleted Transaction, belongs to none, so its Change names only the record. An action that touches several Transactions (an edit of several at once, a Split, both sides of a Transfer) leaves one Change on each, all with the same action id. A Change is never edited, and is removed only with its Transaction; undoing an action is a new Change. Recording a Transaction for the first time is not a Change.
 _Avoid_: Decision log, audit log, event
 
 **Change history**:
-All the Changes of one Transaction, oldest first. It records what happened; it is not how things are undone.
+All the Changes of one Transaction, shown newest first on its page. While a Match has joined another Transaction to it, it includes that one's Changes too; undoing the Match gives them back. Deleting the Transaction deletes it whole. It records what happened; each action it can undo has its own undo, and restoring an earlier value is an ordinary edit.
 _Avoid_: Undo history, revisions
 
 ## Users and sample data
