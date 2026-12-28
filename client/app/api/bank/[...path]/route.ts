@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { GUEST_COOKIE, GUEST_COOKIE_MAX_AGE_SECONDS, bankOwnerFor } from "../guestOwner";
-
-const PENDING_COOKIE = "plenify_bank_pending";
+import { GUEST_COOKIE, GUEST_COOKIE_MAX_AGE_SECONDS, PENDING_COOKIE, bankOwnerFor } from "../guestOwner";
 
 const API_URL = process.env.API_URL ?? "http://localhost:3200";
 

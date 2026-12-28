@@ -1,6 +1,6 @@
+import { openDatabase } from "@app/services/browserStorage";
 import type { BankConnection } from "./wire";
 
-const DB_NAME = "plenify-bank-tokens";
 const STORE = "connections";
 
 export interface StoredConnectionToken {
@@ -14,7 +14,7 @@ export interface StoredConnectionToken {
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = openDatabase("bankTokens", 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: "connectionId" });
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

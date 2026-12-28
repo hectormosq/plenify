@@ -13,6 +13,7 @@ import { pendingRenewal } from "../lib/renewal";
 import { tokenStore } from "../lib/tokenStore";
 import { plenifyService } from "@app/services";
 import { connectionAwaitsChoice } from "@app/services/bankIngest";
+import { writingData } from "@app/services/dataWriters";
 import classes from "../bank.module.scss";
 
 type Phase = "completing" | "choosing" | "syncing" | "noAccounts";
@@ -38,20 +39,18 @@ function Callback() {
       setError(bankError ?? "The bank did not return an authorization code.");
       return;
     }
-    tokenStore
-      .tokenFor(pendingRenewal.take())
-      .then((previousToken) => bankApi.completeConnection(code, state, previousToken))
-      .then(async (result) => {
-        if (needsControlPanelLinking(result.connection)) {
-          setCompleted(result);
-          setPhase("noAccounts");
-          return;
-        }
-        await saveConnectionToken(result);
+    writingData(async () => {
+      const previousToken = await tokenStore.tokenFor(pendingRenewal.take());
+      const result = await bankApi.completeConnection(code, state, previousToken);
+      if (needsControlPanelLinking(result.connection)) {
         setCompleted(result);
-        setPhase("choosing");
-      })
-      .catch((e) => setError(e.message));
+        setPhase("noAccounts");
+        return;
+      }
+      await saveConnectionToken(result);
+      setCompleted(result);
+      setPhase("choosing");
+    }).catch((e) => setError(e.message));
   }, [params]);
 
   useEffect(() => {

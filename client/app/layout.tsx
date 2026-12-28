@@ -12,9 +12,10 @@ import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import theme, { COLOR_SCHEME_ATTRIBUTE } from "./styles/theme";
+import { LOCAL_STORAGE_KEYS } from "./services/browserStorage";
 import "./styles/styles.scss";
 
-const COLOR_SCHEME_STORAGE_KEY = "plenify.colorScheme";
+const COLOR_SCHEME_STORAGE_KEY = LOCAL_STORAGE_KEYS.colorScheme;
 
 export default function RootLayout({
   children,

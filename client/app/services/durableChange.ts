@@ -1,12 +1,13 @@
 import { Content, createStore } from "tinybase";
-import { createIndexedDbPersister, IndexedDbPersister } from "tinybase/persisters/persister-indexed-db";
+import type { IndexedDbPersister } from "tinybase/persisters/persister-indexed-db";
+import { createStorePersister } from "./browserStorage";
 
 export const waitForPendingSaves = (persister: IndexedDbPersister) =>
   new Promise<void>((resolve) => void persister.schedule(async () => void setTimeout(resolve)));
 
-async function readStoredContent(dbName: string) {
+async function readStoredContent() {
   const stored = createStore();
-  await createIndexedDbPersister(stored, dbName).load();
+  await createStorePersister(stored).load();
   return stored.getContent();
 }
 
@@ -16,7 +17,7 @@ const serializedWithSortedTables = (content: Content) =>
 async function saveAndConfirm(persister: IndexedDbPersister) {
   const expected = serializedWithSortedTables(persister.getStore().getContent());
   await persister.save();
-  return serializedWithSortedTables(await readStoredContent(persister.getDbName())) === expected;
+  return serializedWithSortedTables(await readStoredContent()) === expected;
 }
 
 export async function changeDurably(

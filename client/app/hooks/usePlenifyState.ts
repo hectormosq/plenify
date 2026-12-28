@@ -183,13 +183,7 @@ export const usePlenifyState = () => {
     });
   }, [actor]);
 
-  const reset = useCallback(() => {
-    actor.send({
-      type: "RESET",
-    });
-  }, [actor]);
-
-    const resetCategories = useCallback(() => {
+  const resetCategories = useCallback(() => {
     actor.send({
       type: "RESET_CATEGORIES",
     });
@@ -225,7 +219,6 @@ export const usePlenifyState = () => {
     addTransaction,
     updateTransaction,
     exitTransaction,
-    reset,
     resetCategories,
     setActiveDate,
     bankSyncing,

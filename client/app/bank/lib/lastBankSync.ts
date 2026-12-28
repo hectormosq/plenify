@@ -1,6 +1,7 @@
+import { localItem } from "@app/services/browserStorage";
 import type { BankSyncSummary } from "./syncBanks";
 
-const KEY = "plenify.bank.lastSync";
+const storedSummary = localItem("lastBankSync");
 const SYNC_ON_OPEN_AFTER_MS = 60 * 60 * 1000;
 
 const isSummary = (value: unknown): value is BankSyncSummary =>
@@ -11,16 +12,15 @@ const isSummary = (value: unknown): value is BankSyncSummary =>
 
 export const lastBankSync = {
   read(): BankSyncSummary | undefined {
-    if (typeof localStorage === "undefined") return undefined;
     try {
-      const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+      const value: unknown = JSON.parse(storedSummary.read() ?? "null");
       return isSummary(value) ? value : undefined;
     } catch {
       return undefined;
     }
   },
   write(summary: BankSyncSummary) {
-    if (typeof localStorage !== "undefined") localStorage.setItem(KEY, JSON.stringify(summary));
+    if (typeof window !== "undefined") storedSummary.write(JSON.stringify(summary));
   },
 };
 

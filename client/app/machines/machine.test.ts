@@ -271,22 +271,7 @@ describe("A data operation that fails", () => {
     expect(actor.getSnapshot().context.failedOperation).toBeUndefined();
   });
 
-  it("reset: reloads what is left and keeps accepting new Transactions", async () => {
-    const actor = await loadedApp();
-    jest.spyOn(plenifyService, "reset").mockRejectedValue(failure);
-
-    actor.send({ type: "RESET" });
-    await waitFor(actor, (state) => state.matches({ app: "loaded" }));
-    expect(actor.getSnapshot().context.failedOperation).toBe("reset");
-    expect(reported).toHaveBeenCalledWith(failure);
-
-    actor.send({ type: "ADD_TRANSACTION", transaction });
-    await waitFor(actor, (state) => state.matches({ app: "loaded" }));
-
-    expect(plenifyService.store.getRowIds(Tables.transactions)).toEqual(["t1"]);
-  });
-
-  it("resetCategories: keeps the Categories when the server can't be reached, and is forgotten on the next reset", async () => {
+  it("resetCategories: keeps the Categories when the server can't be reached, and is forgotten on the next attempt", async () => {
     const actor = await loadedApp();
     (globalThis.fetch as jest.Mock).mockRejectedValueOnce(failure);
 

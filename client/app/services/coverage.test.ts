@@ -352,16 +352,6 @@ describe("A movement missing from another Source that covers its date", () => {
     expect(isFlagged(service, "from bank")).toBe(true);
     expect(isFlagged(service, "from file")).toBe(true);
   });
-
-  it("is not flagged by what a Source delivered before the user reset the data", async () => {
-    const service = makeService();
-    sync(service, "2026-04-20", [entry("2026-01-02"), entry("2026-04-18")]);
-
-    await service.reset();
-    sync(service, "2026-04-21", [entry("2026-04-18")]);
-
-    expect(periods(service, BANK)).toEqual([]);
-  });
 });
 
 describe("File Sources with their Imports", () => {

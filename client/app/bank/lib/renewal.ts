@@ -1,13 +1,15 @@
-const KEY = "plenify.bank.renewing";
+import { sessionItem } from "@app/services/browserStorage";
+
+const renewing = sessionItem("renewingBankConnection");
 
 export const pendingRenewal = {
   remember(connectionId: string | undefined) {
-    if (connectionId) sessionStorage.setItem(KEY, connectionId);
-    else sessionStorage.removeItem(KEY);
+    if (connectionId) renewing.write(connectionId);
+    else renewing.remove();
   },
   take(): string | undefined {
-    const connectionId = sessionStorage.getItem(KEY) ?? undefined;
-    sessionStorage.removeItem(KEY);
+    const connectionId = renewing.read() ?? undefined;
+    renewing.remove();
     return connectionId;
   },
 };

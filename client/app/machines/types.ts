@@ -25,7 +25,6 @@ export type DataOperation =
   | "addTransaction"
   | "updateTransaction"
   | "deleteTransaction"
-  | "reset"
   | "resetCategories";
 
 export interface WithCategories {
@@ -96,9 +95,6 @@ export type ControllerEvent =
   | DeleteTransactionEvent
   | AddTransactionEvent
   | UpdateTransactionEvent
-  | {
-      type: "RESET";
-    }
   | {
       type: "RESET_CATEGORIES";
     }
