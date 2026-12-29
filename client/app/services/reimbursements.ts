@@ -642,7 +642,8 @@ function releaseKeepingTheHandEdit(
 function clearCarried(service: PlenifyService, survivorId: string, returningIds: string[], changed: ChangedByAMatch) {
   const since = handEditsOf(service, survivorId).slice(changed.handEdits);
   const edited = new Set(since.flatMap(({ after }) => Object.keys(after)));
-  if (edited.has("mark") || edited.has("split")) {
+  const madeATransfer = markOf(service, survivorId) === TransactionMark.TRANSFER;
+  if (madeATransfer || edited.has("mark") || edited.has("split")) {
     return releaseKeepingTheHandEdit(service, survivorId, returningIds, changed);
   }
   rebuildAsBeforeTheMatch(service, survivorId, returningIds, changed.before, edited.has("tags"));

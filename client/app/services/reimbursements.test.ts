@@ -14,7 +14,7 @@ import {
   reimbursementsOf,
   undoReimbursement,
 } from "./reimbursements";
-import { accountsToMirrorIn, linkTransfer, otherSideCandidates } from "./linkedTransactions";
+import { accountsToMirrorIn, linkTransfer, otherSideCandidates, otherSideOf } from "./linkedTransactions";
 import { editTransactionByUser } from "./userEdits";
 import { historyOf, restoreValue } from "./transactionHistory";
 import { deleteTransactions, moveTransactionsToAccount } from "./transactionsNeedingAttention";
@@ -1034,6 +1034,19 @@ describe("a Match and a reimbursement", () => {
     undoMatchOfRecord(service, recordId);
 
     expect(reimbursementsOf(service, expense).map((link) => link.otherId)).toEqual([late]);
+  });
+
+  it("keeps a Transfer made after the join and the undo of the moved reimbursement", () => {
+    const { service, chosen, recordId, payment } = joinedRepaidExpense();
+    undo(service, payment);
+    service.store.setRow(Tables.accounts, "card", { name: "Card", kind: "Card", currency: "EUR" });
+    const other = addPayment(service, 100, { accountId: "card" });
+    expect(linkTransfer(service, chosen, other)).toBe(true);
+
+    undoMatchOfRecord(service, recordId);
+
+    expect(service.getTransaction(chosen)!.mark).toBe(TransactionMark.TRANSFER);
+    expect(otherSideOf(service, chosen)).toBe(other);
   });
 
   it("keeps a one that stays Excluded so after its link is undone", () => {
