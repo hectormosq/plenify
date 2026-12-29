@@ -425,10 +425,9 @@ export function undoTransferAcceptance(service: PlenifyService, linkId: string, 
     asOneAction(service, () => {
       service.store.delRow(Tables.links, linkId);
       for (const { id, otherId, marked } of sides) {
-        const givenBack = marked && cellOf(service, id, "mark") === TransactionMark.TRANSFER;
-        if (givenBack) service.store.delCell(Tables.transactions, id, "mark");
-        const before = givenBack ? { mark: TransactionMark.TRANSFER } : {};
-        const after = { ...(givenBack ? { mark: "" } : {}), [UNDONE_LINK]: linkId };
+        if (marked) service.store.delCell(Tables.transactions, id, "mark");
+        const before = marked ? { mark: TransactionMark.TRANSFER } : {};
+        const after = { ...(marked ? { mark: "" } : {}), [UNDONE_LINK]: linkId };
         recordLinkChange(service, "unlink", id, otherId, { before, after }, { now });
       }
       service.updateLastUpdated();

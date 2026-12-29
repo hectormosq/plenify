@@ -3,7 +3,7 @@
  */
 import PlenifyService, { Tables } from "./plenify";
 import { addManualTransaction } from "./sourceRecords";
-import { acceptTransferSuggestion, rejectTransferSuggestion, transferCandidates, transferSuggestions } from "./transferSuggestions";
+import { acceptTransferSuggestion, rejectTransferSuggestion, transferCandidates, transactionsWithPossibleTransfer } from "./transferSuggestions";
 import {
   createMirror,
   linkTransfer,
@@ -78,7 +78,7 @@ describe("the Transactions suggested as the two sides of a Transfer", () => {
 
     expect(candidateIds(service, out)).toEqual([into]);
     expect(candidateIds(service, into)).toEqual([out]);
-    expect(transferSuggestions(service)).toEqual([out]);
+    expect(transactionsWithPossibleTransfer(service)).toEqual([out]);
   });
 
   it("suggests neither 5 days apart nor across a date it can't read", () => {
@@ -86,11 +86,11 @@ describe("the Transactions suggested as the two sides of a Transfer", () => {
 
     expect(candidateIds(service, out)).toEqual([]);
     expect(candidateIds(service, into)).toEqual([]);
-    expect(transferSuggestions(service)).toEqual([]);
+    expect(transactionsWithPossibleTransfer(service)).toEqual([]);
 
     service.store.delCell(Tables.transactions, into, "date");
 
-    expect(transferSuggestions(service)).toEqual([]);
+    expect(transactionsWithPossibleTransfer(service)).toEqual([]);
   });
 
   it("counts days on the calendar, whichever side came first", () => {
@@ -130,7 +130,7 @@ describe("the Transactions suggested as the two sides of a Transfer", () => {
     add(service, { sample: true });
     addIncoming(service, { sample: true });
 
-    expect(transferSuggestions(service)).toEqual([]);
+    expect(transactionsWithPossibleTransfer(service)).toEqual([]);
   });
 
   it("never suggests a Transaction already linked, to another side or to a mirror", () => {
@@ -181,7 +181,7 @@ describe("the Transactions suggested as the two sides of a Transfer", () => {
     const { service, out, into } = withAPair();
     const before = service.exportDb();
 
-    transferSuggestions(service);
+    transactionsWithPossibleTransfer(service);
     transferCandidates(service, out);
 
     expect(service.exportDb()).toBe(before);
@@ -303,7 +303,7 @@ function withASyncedPair() {
 describe("a Sync", () => {
   it("marks nothing and does not bring a rejected pair back", () => {
     const { service, sync } = withASyncedPair();
-    const [out] = transferSuggestions(service);
+    const [out] = transactionsWithPossibleTransfer(service);
     const [into] = transferCandidates(service, out!);
     expect(into?.mark).toBeUndefined();
     rejectTransferSuggestion(service, out!, into!.id!);
@@ -311,7 +311,7 @@ describe("a Sync", () => {
     sync();
 
     expect(service.store.getRowCount(Tables.transactions)).toBe(2);
-    expect(transferSuggestions(service)).toEqual([]);
+    expect(transactionsWithPossibleTransfer(service)).toEqual([]);
   });
 });
 
@@ -387,7 +387,7 @@ describe("accepting a suggested Transfer", () => {
     expect(otherSideOf(service, out)).toBe(into);
     expect(totals(service)).toEqual({ income: 0, expense: 0 });
     expect(transfersWithoutAnotherSide(service)).toEqual([]);
-    expect(transferSuggestions(service)).toEqual([]);
+    expect(transactionsWithPossibleTransfer(service)).toEqual([]);
   });
 
   it("writes one Change on each with one action id", () => {
@@ -420,7 +420,7 @@ describe("undoing the acceptance from the History", () => {
     expect(ids.map((id) => markOf(service, id))).toEqual([undefined, undefined]);
     expect(otherSideOf(service, out)).toBeUndefined();
     expect(totals(service)).toEqual({ income: 300, expense: 300 });
-    expect(transferSuggestions(service)).toEqual([out]);
+    expect(transactionsWithPossibleTransfer(service)).toEqual([out]);
     expect(ids.map((id) => actionsOf(service, id))).toEqual([["link", "unlink"], ["link", "unlink"]]);
     expect(changesOf(service, out)[1]!.actionId).toBe(changesOf(service, into)[1]!.actionId);
     expect(ids.map((id) => offeredToUndo(service, id))).toEqual([[], []]);

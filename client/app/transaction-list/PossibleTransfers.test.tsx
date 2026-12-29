@@ -113,7 +113,7 @@ describe("possible Transfers in Matches to review", () => {
     expect(within(entries()[0]!).getByRole("status")).toHaveTextContent("Linked them.");
   });
 
-  it("drops an entry whose only candidate was taken by another", () => {
+  it("says so on an entry whose only candidate was taken by another", () => {
     plenifyService.store.delRow(Tables.transactions, "savings");
     plenifyService.store.setRow(Tables.transactions, "again", transaction("main", "Second payment", "EXPENSE"));
     render(<MatchesToReview onChanged={onChanged} />);
@@ -121,6 +121,8 @@ describe("possible Transfers in Matches to review", () => {
 
     press(candidatesIn(screen.getByRole("region", { name: "Possible Transfer: Card payment" }))[0]!, "Mark both as Transfer");
 
-    expect(screen.queryByRole("region", { name: "Possible Transfer: Second payment" })).not.toBeInTheDocument();
+    const second = screen.getByRole("region", { name: "Possible Transfer: Second payment" });
+    expect(candidatesIn(second)).toEqual([]);
+    expect(second).toHaveTextContent("No candidate is left for it.");
   });
 });

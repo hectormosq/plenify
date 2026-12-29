@@ -158,15 +158,20 @@ function survivorOfEachAbsorbed(service: PlenifyService) {
   return survivors;
 }
 
-export function withAbsorbed(service: PlenifyService, transactionIds: string[]) {
+export function absorbedFinder(service: PlenifyService) {
   const absorbedBy = new Map<string, string[]>();
   for (const [absorbedId, survivorId] of survivorOfEachAbsorbed(service)) {
     absorbedBy.set(survivorId, [...(absorbedBy.get(survivorId) ?? []), absorbedId]);
   }
-  const ids = new Set(transactionIds);
-  for (const id of ids) absorbedBy.get(id)?.forEach((absorbedId) => ids.add(absorbedId));
-  return ids;
+  return (transactionIds: string[]) => {
+    const ids = new Set(transactionIds);
+    for (const id of ids) absorbedBy.get(id)?.forEach((absorbedId) => ids.add(absorbedId));
+    return ids;
+  };
 }
+
+export const withAbsorbed = (service: PlenifyService, transactionIds: string[]) =>
+  absorbedFinder(service)(transactionIds);
 
 export function changesWithAbsorbed(service: PlenifyService, transactionId: string) {
   const ids = withAbsorbed(service, [transactionId]);

@@ -1,4 +1,3 @@
-import dayjs from "dayjs";
 import { v4 } from "uuid";
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";

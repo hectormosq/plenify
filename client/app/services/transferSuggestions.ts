@@ -1,26 +1,42 @@
+import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { asOneAction, withAbsorbed, writeChange } from "./changeHistory";
+import { absorbedFinder, asOneAction, writeChange } from "./changeHistory";
 import { canBeTheOtherSide, linkTransfer } from "./linkedTransactions";
 import { descriptionSimilarity } from "./matcher";
 import { daysBetween, isoDate } from "./sourceRecords";
-import { cents, isValidDate, Transaction, TransactionMark, TransactionType } from "../models/transaction";
+import {
+  cents,
+  isTransactionMark,
+  isValidDate,
+  Transaction,
+  TransactionMark,
+  TransactionType,
+} from "../models/transaction";
+import { currency as Currency, DEFAULT_CURRENCY } from "../models/currencies";
 
 const DAYS_APART = 4;
 
 const daysApart = (one: Transaction, other: Transaction) => daysBetween(isoDate(one.date), isoDate(other.date));
 
-const canBeAPairByItself = ({ date, mark, split }: Transaction) =>
-  isValidDate(date) && mark !== TransactionMark.EXCLUDED && !split;
+const sidesOf = (id: string, row: Row): Transaction => ({
+  id,
+  accountId: String(row.accountId ?? ""),
+  date: new Date(typeof row.date === "number" ? row.date : NaN),
+  description: String(row.description ?? ""),
+  amount: typeof row.amount === "number" ? row.amount : NaN,
+  currency: String(row.currency || DEFAULT_CURRENCY) as Currency,
+  transactionType: String(row.transactionType ?? "") as TransactionType,
+  tags: [],
+  ...(isTransactionMark(row.mark) ? { mark: row.mark } : {}),
+});
 
 function transactionsThatCanPair(service: PlenifyService) {
-  return service
-    .getTransactionByProps({} as Transaction)
-    .ALL.filter(
-      (transaction) =>
-        canBeAPairByItself(transaction) &&
-        service.store.getCell(Tables.transactions, transaction.id!, "sample") !== true
-    );
+  const split = new Set(Object.values(service.store.getTable(Tables.parts)).map((part) => String(part.transaction)));
+  return Object.entries(service.store.getTable(Tables.transactions))
+    .filter(([id, row]) => row.sample !== true && !split.has(id))
+    .map(([id, row]) => sidesOf(id, row))
+    .filter(({ date, mark }) => isValidDate(date) && mark !== TransactionMark.EXCLUDED);
 }
 
 const moneyOf = ({ amount, currency }: Transaction) => `${currency} ${cents(amount)}`;
@@ -39,11 +55,12 @@ const pairId = (one: string, other: string) => [one, other].sort().join("|");
 function rejectionsOf(service: PlenifyService) {
   const pairs = Object.values(service.store.getTable(Tables.rejectedTransfers));
   if (!pairs.length) return () => false;
-  const ids = service.store.getRowIds(Tables.transactions);
-  const joined = new Map(ids.map((id) => [id, [...withAbsorbed(service, [id])]]));
+  const withThoseItAbsorbed = absorbedFinder(service);
   const rejected = new Set(pairs.map(({ one, other }) => pairId(String(one), String(other))));
-  return (one: string, other: string) =>
-    joined.get(one)!.some((each) => joined.get(other)!.some((another) => rejected.has(pairId(each, another))));
+  return (one: string, other: string) => {
+    const others = [...withThoseItAbsorbed([other])];
+    return [...withThoseItAbsorbed([one])].some((each) => others.some((another) => rejected.has(pairId(each, another))));
+  };
 }
 
 type Rejected = ReturnType<typeof rejectionsOf>;
@@ -70,7 +87,7 @@ export function transferCandidates(service: PlenifyService, transactionId: strin
   );
 }
 
-export function transferSuggestions(service: PlenifyService): string[] {
+export function transactionsWithPossibleTransfer(service: PlenifyService): string[] {
   const pairable = transactionsThatCanPair(service);
   const sameMoney = byMoney(pairable);
   const rejected = rejectionsOf(service);

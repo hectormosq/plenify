@@ -14,7 +14,7 @@ interface EntryProps {
 function Entry({ transactionId, outcome, onDecided }: EntryProps) {
   const transaction = plenifyService.getTransaction(transactionId);
   const isLeft = transferCandidates(plenifyService, transactionId).length > 0;
-  if (!transaction || (!isLeft && !outcome)) return null;
+  if (!transaction) return null;
   return (
     <section className={classes.entry} aria-label={`Possible Transfer: ${descriptionText(transaction.description)}`}>
       {outcome && (
@@ -23,11 +23,13 @@ function Entry({ transactionId, outcome, onDecided }: EntryProps) {
         </p>
       )}
       <TransferSide transaction={transaction} />
-      {isLeft && (
+      {isLeft ? (
         <>
           <p className={classes.hint}>May be one Transfer with:</p>
           <PossibleTransfer transactionId={transactionId} onChanged={onDecided} />
         </>
+      ) : (
+        !outcome && <p className={classes.hint}>No candidate is left for it.</p>
       )}
     </section>
   );
