@@ -271,6 +271,7 @@ export function useUploadReview(params: UploadReviewParams) {
 
     const rowIdentity = identities[currentIndex];
     let currentImportId = importId;
+    const markOfRemoved = skip && createdId ? storedMarkOf(createdId) : undefined;
     try {
       if (skip) {
         // Only remove what this import created - a linked transaction existed before
@@ -335,13 +336,16 @@ export function useUploadReview(params: UploadReviewParams) {
 
     setImportId(currentImportId);
 
+    const markNotOnATransaction = transactionId ? undefined : (rowForm.mark ?? markOfRemoved);
+    if (skip) updateRowForm({ mark: markNotOnATransaction });
+
     const nextRowStates = isAlreadyUploaded
       ? rowStates
       : {
           ...rowStates,
           [currentIndex]: {
             ...rowForm,
-            mark: transactionId ? undefined : rowForm.mark,
+            mark: markNotOnATransaction,
             skip,
             transactionId,
             linked: !!linkedId,

@@ -261,6 +261,14 @@ describe("listLegacyAccountTransactions", () => {
     );
     expect(secondPage[1].date).toBeUndefined();
   });
+
+  it("says which of them are marked", () => {
+    const service = makeService();
+    legacyTransaction(service, "marked", { account: "Visa" });
+    service.store.setCell(Tables.transactions, "marked", "mark", "EXCLUDED");
+
+    expect(listLegacyAccountTransactions(service, "visa", 0, 1)[0].mark).toBe("EXCLUDED");
+  });
 });
 
 describe("filtering a group's Transactions", () => {

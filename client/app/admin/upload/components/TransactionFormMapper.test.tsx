@@ -828,6 +828,24 @@ describe("the mark while reviewing an upload", () => {
     expect(mockService.updateTransaction.mock.calls[0][0]).not.toHaveProperty("mark");
   });
 
+  it("keeps the mark of a saved row that is removed and saved again", () => {
+    renderMapper();
+    click("Transfer");
+    click("Save & Next");
+    mockService.getTransaction.mockReturnValue({ ...existingMatch, id: "new-1", mark: TransactionMark.TRANSFER });
+    click("Previous");
+
+    click("Remove & skip");
+    mockService.getTransaction.mockReturnValue(undefined);
+    click("Previous");
+    expect(pressed()).toHaveTextContent("Transfer");
+    click("Save & Next");
+
+    expect(mockService.addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mark: TransactionMark.TRANSFER })
+    );
+  });
+
   it("leaves the mark of the Transaction a row joins as it is", () => {
     const marked = { ...existingMatch, typedByHand: false, mark: TransactionMark.EXCLUDED };
     mockMatcher.candidatesForFileRow.mockReturnValue([marked]);
