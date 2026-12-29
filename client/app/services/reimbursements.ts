@@ -602,7 +602,7 @@ function releaseWhatOnlyTheMoveExcluded(service: PlenifyService, carried: Side, 
   const mergedByHand = !current.length && after.parts.length && editedFieldsOf(service, carried.transaction).includes("mark");
   if (mergedByHand) return;
   const splitByHand = after.parts.length && editedFieldsOf(service, carried.transaction).includes("split");
-  const excludedByTheMove = splitByHand ? after.parts : current;
+  const excludedByTheMove = splitByHand ? after.parts.filter(({ excluded }) => excluded) : current;
   const moved = current.length ? excludedByTheMove.map(({ id }) => id) : [""];
   const holders = moved.map((part) => ({ part, holder: holderOf(service, { transaction: carried.transaction, part }) }));
   const free = holders.filter(({ holder }) => !holder).map(({ part }) => part);

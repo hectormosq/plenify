@@ -976,6 +976,22 @@ describe("a Match and a reimbursement", () => {
     expect(byCategory).toEqual(["c_food 50", "c_home 50"]);
   });
 
+  it("keeps a part excluded by hand after the join while the moved reimbursement stands", () => {
+    const { service, chosen, recordId } = joinedRepaidExpense(
+      [
+        { id: "food", amount: 50, categories: ["c_food"], excluded: false },
+        { id: "home", amount: 50, categories: ["c_home"], excluded: false },
+      ],
+      20
+    );
+    const [food, ...others] = service.getTransaction(chosen)!.split!.sort((a, b) => b.amount - a.amount);
+    editTransactionByUser(service, { id: chosen, split: [{ ...food!, excluded: true }, ...others] });
+
+    undoMatchOfRecord(service, recordId);
+
+    expect(partsShown(service, chosen)!.sort()).toEqual(["-50", "50"]);
+  });
+
   it("keeps a one that stays Excluded so after its link is undone", () => {
     const { service, dinner, typed, waiting, recordId } = waitingPayment({ mark: TransactionMark.EXCLUDED });
     link(service, waiting, dinner);
