@@ -28,6 +28,24 @@ async function openEdit(page: Page) {
   await expect(page.getByRole("heading", { name: "Edit Transaction" })).toBeVisible();
 }
 
+export const fillPart = (page: Page, part: number, amount: string) =>
+  page.getByRole("group", { name: `Part ${part}` }).getByRole("textbox").fill(amount);
+
+export const excludePart = (page: Page, part: number) =>
+  page.getByRole("group", { name: `Part ${part}` }).getByRole("checkbox", { name: "Excluded" }).check();
+
+export async function categorizePart(page: Page, part: number, category: string) {
+  await page.getByRole("group", { name: `Part ${part}` }).getByTestId("TagIcon").click();
+  await page.getByRole("option", { name: category }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option", { name: category })).toBeHidden();
+}
+
+async function startSplit(page: Page) {
+  await visit(page, "/transaction/rent");
+  await page.getByRole("button", { name: "Split", exact: true }).click();
+}
+
 export const openCategoryOptions = (page: Page) => page.getByTestId("TagIcon").click();
 
 export const TRANSACTION_STATES: State[] = [
@@ -207,6 +225,59 @@ export const TRANSACTION_STATES: State[] = [
       const undo = page.getByRole("region", { name: "History" }).getByRole("button", { name: "Undo" });
       if (await undo.isVisible()) await undo.click();
       await expect(page.getByRole("link", { name: "Possible match" })).toBeVisible();
+    },
+  },
+  {
+    name: "add with a split",
+    open: async (page) => {
+      await openAdd(page);
+      await page.getByPlaceholder("EUR").fill("100");
+      await page.getByRole("button", { name: "Split", exact: true }).click();
+      await fillPart(page, 1, "60");
+      await expect(page.getByRole("button", { name: "Submit" })).toBeDisabled();
+    },
+  },
+  {
+    name: "Transaction page splitting",
+    open: async (page) => {
+      await startSplit(page);
+      await fillPart(page, 1, "400");
+      await fillPart(page, 2, "150");
+      await expect(page.getByRole("button", { name: "Save split" })).toBeDisabled();
+    },
+  },
+  {
+    name: "Transaction page of a split Transaction",
+    open: async (page) => {
+      await startSplit(page);
+      await fillPart(page, 1, "400");
+      await fillPart(page, 2, "200");
+      await categorizePart(page, 1, "Home");
+      await excludePart(page, 2);
+      await page.getByRole("button", { name: "Save split" }).click();
+      await expect(page.getByRole("button", { name: "Undo split" })).toBeVisible();
+    },
+  },
+  {
+    name: "list with a split Transaction",
+    open: async (page) => {
+      await openList(page);
+      await expect(page.getByText(/^Split ·/)).toBeVisible();
+    },
+  },
+  {
+    name: "edit a split Transaction",
+    open: async (page) => {
+      await openEdit(page);
+      await expect(page.getByRole("button", { name: "Undo split" })).toBeVisible();
+    },
+  },
+  {
+    name: "overview drill-down of a split",
+    open: async (page) => {
+      await visit(page, "/overview");
+      await page.getByRole("row", { name: /^Home/ }).getByText(/400[.,]00/).first().click();
+      await expect(page.getByText("Split", { exact: true })).toBeVisible();
     },
   },
 ];
