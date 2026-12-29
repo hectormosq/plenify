@@ -9,6 +9,7 @@ import { changesOf, joinRecord, matchEarlierBankRecords, matchNewRecord } from "
 import { recordFileRow, rowIdentities, startImport } from "@app/services/fileImports";
 import { editTransactionByUser } from "@app/services/userEdits";
 import { joinCandidate, markPossibleMatch } from "@app/services/matchesToReview";
+import { reimburse } from "@app/services/reimbursements";
 import TransactionPage from "./page";
 
 let mockTransactionId = "";
@@ -566,5 +567,102 @@ describe("the other side on the page of a Transaction", () => {
 
     expect(stored("withdrawal")?.mark).toBeUndefined();
     expect(transactionIds()).toHaveLength(left);
+  });
+});
+
+describe("reimbursements on the page of a Transaction", () => {
+  const section = () => within(screen.getByRole("region", { name: "Reimbursements" }));
+  const open = (id: string) => {
+    cleanup();
+    return openTransaction(id);
+  };
+  const start = () => fireEvent.click(section().getByRole("button", { name: /^This repays/ }));
+  const choose = (description: string) =>
+    fireEvent.click(section().getByRole("button", { name: new RegExp(`${description}`) }));
+
+  beforeEach(() => {
+    plenifyService.store.delTables();
+    plenifyService.store.delValues();
+    plenifyService.defaultCategoryId = "c_default";
+    plenifyService.store.setTable(Tables.accounts, {
+      main: { name: "Main account", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
+    });
+    const base = { ...coffee, notes: "" };
+    plenifyService.store.setTable(Tables.transactions, {
+      dinner: { ...base, description: "Invented dinner", amount: 100 },
+      taxi: { ...base, description: "Invented taxi", amount: 30 },
+      share: { ...base, description: "Invented share", amount: 25, transactionType: "INCOME" },
+    });
+    plenifyService.store.setTable(Tables.transactionCategories, {
+      "dinner-food": { transaction: "dinner", category: "food" },
+    });
+  });
+
+  it("finds the expense, links it and says on both pages how to open and undo it", () => {
+    openTransaction("share");
+    start();
+    fireEvent.change(section().getByRole("textbox", { name: /Find the expense/ }), { target: { value: "dinner" } });
+    expect(section().queryByRole("button", { name: /Invented taxi/ })).not.toBeInTheDocument();
+    choose("Invented dinner");
+
+    expect(screen.getByRole("status")).toHaveTextContent("Linked");
+    expect(section().getByRole("link", { name: "Invented dinner" })).toHaveAttribute("href", "/transaction/dinner");
+    expect(section().queryByRole("button", { name: /^This repays/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Excluded" })).toBeDisabled();
+    expect(screen.getByText(/Undo the reimbursement to change/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "History" })).toHaveTextContent("Repays Invented dinner");
+
+    open("dinner");
+
+    expect(section().getByText(/given back/)).toHaveTextContent(/25[.,]00.* of .*100[.,]00.* given back/);
+    expect(section().getByRole("link", { name: "Invented share" })).toHaveAttribute("href", "/transaction/share");
+    expect(screen.getByRole("region", { name: "History" })).toHaveTextContent("Repaid by Invented share");
+  });
+
+  it("asks which part only when there are several to choose from", () => {
+    editTransactionByUser(plenifyService, {
+      id: "dinner",
+      split: [
+        { id: "a", amount: 60, categories: ["food"], excluded: false },
+        { id: "b", amount: 40, categories: ["food"], excluded: false },
+      ],
+    });
+    openTransaction("share");
+    start();
+    choose("Invented dinner");
+
+    expect(section().getByText("Which part does it repay?")).toBeInTheDocument();
+    fireEvent.click(section().getByRole("button", { name: /40[.,]00/ }));
+
+    expect(plenifyService.getTransaction("dinner")!.split!.map((part) => part.amount)).toEqual([60, 15, 25]);
+  });
+
+  it("keeps a linked part out of the Split editor and offers no undo of the Split", () => {
+    reimburse(plenifyService, { transaction: "share", part: "" }, { transaction: "dinner", part: "" });
+    openTransaction("dinner");
+
+    expect(screen.getByRole("button", { name: "Undo split" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Edit split" }));
+
+    expect(within(screen.getByRole("group", { name: "Part 1" })).getByRole("textbox")).toBeEnabled();
+    const linked = within(screen.getByRole("group", { name: "Part 2" }));
+    expect(linked.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(linked.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(linked.getByRole("button", { name: "Remove part 2" })).toBeDisabled();
+    expect(linked.getByText(/Undo the reimbursement to change/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["beside the link", () => section().getByRole("button", { name: "Undo reimbursement" })],
+    ["in the History", () => within(screen.getByRole("region", { name: "History" })).getByRole("button", { name: "Undo" })],
+  ])("undoes it %s", (_, button) => {
+    reimburse(plenifyService, { transaction: "share", part: "" }, { transaction: "dinner", part: "" });
+    openTransaction("dinner");
+
+    fireEvent.click(button());
+
+    expect(screen.getByRole("status")).toHaveTextContent("Reimbursement undone.");
+    expect(screen.queryByRole("region", { name: "Reimbursements" })).not.toBeInTheDocument();
+    expect(plenifyService.getTransaction("dinner")!.split).toBeUndefined();
   });
 });

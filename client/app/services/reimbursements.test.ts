@@ -18,7 +18,7 @@ import { accountsToMirrorIn, linkTransfer, otherSideCandidates } from "./linkedT
 import { editTransactionByUser } from "./userEdits";
 import { historyOf, restoreValue } from "./transactionHistory";
 import { deleteTransactions, moveTransactionsToAccount } from "./transactionsNeedingAttention";
-import { createAccount, mergeAccounts } from "./accounts";
+import { mergeAccounts } from "./accounts";
 import { deleteLegacyAccountTransactions } from "./legacyAccounts";
 import { applyAccountChoices, applySync } from "./bankIngest";
 import { recordFileRow, startImport } from "./fileImports";

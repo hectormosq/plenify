@@ -4,7 +4,7 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import TransactionRowCard from "./TransactionRowCard";
-import { Transaction, TransactionType } from "@/app/models/transaction";
+import { Transaction, TransactionMark, TransactionType } from "@/app/models/transaction";
 
 jest.mock("@/app/services", () => ({ plenifyService: { defaultCategoryId: "uncategorized" } }));
 jest.mock("@app/services", () => ({ plenifyService: { defaultCategoryId: "uncategorized" } }));
@@ -43,5 +43,22 @@ describe("TransactionRowCard read-only Categories", () => {
     render(<TransactionRowCard transaction={transaction(["gone"])} />);
 
     expect(chipOf("Uncategorized")).toHaveClass("MuiChip-outlined");
+  });
+});
+
+describe("TransactionRowCard of a row linked to a reimbursed Transaction", () => {
+  it("keeps its mark and linked parts as they are", () => {
+    render(
+      <TransactionRowCard
+        transaction={transaction(["food"])}
+        actions
+        mark={TransactionMark.EXCLUDED}
+        lockedParts={new Set([""])}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: "Excluded" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Split" })).toBeDisabled();
+    expect(screen.getByText(/Undo the reimbursement to change/)).toBeInTheDocument();
   });
 });

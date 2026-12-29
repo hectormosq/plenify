@@ -44,6 +44,8 @@ jest.mock("@/app/services/accounts", () => ({
     ownAccounts.find((account) => account.id === accountId)?.name ?? "",
 }));
 
+jest.mock("@/app/services/reimbursements", () => ({ lockedPartsOf: () => new Set() }));
+
 jest.mock("@/app/services/fileImports", () => ({
   rowIdentities: (rows: unknown[]) => rows.map((_, index) => `row-${index}`),
   fileContentHash: () => "file-hash",
