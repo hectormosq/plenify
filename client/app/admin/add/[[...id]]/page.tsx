@@ -396,9 +396,9 @@ export default function AdminPage() {
                 </div>
               </div>
               {amountAndTypeFixed && (
-                <p className={classes.hint}>
+                <div className={classes.hint}>
                   The amount and type come from the bank or file record. Split the Transaction to say what they were for.
-                </p>
+                </div>
               )}
               <Controller
                 name="split"
@@ -406,7 +406,7 @@ export default function AdminPage() {
                 render={({ field }) =>
                   field.value.length ? (
                     <div className={classes.split}>
-                      <span>Split</span>
+                      <label>Split</label>
                       <SplitEditor
                         total={amount || 0}
                         currency={accountCurrency}
@@ -425,7 +425,7 @@ export default function AdminPage() {
                       >
                         Split
                       </Button>
-                      {!!mark && <p className={classes.hint}>{MARKED_HAS_NO_SPLIT}</p>}
+                      {!!mark && <div className={classes.hint}>{MARKED_HAS_NO_SPLIT}</div>}
                     </div>
                   )
                 }
@@ -440,7 +440,7 @@ export default function AdminPage() {
                       <TransactionMarkSelector value={field.value} onChange={field.onChange} disabled={isSplit} />
                     )}
                   />
-                  {isSplit && <p className={classes.hint}>{SPLIT_HAS_NO_MARK}</p>}
+                  {isSplit && <div className={classes.hint}>{SPLIT_HAS_NO_MARK}</div>}
                 </div>
               </div>
               <div className={classes.actions}>

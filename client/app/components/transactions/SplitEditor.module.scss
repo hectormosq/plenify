@@ -5,6 +5,28 @@
   width: 100%;
 }
 
+.editor.editor label {
+  display: revert-layer;
+  margin-bottom: revert-layer;
+  font-family: revert-layer;
+  font-size: revert-layer;
+  font-weight: revert-layer;
+  text-transform: revert-layer;
+  color: revert-layer;
+}
+
+.editor.editor input {
+  display: revert-layer;
+  width: revert-layer;
+  padding: revert-layer;
+  border: revert-layer;
+  border-radius: revert-layer;
+  background: revert-layer;
+  font-family: revert-layer;
+  font-size: revert-layer;
+  color: revert-layer;
+}
+
 .part {
   display: grid;
   grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr) auto auto;
