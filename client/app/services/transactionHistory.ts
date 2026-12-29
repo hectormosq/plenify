@@ -1,7 +1,7 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
-import { isTransactionType } from "../models/transaction";
+import { isTransactionMark, isTransactionType, NO_MARK } from "../models/transaction";
 import { absorbedIn, Change, changesWithAbsorbed, transactionsOfSameAction } from "./changeHistory";
 import { canUndoMatch, undoMatchOfRecord } from "./matcher";
 import { differentMovementsDecisionOf, revertDifferentMovements } from "./matchesToReview";
@@ -70,6 +70,8 @@ function canHold(service: PlenifyService, field: TransactionField, value: unknow
       return service.store.hasRow(Tables.accounts, String(value));
     case "transactionType":
       return isTransactionType(value);
+    case "mark":
+      return value === NO_MARK || isTransactionMark(value);
     case "currency":
       return false;
   }

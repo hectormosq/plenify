@@ -19,6 +19,8 @@ import {
   UtilsType,
   isTransactionType,
   MatchMark,
+  NO_MARK,
+  isTransactionMark,
 } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
@@ -63,6 +65,7 @@ export const tablesSchema = {
     currency: { type: "string", default: DEFAULT_CURRENCY },
     transactionType: { type: "string" },
     createdTs: { type: "number" },
+    mark: { type: "string" },
     matchedAutomatically: { type: "boolean" },
     possibleMatch: { type: "boolean" },
     possibleGapOrDuplicate: { type: "boolean" },
@@ -246,7 +249,7 @@ export default class PlenifyService {
   }
 
   updateTransaction(changes: TransactionChanges) {
-    const { id, accountId, date, description, notes, amount, transactionType, tags } = changes;
+    const { id, accountId, date, description, notes, amount, transactionType, tags, mark } = changes;
     const store = this.persister.getStore();
     if (!store.hasRow(Tables.transactions, id)) {
       throw new Error(`Transaction ${id} doesn't exist`);
@@ -262,7 +265,9 @@ export default class PlenifyService {
         ...(amount !== undefined ? { amount } : {}),
         ...(currency !== undefined ? { currency } : {}),
         ...(transactionType !== undefined ? { transactionType } : {}),
+        ...(mark ? { mark } : {}),
       });
+      if (mark === NO_MARK) store.delCell(Tables.transactions, id, "mark");
       if (accountId) store.delCell(Tables.transactions, id, "account");
       if (tags) {
         this.deleteTransactionCategories(id);
@@ -354,6 +359,7 @@ export default class PlenifyService {
       currency = this.accountCurrency(accountId) ?? DEFAULT_CURRENCY,
       transactionType,
       tags,
+      mark,
       createdTs = new Date().getTime()
     } = transaction;
 
@@ -367,7 +373,8 @@ export default class PlenifyService {
         notes: notes || "",
         currency,
         transactionType,
-        createdTs
+        createdTs,
+        ...(mark ? { mark } : {}),
       });
       this.addTransactionCategories(transactionId, tags);
       this.updateLastUpdated();
@@ -412,6 +419,7 @@ export default class PlenifyService {
         select("amount");
         select("currency");
         select("transactionType");
+        select("mark");
         select("matchedAutomatically");
         select("possibleMatch");
         select("possibleGapOrDuplicate");
@@ -468,6 +476,7 @@ export default class PlenifyService {
         select("amount");
         select("currency");
         select("transactionType");
+        select("mark");
         select("matchedAutomatically");
         select("possibleMatch");
         select("possibleGapOrDuplicate");
@@ -617,6 +626,7 @@ export default class PlenifyService {
       currency: String(transaction.currency || DEFAULT_CURRENCY) as currency,
       tags: transactionCategoriesGrouped[id] ?? [],
       transactionType: String(transaction.transactionType ?? "") as TransactionType,
+      ...(isTransactionMark(transaction.mark) ? { mark: transaction.mark } : {}),
       ...matchMarksOf(transaction),
     };
   }

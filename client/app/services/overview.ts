@@ -9,6 +9,7 @@ import {
   TransactionsByMonth,
   TransactionType,
   UtilsType,
+  countedTransactions,
   YearMontkKey,
 } from "../models/transaction";
 import dayjs from "dayjs";
@@ -23,7 +24,7 @@ export default class OverviewService {
   _totalExpense: number = 0;
 
   constructor(transactions: Transaction[]) {
-    this._transactions = transactions;
+    this._transactions = countedTransactions(transactions);
     this._transactionsByMonth = this._groupByMonth();
 
     Object.keys(this._transactionsByMonth).forEach((yearMonth) => {
