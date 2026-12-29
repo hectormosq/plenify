@@ -5,7 +5,7 @@ The Plenify app: records a person's money movements, groups them by category, an
 ## Language
 
 **Transaction**:
-A single movement of money, with a date, amount, description, a Group and Categories. Its direction (money in or out) comes from the bank or file; its kind (Income, Expense or Transfer) says what the movement means and defaults from the direction.
+A single movement of money, with a date, amount, description, a Group and Categories. Its type, Income or Expense, says whether money came in or went out. It counts towards the totals unless it is an Excluded transaction or a Transfer.
 _Avoid_: Movement, movimiento, operation
 
 **Unreviewed transaction**:
@@ -129,19 +129,23 @@ What the user has minus what they owe: the balances of all Accounts in the home 
 _Avoid_: Total balance, patrimonio (in English text)
 
 **Split**:
-A Transaction divided into parts whose amounts add up to the original; each part has its own Categories and can be Excluded on its own. Only the parts count towards totals; the original keeps its Categories so the Split can be undone.
+A Transaction divided into parts whose amounts always add up to it, with nothing left unassigned. Each part has its own Categories and can be Excluded on its own. Only the parts count towards totals, never the Transaction itself; the Categories it had are kept only to undo the Split.
 _Avoid_: Divide, partial transaction
 
 **Reimbursement**:
-Money that comes back for an earlier expense, from a shop or from people who owe the user their share; it reduces that expense's Category instead of counting as income, and can be tied to the original expense so it counts in that expense's month.
+Money that comes back for an earlier expense, from a shop or from people who owe the user their share. The same amount becomes Excluded on both, so the expense goes down in its own month and nothing counts as income, except what is given back beyond the expense. The two are Linked transactions.
 _Avoid_: Income (for money given back), devolución as income
 
 **Excluded transaction**:
-A Transaction that still counts towards its Account's balance but is left out of income, expense and category totals.
+A Transaction, or a part of a Split, that is left out of income, expense and Category totals. It keeps its Categories and still counts towards its Account's balance.
 _Avoid_: Non-computable, no computable, ignored
 
+**Linked transactions**:
+Two Transactions, or parts of them, tied because one explains the other: a Reimbursement and its expense, or the two sides of a Transfer. The link is a reference to go from one to the other; it never changes a total by itself.
+_Avoid_: Match (that is two records of the same movement), relation
+
 **Transfer**:
-A movement of money between two of the user's own Accounts; it is neither income nor expense. Money sent to or received from other people is never a Transfer, even when it moves by bank transfer: it is an Expense, Income or Reimbursement. Each side is its own Transaction in its own Account; when the other Account is kept by hand (Cash, an untracked broker), the other side is created along with it, so cash withdrawals and money sent to investments stay traceable instead of counting as spending.
+A movement of money between two of the user's own Accounts, left out of the totals like an Excluded transaction. Money sent to or received from other people is never a Transfer, even when it moves by bank transfer: it is an Expense, Income or Reimbursement. Each side is its own Transaction in its own Account; when the other Account is kept by hand (Cash, an untracked broker), the other side is created along with it, so cash withdrawals and money sent to investments stay traceable instead of counting as spending.
 _Avoid_: Internal payment, traspaso, transferencia (for money sent to or from people)
 
 **Loan**:
