@@ -883,7 +883,7 @@ describe("a Match and a reimbursement", () => {
     reimburse(service, whole(late), { transaction: chosen, part: shared.id });
 
     undoMatchOfRecord(service, recordId);
-    expect(partsShown(service, chosen).sort()).toEqual(["-10", "90"]);
+    expect(partsShown(service, chosen)!.sort()).toEqual(["-10", "90"]);
 
     undo(service, late);
     expect(service.getTransaction(chosen)!.split).toBeUndefined();
