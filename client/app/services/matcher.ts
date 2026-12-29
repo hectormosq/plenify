@@ -3,7 +3,7 @@ import { v4 } from "uuid";
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { signedAmount, Transaction, transactionTypeOf } from "../models/transaction";
+import { cents, signedAmount, Transaction, transactionTypeOf } from "../models/transaction";
 import { currency as Currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceKind, sourceKindOf, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 import {
@@ -38,8 +38,6 @@ export interface Decision {
   secondsToDecide?: number;
   absorbing?: string;
 }
-
-const cents = (amount: number) => Math.round(amount * 100);
 
 const liveRecordKindsOf = (service: PlenifyService, transactionId: string) =>
   liveRecordsOf(service, transactionId).map(([, record]) => sourceRecordKindOf(record));

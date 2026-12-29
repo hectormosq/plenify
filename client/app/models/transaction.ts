@@ -42,6 +42,14 @@ export interface Transaction {
   createdTs?: number;
   mark?: TransactionMark;
   matchMarks?: MatchMark[];
+  split?: SplitPart[];
+}
+
+export interface SplitPart {
+  id: string;
+  amount: number;
+  categories: string[];
+  excluded: boolean;
 }
 
 export type TransactionChanges = { id: string } & Partial<
@@ -61,7 +69,31 @@ export const isTransactionType =(value: unknown): value is TransactionType =>
 export const isTransactionMark = (value: unknown): value is TransactionMark =>
   Object.values<unknown>(TransactionMark).includes(value);
 
-export const countedTransactions = (transactions: Transaction[]) => transactions.filter(({ mark }) => !mark);
+const countedPartsOf = (transaction: Transaction): Transaction[] =>
+  transaction.split
+    ? transaction.split
+        .filter((part) => !part.excluded)
+        .map(({ amount, categories }) => ({ ...transaction, amount, tags: categories }))
+    : [transaction];
+
+export const countedTransactions = (transactions: Transaction[]) =>
+  transactions.filter(({ mark }) => !mark).flatMap(countedPartsOf);
+
+export const cents = (amount: number) => Math.round(amount * 100);
+
+export const centsOf = (amounts: number[]) => amounts.reduce((total, amount) => total + cents(amount), 0);
+
+export const countedAmount = (transaction: Transaction) =>
+  centsOf(countedTransactions([transaction]).map(({ amount }) => amount)) / 100;
+
+export const leftToAssign = (parts: SplitPart[], total: number) =>
+  (cents(total) - centsOf(parts.map((part) => part.amount))) / 100;
+
+export const isCompleteSplit = (parts: SplitPart[], total: number) =>
+  parts.length > 1 && parts.every((part) => cents(part.amount) > 0) && leftToAssign(parts, total) === 0;
+
+export const categoriesShownOf = ({ split, tags }: Pick<Transaction, "split" | "tags">) =>
+  split ? [...new Set(split.flatMap((part) => part.categories))] : tags;
 
 export const descriptionText = (description: unknown) => String(description ?? "").trim() || "No description";
 

@@ -2,7 +2,8 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { TransactionChanges } from "../models/transaction";
 import { parsedJson, writeChange } from "./changeHistory";
-import { fieldsChangedBetween, TransactionValues, transactionValuesOf } from "./transactionValues";
+import { fieldsChangedBetween, splitValueOf, TransactionValues, transactionValuesOf } from "./transactionValues";
+import { categoriesOrDefault } from "./parts";
 
 export type EditableField = keyof Omit<TransactionChanges, "id">;
 
@@ -13,11 +14,18 @@ export function editedFieldsOf(service: PlenifyService, transactionId: string): 
 
 const valuesAskedFor = (
   service: PlenifyService,
-  { date, tags, ...others }: TransactionChanges
+  { date, tags, split, ...others }: TransactionChanges
 ): TransactionValues => ({
   ...others,
   ...(date ? { date: date.getTime() } : {}),
-  ...(tags ? { tags: tags.length ? tags : [service.defaultCategoryId] } : {}),
+  ...(tags ? { tags: categoriesOrDefault(service, tags) } : {}),
+  ...(split
+    ? {
+        split: splitValueOf(
+          split.map((part) => ({ ...part, categories: categoriesOrDefault(service, part.categories) }))
+        ),
+      }
+    : {}),
 });
 
 export function editTransactionByUser(service: PlenifyService, changes: TransactionChanges, now = Date.now()) {
