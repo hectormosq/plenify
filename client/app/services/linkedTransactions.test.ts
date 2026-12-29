@@ -599,7 +599,7 @@ describe("a linked Transaction joined into another", () => {
   });
 
   it("does not bring back a link the user removed after the join", () => {
-    const { service, out, into, typed } = withALinkedTransactionWaitingForReview();
+    const { service, out, typed } = withALinkedTransactionWaitingForReview();
     joinCandidate(service, out, typed);
     unlinkTransfer(service, typed);
     bankRecord(service, "r2", typed, -300, "other");
