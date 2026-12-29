@@ -17,7 +17,7 @@ import {
 } from "./sourceRecords";
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
-import { categoriesOf, transactionValuesOf } from "./transactionValues";
+import { categoriesOf, fieldsChangedBetween, transactionValuesOf, TransactionValues } from "./transactionValues";
 import { ChangeStamp, giveBackLinks, handOverLinks, settleLinks } from "./linkedTransactions";
 import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
@@ -170,18 +170,23 @@ const hasOwnCategories = (service: PlenifyService, categories: string[]) =>
   categories.some((category) => category !== service.defaultCategoryId);
 
 function takeLinksOf(service: PlenifyService, absorbed: AbsorbedTransaction, survivorId: string, stamp: ChangeStamp) {
-  const { links, marks } = handOverLinks(service, absorbed.id, survivorId, stamp);
+  const { links, values } = handOverLinks(service, absorbed.id, survivorId, stamp);
   absorbed.links = links;
-  return marks;
+  return values;
 }
 
 function markBeforeMatch(service: PlenifyService, transactionId: string, match: Change) {
   const locked = editedFieldsOf(service, transactionId).includes("mark");
   const current = service.store.getCell(Tables.transactions, transactionId, "mark");
-  if (match.before.mark === undefined || locked || current !== match.after.mark) return {};
+  if (match.before.mark === undefined || locked || current !== match.after.mark) return;
   if (match.before.mark) service.store.setCell(Tables.transactions, transactionId, "mark", String(match.before.mark));
   else service.store.delCell(Tables.transactions, transactionId, "mark");
-  return { before: { mark: current }, after: { mark: match.before.mark } };
+}
+
+function changedByLinks(before: TransactionValues, after: TransactionValues) {
+  const changed = fieldsChangedBetween(before, after).filter((field) => field === "mark" || field === "split");
+  const only = (values: TransactionValues) => Object.fromEntries(changed.map((field) => [field, values[field]]));
+  return { before: only(before), after: only(after) };
 }
 
 function dropAbsorbed(service: PlenifyService, absorbed: AbsorbedTransaction) {
@@ -205,7 +210,7 @@ export function joinRecord(
     dropManualRecordsOf(service, transactionId);
     const stamp = { now, automatic: decision.automatic };
     asOneAction(service, () => {
-      const marks = absorbed ? takeLinksOf(service, absorbed, transactionId, stamp) : {};
+      const taken = absorbed ? takeLinksOf(service, absorbed, transactionId, stamp) : { before: {}, after: {} };
       if (absorbed) dropAbsorbed(service, absorbed);
       writeChange(
         service,
@@ -217,8 +222,8 @@ export function joinRecord(
           candidates: decision.candidates,
           chosen: transactionId,
           secondsToDecide: decision.secondsToDecide,
-          before: { ...before, ...marks.before },
-          after: { ...restorableValuesOf(service, transactionId), ...marks.after },
+          before: { ...before, ...taken.before },
+          after: { ...restorableValuesOf(service, transactionId), ...taken.after },
         },
         now
       );
@@ -292,21 +297,21 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
         ? bringBackAbsorbed(service, absorbed)
         : transactionOfOwnRecord(service, recordId, store.getRow(Tables.transactions, transactionId), now);
     store.setCell(Tables.sourceRecords, recordId, "transaction", detachedId);
-    restoreValuesBeforeMatch(service, transactionId, match);
     refreshMatchedAutomatically(service, transactionId);
     flagPossibleGapOrDuplicate(service, transactionId);
     flagPossibleGapOrDuplicate(service, detachedId);
     const change = { automatic: false, record: recordId, chosen: detachedId };
     asOneAction(service, () => {
-      let marks: ReturnType<typeof markBeforeMatch> = {};
-      if (match && absorbed?.links && detachedId === absorbed.id) {
-        giveBackLinks(service, absorbed.links, transactionId, detachedId, { now });
-        marks = markBeforeMatch(service, transactionId, match);
-      }
+      const linkedBefore = transactionValuesOf(service, transactionId);
+      const returnsLinks = !!match && !!absorbed?.links && detachedId === absorbed.id;
+      if (returnsLinks) giveBackLinks(service, absorbed.links!, transactionId, detachedId, { now });
+      restoreValuesBeforeMatch(service, transactionId, match);
+      if (returnsLinks) markBeforeMatch(service, transactionId, match);
+      const linked = changedByLinks(linkedBefore, transactionValuesOf(service, transactionId));
       const survivor = {
         ...change,
-        before: { ...before, ...marks.before },
-        after: { ...restorableValuesOf(service, transactionId), ...marks.after },
+        before: { ...before, ...linked.before },
+        after: { ...restorableValuesOf(service, transactionId), ...linked.after },
       };
       writeChange(service, transactionId, action, survivor, now);
       writeChange(service, detachedId, action, { ...change, after: restorableValuesOf(service, detachedId) }, now);
@@ -446,7 +451,7 @@ function absorbLegacyTransaction(service: PlenifyService, survivorId: string, le
   const legacyRecordIds = liveRecordsOf(service, legacyId).map(([id]) => id);
   for (const recordId of legacyRecordIds) store.setCell(Tables.sourceRecords, recordId, "transaction", survivorId);
   asOneAction(service, () => {
-    const marks = takeLinksOf(service, absorbed, survivorId, stamp);
+    const taken = takeLinksOf(service, absorbed, survivorId, stamp);
     dropAbsorbed(service, absorbed);
     writeChange(
       service,
@@ -457,8 +462,8 @@ function absorbLegacyTransaction(service: PlenifyService, survivorId: string, le
         record: legacyRecordIds[0],
         candidates: [legacyId],
         chosen: legacyId,
-        before: { ...before, ...marks.before },
-        after: { ...restorableValuesOf(service, survivorId), ...marks.after },
+        before: { ...before, ...taken.before },
+        after: { ...restorableValuesOf(service, survivorId), ...taken.after },
       },
       now
     );

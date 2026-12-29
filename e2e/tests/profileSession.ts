@@ -1,7 +1,7 @@
 import { expect, Page } from "@playwright/test";
 
 const DRIVE_MODIFIED = "2026-03-02T10:00:00Z";
-export const CURRENT_DATA_VERSION = 8;
+export const CURRENT_DATA_VERSION = 9;
 const NEWER_DATA_VERSION = 999;
 
 interface DriveBackup {

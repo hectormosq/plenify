@@ -10,6 +10,7 @@ import { isFiniteNumber, isStoredDate } from "./storedTransactions";
 import { fieldsChangedBetween, TransactionField, transactionValuesOf } from "./transactionValues";
 import { editTransactionByUser, isFixedByARecord } from "./userEdits";
 import { partsOf } from "./parts";
+import { changesWhatAReimbursementHolds, reimbursementsOf, wouldUndoAReimbursement } from "./reimbursements";
 
 export interface FieldChange {
   field: TransactionField;
@@ -32,6 +33,7 @@ export interface HistoryEntry {
   otherIds: string[];
   joined?: JoinedTransaction;
   undoable: boolean;
+  reimbursementId?: string;
 }
 
 function joinedBy(change: Change): JoinedTransaction | undefined {
@@ -45,7 +47,7 @@ function joinedBy(change: Change): JoinedTransaction | undefined {
   };
 }
 
-const NAMES_ITS_OTHER: ChangeAction[] = ["link", "unlink", "mirror"];
+const NAMES_ITS_OTHER: ChangeAction[] = ["link", "unlink", "mirror", "reimburse", "undoReimbursement"];
 
 function otherIdsOf(service: PlenifyService, change: Change) {
   if (NAMES_ITS_OTHER.includes(change.action)) return [change.chosen];
@@ -88,6 +90,10 @@ const FIELDS_A_SPLIT_DECIDES: TransactionField[] = ["amount", "tags", "mark"];
 function canRestore(service: PlenifyService, transactionId: string, field: TransactionField, value: unknown) {
   if (followedTransactionOf(service, transactionId)) return false;
   if (mirrorLostBy(service, { id: transactionId, [field]: value })) return false;
+  if (changesWhatAReimbursementHolds(service, { id: transactionId, [field]: value })) return false;
+  if (field === "accountId" && wouldUndoAReimbursement(service, { id: transactionId, accountId: String(value) })) {
+    return false;
+  }
   if (partsOf(service, transactionId).length && FIELDS_A_SPLIT_DECIDES.includes(field)) return false;
   if (isFixedByARecord(service, transactionId, [field])) return false;
   return canHold(service, field, value);
@@ -95,6 +101,11 @@ function canRestore(service: PlenifyService, transactionId: string, field: Trans
 
 export function historyOf(service: PlenifyService, transactionId: string): HistoryEntry[] {
   const current = transactionValuesOf(service, transactionId);
+  const toUndo = new Set(reimbursementsOf(service, transactionId).map((reimbursement) => reimbursement.id));
+  const offeredOnce = (change: Change) => {
+    const linkId = change.action === "reimburse" ? String(change.after.reimbursement ?? "") : "";
+    return toUndo.delete(linkId) ? linkId : undefined;
+  };
   let currency = String(current.currency || DEFAULT_CURRENCY);
   return changesWithAbsorbed(service, transactionId)
     .reverse()
@@ -118,6 +129,7 @@ export function historyOf(service: PlenifyService, transactionId: string): Histo
         otherIds: otherIdsOf(service, change),
         joined: joinedBy(change),
         undoable: isUndoable(service, transactionId, change),
+        reimbursementId: offeredOnce(change),
       };
     });
 }

@@ -31,6 +31,7 @@ import { asOneAction, removeChangesOf, withAbsorbed } from "./changeHistory";
 import { assertSplitFits, categoriesOrDefault, partsByTransaction, partsOf } from "./parts";
 import { dismissRecord } from "./dismissedRecords";
 import { removeLinksOf, settleLinks } from "./linkedTransactions";
+import { assertReimbursementKept } from "./reimbursements";
 import dayjs from "dayjs";
 import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
 
@@ -174,6 +175,10 @@ export const tablesSchema = {
     toTransaction: { type: "string" },
     toPart: { type: "string", default: "" },
     mirror: { type: "string", default: "" },
+    fromExcluded: { type: "boolean", default: false },
+    fromOrigin: { type: "string", default: "" },
+    toExcluded: { type: "boolean", default: false },
+    toOrigin: { type: "string", default: "" },
   },
 } as const;
 
@@ -275,6 +280,7 @@ export default class PlenifyService {
       throw new Error(`Transaction ${id} doesn't exist`);
     }
     const currency = changes.currency ?? this.accountCurrency(accountId);
+    assertReimbursementKept(this, changes);
     if (split !== undefined || amount !== undefined || mark) {
       const stored = store.getRow(Tables.transactions, id);
       assertSplitFits(split ?? partsOf(this, id), amount ?? Number(stored.amount), mark ?? String(stored.mark ?? ""));
@@ -317,7 +323,7 @@ export default class PlenifyService {
     }
   }
 
-  private setParts(transactionId: string, parts: SplitPart[]) {
+  setParts(transactionId: string, parts: SplitPart[]) {
     this.deleteParts(new Set([transactionId]));
     if (parts.some((part) => !part.categories.length)) this.storeDefaultCategory();
     parts.forEach(({ id, amount, categories, excluded }, position) => {

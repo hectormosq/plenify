@@ -19,6 +19,15 @@ import {
   TransactionType,
 } from "../models/transaction";
 import { descriptionSimilarity } from "./matcher";
+import {
+  giveBackReimbursements,
+  handOverReimbursements,
+  isReimbursementLinked,
+  isReimbursementRow,
+  OtherBefore,
+  removeReimbursementsOf,
+  settleReimbursements,
+} from "./reimbursements";
 
 const TRANSFER_LINK = "transfer";
 
@@ -93,7 +102,8 @@ const canHaveAnotherSide = (service: PlenifyService, transaction: Transaction) =
   !!transaction.accountId &&
   service.store.hasRow(Tables.accounts, transaction.accountId) &&
   !transaction.split &&
-  !linkOf(service, transaction.id!);
+  !linkOf(service, transaction.id!) &&
+  !isReimbursementLinked(service, transaction.id!);
 
 export function accountsToMirrorIn(service: PlenifyService, transactionId: string): AccountView[] {
   const origin = service.getTransaction(transactionId);
@@ -121,6 +131,7 @@ export interface MovedLink {
   id: string;
   row: Row;
   moved: boolean;
+  other?: OtherBefore;
 }
 
 const endOf = (transactionId: string, row: Row): End => (row.fromTransaction === transactionId ? "from" : "to");
@@ -155,9 +166,16 @@ function moveLinks(service: PlenifyService, fromId: string, toId: string, stamp:
 }
 
 export function handOverLinks(service: PlenifyService, fromId: string, toId: string, stamp: ChangeStamp) {
-  const links = moveLinks(service, fromId, toId, stamp);
-  const marks = links.some((link) => link.moved) ? markAsTransfer(service, toId) : {};
-  return { links, marks };
+  const reimbursements = handOverReimbursements(service, fromId, toId, stamp);
+  const transfers = moveLinks(service, fromId, toId, stamp);
+  const marks = transfers.some((link) => link.moved) ? markAsTransfer(service, toId) : {};
+  return {
+    links: [...reimbursements.links, ...transfers],
+    values: {
+      before: { ...reimbursements.values.before, ...marks.before },
+      after: { ...reimbursements.values.after, ...marks.after },
+    },
+  };
 }
 
 export function giveBackLinks(
@@ -167,7 +185,9 @@ export function giveBackLinks(
   absorbedId: string,
   stamp: ChangeStamp
 ) {
-  for (const { id, row, moved } of links) {
+  const reimbursements = links.filter(({ row }) => isReimbursementRow(row));
+  giveBackReimbursements(service, reimbursements, survivorId, absorbedId, stamp);
+  for (const { id, row, moved } of links.filter(({ row }) => !isReimbursementRow(row))) {
     const end = endOf(absorbedId, row);
     const otherId = String(row[end === "from" ? "toTransaction" : "fromTransaction"] ?? "");
     const stillWithSurvivor = service.store.getCell(Tables.links, id, `${end}Transaction`) === survivorId;
@@ -257,9 +277,11 @@ export function settleLinks(
     (link) => joinsTwoTransactions(service, link) && transactionIds.some((id) => link.from === id || link.to === id)
   );
   if (touched.length) asOneAction(service, () => touched.forEach((link) => settle(service, link, stamp)));
+  settleReimbursements(service, transactionIds, stamp);
 }
 
 export function removeLinksOf(service: PlenifyService, deletedIds: ReadonlySet<string>, now: number) {
+  removeReimbursementsOf(service, deletedIds, now);
   for (const link of linksOf(service)) {
     if (deletedIds.has(link.from) || deletedIds.has(link.to)) removeLink(service, link, { now });
   }
