@@ -1,5 +1,5 @@
 import { expect, Page } from "@playwright/test";
-import { BANK_SOURCE } from "./inventedData.js";
+import { BANK_SOURCE, restoreInventedDataWithCash } from "./inventedData.js";
 import { deleteTransactionsNeedingAttention } from "./summaryStates.js";
 
 interface State {
@@ -29,6 +29,11 @@ async function openEdit(page: Page) {
   await expect(page.getByRole("heading", { name: "Edit Transaction" })).toBeVisible();
 }
 
+async function openTransferEdit(page: Page) {
+  await visit(page, "/admin/add/savings");
+  await expect(page.getByRole("heading", { name: "Edit Transaction" })).toBeVisible();
+}
+
 export const fillPart = (page: Page, part: number, amount: string) =>
   page.getByRole("group", { name: `Part ${part}` }).getByRole("textbox").fill(amount);
 
@@ -45,6 +50,15 @@ export async function categorizePart(page: Page, part: number, category: string)
 async function startSplit(page: Page) {
   await visit(page, "/transaction/rent");
   await page.getByRole("button", { name: "Split", exact: true }).click();
+}
+
+const otherSide = (page: Page) => page.getByRole("region", { name: "Other side" });
+
+export async function createOtherSide(page: Page) {
+  await otherSide(page).getByRole("combobox", { name: "Account kept by hand" }).click();
+  await page.getByRole("option", { name: "Invented cash" }).click();
+  await page.getByRole("button", { name: "Create other side" }).click();
+  await expect(page.getByRole("status")).toHaveText("Other side created in Invented cash.");
 }
 
 export const openCategoryOptions = (page: Page) => page.getByTestId("TagIcon").click();
@@ -280,6 +294,61 @@ export const TRANSACTION_STATES: State[] = [
       await visit(page, "/overview");
       await page.getByRole("row", { name: /^Home/ }).getByText(/400[.,]00/).first().click();
       await expect(page.getByText(/^Split ·/)).toBeVisible();
+    },
+  },
+  {
+    name: "list linking a Transfer",
+    open: async (page) => {
+      await restoreInventedDataWithCash(page);
+      await openList(page);
+      const transfers = page.getByRole("region", { name: "Transfers without another side" });
+      await transfers
+        .getByRole("listitem")
+        .filter({ hasText: "Invented move to savings" })
+        .getByRole("button", { name: "Other side" })
+        .click();
+      await expect(transfers.getByRole("button", { name: "Create other side" })).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page of a Transfer without another side",
+    open: async (page) => {
+      await visit(page, "/transaction/savings");
+      await expect(otherSide(page).getByRole("button", { name: "Link" })).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page after creating the other side",
+    open: createOtherSide,
+  },
+  {
+    name: "unlink a mirrored Transfer dialog",
+    open: async (page) => {
+      await otherSide(page).getByRole("button", { name: "Unlink" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page of a mirror",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await otherSide(page).getByRole("link", { name: "Invented move to savings" }).click();
+      await expect(page.getByRole("link", { name: "Delete transaction" })).toBeVisible();
+    },
+  },
+  {
+    name: "edit a mirror",
+    open: async (page) => {
+      await page.getByRole("link", { name: "Delete transaction" }).click();
+      await expect(page.getByText(/as the other side of/)).toBeVisible();
+    },
+  },
+  {
+    name: "delete a mirrored Transfer dialog",
+    open: async (page) => {
+      await openTransferEdit(page);
+      await page.getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByRole("button", { name: "Delete both" })).toBeVisible();
     },
   },
 ];
