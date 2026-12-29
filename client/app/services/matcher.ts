@@ -7,6 +7,7 @@ import { cents, signedAmount, Transaction, transactionTypeOf } from "../models/t
 import { currency as Currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceKind, sourceKindOf, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 import {
+  daysBetween,
   fileRecordIdOf,
   IncomingRecord,
   incomingRecordOf,
@@ -66,8 +67,6 @@ export function descriptionSimilarity(a: string, b: string) {
 }
 
 const transactionDay = (transaction: Row) => isoDate(new Date(Number(transaction.date)));
-
-const daysBetween = (a: string, b: string) => Math.abs(dayjs(a).diff(dayjs(b), "day"));
 
 export const differentMovementsPairId = (recordId: string, transactionId: string) => `${recordId}|${transactionId}`;
 

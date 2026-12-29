@@ -333,7 +333,7 @@ export function createMirror(service: PlenifyService, transactionId: string, acc
   return mirrorId;
 }
 
-const canBeTheOtherSide = (service: PlenifyService, one: Transaction, other: Transaction) =>
+export const canBeTheOtherSide = (service: PlenifyService, one: Transaction, other: Transaction) =>
   canHaveAnotherSide(service, one) &&
   canHaveAnotherSide(service, other) &&
   one.accountId !== other.accountId &&

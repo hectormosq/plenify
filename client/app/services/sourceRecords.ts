@@ -12,6 +12,8 @@ export const fileRecordIdOf = (sourceId: string, rowIdentity: string) => `file:$
 
 export const isoDate = (date: Date) => dayjs(date).format("YYYY-MM-DD");
 
+export const daysBetween = (a: string, b: string) => Math.abs(dayjs(a).diff(dayjs(b), "day"));
+
 export const localMidnight = (isoDay: string) => {
   const [y, m, d] = isoDay.split("-").map(Number);
   return new Date(y, m - 1, d);
