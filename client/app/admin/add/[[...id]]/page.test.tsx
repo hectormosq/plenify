@@ -2,10 +2,10 @@
  * @jest-environment-options {"customExportConditions": ["node", "require"]}
  */
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
-import { Transaction, TransactionType } from "@app/models/transaction";
+import { Transaction, TransactionMark, TransactionType } from "@app/models/transaction";
 import AdminPage from "./page";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
@@ -118,5 +118,41 @@ describe("the Amount field's currency in manual entry", () => {
     render(<AdminPage />);
 
     expect(screen.getByDisplayValue("USD 9.99")).toBeInTheDocument();
+  });
+});
+
+describe("the mark in manual entry", () => {
+  const option = (name: string) => within(screen.getByRole("group", { name: "In totals" })).getByRole("button", { name });
+  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+  const marked = (mark?: TransactionMark): Transaction => ({
+    id: "t1",
+    accountId: "main",
+    transactionType: TransactionType.EXPENSE,
+    date: new Date(2026, 0, 10),
+    description: "Museum",
+    amount: 9.99,
+    tags: ["c1"],
+    mark,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    plenifyService.store.delTables();
+    plenifyService.store.setTable(Tables.accounts, { main: account("Main account", "EUR") });
+    mockParams.id = ["t1"];
+  });
+
+  it.each([
+    ["sets", undefined, "Transfer", "TRANSFER"],
+    ["changes", TransactionMark.TRANSFER, "Excluded", "EXCLUDED"],
+    ["removes", TransactionMark.EXCLUDED, "Counts", ""],
+  ])("%s it when editing", async (_, stored, choice, saved) => {
+    mockState.currentTransaction = marked(stored);
+    render(<AdminPage />);
+
+    fireEvent.click(option(choice));
+    submit();
+
+    await waitFor(() => expect(mockState.updateTransaction).toHaveBeenCalledWith(expect.objectContaining({ mark: saved })));
   });
 });

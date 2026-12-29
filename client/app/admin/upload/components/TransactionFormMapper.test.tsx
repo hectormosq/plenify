@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import TransactionFormMapper from "./TransactionFormMapper";
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import { computeDraftKey, loadDraft, saveDraft } from "../model/uploadDraft";
-import { TransactionType } from "@/app/models/transaction";
+import { TransactionMark, TransactionType } from "@/app/models/transaction";
 import * as fileImports from "@/app/services/fileImports";
 import * as matcher from "@/app/services/matcher";
 import * as coverage from "@/app/services/coverage";
@@ -16,6 +17,7 @@ const mockService = {
   updateTransaction: jest.fn(),
   moveTransactionToAccount: jest.fn(),
   deleteTransaction: jest.fn(),
+  getTransaction: jest.fn(),
 };
 
 jest.mock("@/app/services", () => ({
@@ -770,5 +772,92 @@ describe("TransactionFormMapper", () => {
     click("Discard");
 
     expect(mockFileImports.discardImport).toHaveBeenCalledWith(mockService, "import-1");
+  });
+});
+
+describe("the mark while reviewing an upload", () => {
+  const pressed = () =>
+    within(screen.getByRole("group", { name: "In totals" })).getByRole("button", { pressed: true });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    jest.clearAllMocks();
+    mockMatcher.candidatesForFileRow.mockReturnValue([]);
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set());
+    mockFileImports.startImport.mockReturnValue("import-1");
+    mockFileImports.importExists.mockReturnValue(true);
+    mockService.addTransaction.mockReturnValue({ "new-1": {} });
+    mockService.getTransaction.mockReturnValue(undefined);
+  });
+
+  it("saves a row with the mark chosen for it", () => {
+    renderMapper();
+    expect(pressed()).toHaveTextContent("Counts");
+
+    click("Excluded");
+    expect(pressed()).toHaveTextContent("Excluded");
+    click("Save & Next");
+
+    expect(mockService.addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ mark: TransactionMark.EXCLUDED })
+    );
+    expect(pressed()).toHaveTextContent("Counts");
+  });
+
+  it("adds no mark to a row left counting", () => {
+    renderMapper();
+
+    click("Save & Next");
+
+    expect(mockService.addTransaction.mock.calls[0][0]).not.toHaveProperty("mark");
+    expect(mockUserEdits.editTransactionByUser).not.toHaveBeenCalled();
+  });
+
+  it("shows the mark of a saved row and changes it as a user edit", () => {
+    renderMapper();
+    click("Transfer");
+    click("Save & Next");
+    mockService.getTransaction.mockReturnValue({ ...existingMatch, id: "new-1", mark: TransactionMark.TRANSFER });
+    click("Previous");
+    expect(pressed()).toHaveTextContent("Transfer");
+
+    click("Counts");
+    click("Save & Next");
+
+    expect(mockUserEdits.editTransactionByUser).toHaveBeenCalledWith(mockService, { id: "new-1", mark: "" });
+    expect(mockService.updateTransaction.mock.calls[0][0]).not.toHaveProperty("mark");
+  });
+
+  it("keeps the mark of a saved row that is removed and saved again", () => {
+    renderMapper();
+    click("Transfer");
+    click("Save & Next");
+    mockService.getTransaction.mockReturnValue({ ...existingMatch, id: "new-1", mark: TransactionMark.TRANSFER });
+    click("Previous");
+
+    click("Remove & skip");
+    mockService.getTransaction.mockReturnValue(undefined);
+    click("Previous");
+    expect(pressed()).toHaveTextContent("Transfer");
+    click("Save & Next");
+
+    expect(mockService.addTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mark: TransactionMark.TRANSFER })
+    );
+  });
+
+  it("leaves the mark of the Transaction a row joins as it is", () => {
+    const marked = { ...existingMatch, typedByHand: false, mark: TransactionMark.EXCLUDED };
+    mockMatcher.candidatesForFileRow.mockReturnValue([marked]);
+    mockService.getTransaction.mockReturnValue(marked);
+    renderMapper();
+    expect(pressed()).toHaveTextContent("Excluded");
+
+    click("Save & Next");
+
+    expect(mockUserEdits.editTransactionByUser).toHaveBeenCalledWith(
+      mockService,
+      expect.objectContaining({ id: "existing-1", mark: undefined })
+    );
   });
 });

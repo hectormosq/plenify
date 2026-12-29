@@ -185,6 +185,15 @@ export const UPLOAD_REVIEW_STATES: State[] = [
     },
   },
   {
+    name: "review of a row marked Excluded",
+    open: async (page) => {
+      await openReview(page);
+      const excluded = page.getByRole("button", { name: "Excluded" });
+      await excluded.click();
+      await expect(excluded).toHaveAttribute("aria-pressed", "true");
+    },
+  },
+  {
     name: "review with the import actions",
     open: async (page) => {
       await openReview(page);

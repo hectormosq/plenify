@@ -59,6 +59,8 @@ const tables = {
   transactions: {
     salary: transaction("Invented salary", 1500, { transactionType: "INCOME" }),
     rent: transaction("Invented rent", 600, { matchedAutomatically: true }),
+    cardPayment: transaction("Invented card payment", 120, { mark: "EXCLUDED" }),
+    savings: transaction("Invented move to savings", 200, { mark: "TRANSFER" }),
     market: transaction("Invented market", 42.5, { possibleGapOrDuplicate: true }),
     waiting: transaction("CARD PAYMENT COFFEE CORNER", 2.5, { possibleMatch: true }),
     coffee: transaction("Coffee corner", 2.5, { notes: "With a friend" }),
@@ -72,6 +74,7 @@ const tables = {
   transactionCategories: {
     salary: { transaction: "salary", category: "pay" },
     rent: { transaction: "rent", category: "home" },
+    cardPayment: { transaction: "cardPayment", category: "home" },
     market: { transaction: "market", category: "food" },
     coffee: { transaction: "coffee", category: "food" },
   },
@@ -88,6 +91,15 @@ const tables = {
     "apart|book": { record: "apart", transaction: "book", ts: 1 },
   },
   changes: {
+    cardPaymentMark: {
+      transaction: "cardPayment",
+      action: "edit",
+      actionId: "card-payment-mark",
+      record: "",
+      before: JSON.stringify({ mark: "" }),
+      after: JSON.stringify({ mark: "EXCLUDED" }),
+      ts: 6,
+    },
     apart: {
       transaction: "apart",
       action: "differentMovements",

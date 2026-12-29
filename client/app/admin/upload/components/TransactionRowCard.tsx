@@ -12,7 +12,8 @@ import CategorySelector from "@/app/components/categories/CategorySelector";
 import CategoryTag from "@/app/components/categories/CategoryTag";
 import { plenifyService } from "@/app/services";
 import { accountName } from "@/app/services/accounts";
-import { signedAmount, Transaction, TransactionType } from "@/app/models/transaction";
+import { MarkChoice, NO_MARK, signedAmount, Transaction, TransactionType } from "@/app/models/transaction";
+import TransactionMarkSelector from "@/app/components/buttons/TransactionMarkSelector";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 import Amount from "@/app/components/amount/Amount";
 import { RowState } from "../model/uploadDraft";
@@ -24,6 +25,8 @@ type TransactionRowCardProps = {
   rowForm?: RowState;
   onTagsChange?: (tags: string[]) => void;
   onNotesChange?: (notes: string) => void;
+  mark?: MarkChoice;
+  onMarkChange?: (mark: MarkChoice) => void;
   // The row's recorded decision is "skipped"; saving it again reverses that.
   skipped?: boolean;
 };
@@ -34,6 +37,8 @@ export default function TransactionRowCard({
   rowForm,
   onTagsChange,
   onNotesChange,
+  mark = NO_MARK,
+  onMarkChange,
   skipped,
 }: TransactionRowCardProps) {
   return (
@@ -154,6 +159,12 @@ export default function TransactionRowCard({
             )}
           </Grid>
         </Grid>
+
+        {actions && (
+          <div className={classes.rowMark}>
+            <TransactionMarkSelector size="small" value={mark} onChange={(choice) => onMarkChange?.(choice)} />
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -5,6 +5,15 @@ export enum TransactionType {
   EXPENSE = "EXPENSE",
 }
 
+export enum TransactionMark {
+  EXCLUDED = "EXCLUDED",
+  TRANSFER = "TRANSFER",
+}
+
+export const NO_MARK = "";
+
+export type MarkChoice = TransactionMark | typeof NO_MARK;
+
 export enum UtilsType {
   ALL = "ALL",
 }
@@ -31,10 +40,13 @@ export interface Transaction {
   currency?: currency;
   tags: string[];
   createdTs?: number;
+  mark?: TransactionMark;
   matchMarks?: MatchMark[];
 }
 
-export type TransactionChanges = { id: string } & Partial<Omit<Transaction, "id" | "sample" | "createdTs" | "matchMarks">>;
+export type TransactionChanges = { id: string } & Partial<
+  Omit<Transaction, "id" | "sample" | "createdTs" | "mark" | "matchMarks">
+> & { mark?: MarkChoice };
 
 export const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 
@@ -45,6 +57,11 @@ export const transactionTypeOf = (signed: number) => (signed < 0 ? TransactionTy
 
 export const isTransactionType =(value: unknown): value is TransactionType =>
   Object.values<unknown>(TransactionType).includes(value);
+
+export const isTransactionMark = (value: unknown): value is TransactionMark =>
+  Object.values<unknown>(TransactionMark).includes(value);
+
+export const countedTransactions = (transactions: Transaction[]) => transactions.filter(({ mark }) => !mark);
 
 export const descriptionText = (description: unknown) => String(description ?? "").trim() || "No description";
 

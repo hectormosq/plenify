@@ -201,3 +201,21 @@ describe("computeDraftKey", () => {
     expect(key1).not.toBe(key3);
   });
 });
+
+describe("the mark in a saved draft", () => {
+  const draftWith = (state: object) =>
+    parseDraft(
+      { ...buildDraft(), rows: undefined, rowStates: { 0: { skip: true, tags: [], notes: "", ...state } } },
+      buildDraft().rows
+    );
+
+  it("is kept, and a draft saved without one still opens", () => {
+    expect(draftWith({ mark: "TRANSFER" })?.rowStates[0].mark).toBe("TRANSFER");
+    expect(draftWith({ mark: "" })?.rowStates[0].mark).toBe("");
+    expect(draftWith({})?.rowStates[0]).toEqual({ skip: true, tags: [], notes: "" });
+  });
+
+  it("makes a draft unreadable when it is neither mark", () => {
+    expect(draftWith({ mark: "OTHER" })).toBeNull();
+  });
+});

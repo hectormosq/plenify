@@ -155,3 +155,21 @@ describe("Matches to review on the List page", () => {
     expect(screen.getByText(/Match undone/)).toBeInTheDocument();
   });
 });
+
+describe("a marked Transaction among the Matches to review", () => {
+  it("says its mark in words", () => {
+    plenifyService.store.delTables();
+    plenifyService.store.setRow(Tables.accounts, "a1", { name: "Main account", kind: "Current", currency: "EUR" });
+    plenifyService.store.setRow(Tables.sources, "bank-source", { sourceKind: SourceKind.BANK, account: "a1", status: "active" });
+    waitingForReview();
+    plenifyService.store.setRow(Tables.transactions, "typed", {
+      ...transactionRow("Coffee corner", "2026-03-10"),
+      mark: "EXCLUDED",
+    });
+    recordLegacyTransactions(plenifyService);
+
+    render(<MatchDecision transactionId="waiting" onChanged={jest.fn()} />);
+
+    expect(screen.getByRole("article")).toHaveTextContent("Excluded");
+  });
+});

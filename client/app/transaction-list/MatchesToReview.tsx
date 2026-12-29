@@ -19,24 +19,26 @@ import { isValidDate, MatchMark, signedAmount, Transaction } from "@app/models/t
 import { plural } from "@app/components/accounts/wording";
 import { SOURCE_KIND_TEXT } from "@app/components/transactions/sourceKindText";
 import { MATCH_MARK_LABELS } from "@app/components/transactions/MatchMarks";
+import MarkLabel, { dimmedCategories, dimmedRow } from "@app/components/transactions/MarkLabel";
 import classes from "./MatchesToReview.module.scss";
 
 const descriptionOf = (transaction?: Transaction) => transaction?.description.trim() || "No description";
 
 function TransactionSummary({ transaction, note }: { transaction: Transaction; note?: string }) {
   return (
-    <>
+    <div className={`${classes.summary} ${dimmedRow(transaction.mark)}`}>
       <h4 className={classes.description}>{descriptionOf(transaction)}</h4>
+      <MarkLabel mark={transaction.mark} />
       <div className={classes.details}>
         <span>{isValidDate(transaction.date) ? transaction.date.toLocaleDateString() : "No valid date"}</span>
         <Amount value={signedAmount(transaction.amount, transaction.transactionType)} currency={transaction.currency} />
       </div>
       {transaction.notes && <div className={classes.muted}>{transaction.notes}</div>}
-      <div className={classes.categories}>
+      <div className={`${classes.categories} ${dimmedCategories(transaction.mark)}`}>
         {transaction.tags?.map((tag) => <CategoryTag key={tag} id={tag} />)}
       </div>
       {note && <div className={classes.muted}>{note}</div>}
-    </>
+    </div>
   );
 }
 

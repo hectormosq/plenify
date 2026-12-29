@@ -1,11 +1,13 @@
 import { UploadFileConfigFormValues } from "./UploadFile";
 import { FileSignature } from "./fileSignature";
 import { localItem, localItemOf } from "@app/services/browserStorage";
+import { isTransactionMark, MarkChoice, NO_MARK } from "@app/models/transaction";
 
 export type RowState = {
   skip: boolean;
   tags: string[];
   notes: string;
+  mark?: MarkChoice;
   transactionId?: string;
   linked?: boolean;
   matchedAutomatically?: boolean;
@@ -48,6 +50,7 @@ function isRowState(value: unknown): value is RowState {
     Array.isArray(value.tags) &&
     value.tags.every((tag) => typeof tag === "string") &&
     typeof value.notes === "string" &&
+    (value.mark === undefined || value.mark === NO_MARK || isTransactionMark(value.mark)) &&
     (value.transactionId === undefined || typeof value.transactionId === "string") &&
     (value.linked === undefined || typeof value.linked === "boolean") &&
     (value.matchedAutomatically === undefined || typeof value.matchedAutomatically === "boolean")

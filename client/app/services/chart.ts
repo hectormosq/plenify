@@ -1,6 +1,6 @@
 import { lighten } from "@mui/material";
 import { Categories } from "../models/categories";
-import { Transaction, hashByCategory, hashItem } from "../models/transaction";
+import { countedTransactions, Transaction, hashByCategory, hashItem } from "../models/transaction";
 import { Series } from "../models/chart";
 import { TransactionService } from "./transaction";
 
@@ -12,7 +12,7 @@ export default class ChartService {
   _categories;
 
   constructor(transactions: Transaction[], categories: Categories) {
-    this._transactions = transactions;
+    this._transactions = countedTransactions(transactions);
     this._categories = categories;
   }
 

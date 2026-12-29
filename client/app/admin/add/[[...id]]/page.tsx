@@ -3,6 +3,8 @@
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import {
   isValidDate,
+  MarkChoice,
+  NO_MARK,
   Transaction,
   TransactionDefaultForm,
   TransactionType,
@@ -30,10 +32,14 @@ import { useAccountTarget } from "@app/hooks/useAccountTarget";
 import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
 import TransactionTypeSelector from "@app/components/buttons/TransactionTypeSelector";
+import TransactionMarkSelector from "@app/components/buttons/TransactionMarkSelector";
+import { MARK_FIELD_NAME } from "@app/components/transactions/markText";
 import Notice from "@app/components/Notice/Notice";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
+
+type SubmittedValues = Omit<Transaction, "mark"> & { mark: MarkChoice };
 
 export default function AdminPage() {
   const router = useRouter();
@@ -66,7 +72,7 @@ export default function AdminPage() {
   const [accountError, setAccountError] = useState("");
   const saved = useRef(false);
 
-  const defaultTransaction = useMemo<TransactionDefaultForm>(
+  const defaultTransaction = useMemo<Omit<TransactionDefaultForm, "mark"> & { mark: MarkChoice }>(
     () => ({
       transactionType: TransactionType.EXPENSE,
       date: new Date(),
@@ -74,6 +80,7 @@ export default function AdminPage() {
       currency: DEFAULT_CURRENCY as currency,
       amount: null,
       tags: [],
+      mark: NO_MARK,
     }),
     []
   );
@@ -122,6 +129,7 @@ export default function AdminPage() {
             description: currentTransaction.description,
             amount: currentTransaction.amount,
             tags: currentTransaction.tags,
+            mark: currentTransaction.mark ?? NO_MARK,
           }
         : defaultTransaction
     );
@@ -129,7 +137,7 @@ export default function AdminPage() {
 
   const REQUIRED_FIELD_ERROR = "Field is Required";
 
-  const onSubmit: SubmitHandler<Transaction> = (data) => {
+  const onSubmit: SubmitHandler<SubmittedValues> = (data) => {
     const accountId = resolveAccountId();
     setAccountError(accountId ? "" : accountTarget?.action === "create" ? "Name the new Account" : "Choose an Account");
     if (!accountId) return;
@@ -143,6 +151,7 @@ export default function AdminPage() {
         description: data.description,
         amount: data.amount,
         tags: data.tags,
+        mark: data.mark,
       });
     } else {
       addTransaction({
@@ -152,6 +161,7 @@ export default function AdminPage() {
         description: data.description,
         amount: data.amount,
         tags: data.tags,
+        ...(data.mark ? { mark: data.mark } : {}),
       });
     }
   };
@@ -233,7 +243,7 @@ export default function AdminPage() {
             <form
               className={classes.form}
               onSubmit={handleSubmit((data) => {
-                onSubmit(data as Transaction);
+                onSubmit(data as SubmittedValues);
               })}
             >
               <div className={classes.row}>
@@ -363,6 +373,16 @@ export default function AdminPage() {
                     render={(error) => (
                       <div className="form__error">{error.message}</div>
                     )}
+                  />
+                </div>
+              </div>
+              <div className={classes.row}>
+                <div className={classes.form__item}>
+                  <label>{MARK_FIELD_NAME}</label>
+                  <Controller
+                    name="mark"
+                    control={control}
+                    render={({ field }) => <TransactionMarkSelector value={field.value} onChange={field.onChange} />}
                   />
                 </div>
               </div>

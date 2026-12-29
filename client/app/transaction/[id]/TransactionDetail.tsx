@@ -5,27 +5,37 @@ import Amount from "@app/components/amount/Amount";
 import CategoryTag from "@app/components/categories/CategoryTag";
 import { formatDate } from "@app/components/accounts/wording";
 import MatchMarks from "@app/components/transactions/MatchMarks";
+import TransactionMarkSelector from "@app/components/buttons/TransactionMarkSelector";
+import { MARK_FIELD_NAME, MARK_TEXT } from "@app/components/transactions/markText";
+import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import StoredRecord from "@app/components/transactions/StoredRecord";
-import { descriptionText, signedAmount, Transaction } from "@app/models/transaction";
+import { descriptionText, MarkChoice, NO_MARK, signedAmount, Transaction } from "@app/models/transaction";
 import { transactionHref } from "@app/components/transactions/transactionRoutes";
 import { plenifyService } from "@app/services";
 import { detachRecord } from "@app/services/matcher";
+import { editTransactionByUser } from "@app/services/userEdits";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
 import History, { Outcome } from "./History";
 import SourceRecords from "./SourceRecords";
 import { TYPE_TEXT } from "./typeText";
 import classes from "./TransactionDetail.module.scss";
 
-function Detail({ name, children }: { name: string; children: ReactNode }) {
+function Detail({ name, children, className = "" }: { name: string; children: ReactNode; className?: string }) {
   return (
-    <div className={classes.detail}>
+    <div className={`${classes.detail} ${className}`}>
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
   );
 }
 
-function Details({ transaction, stored }: { transaction: Transaction; stored: StoredTransaction }) {
+interface DetailsProps {
+  transaction: Transaction;
+  stored: StoredTransaction;
+  onMark: (mark: MarkChoice) => void;
+}
+
+function Details({ transaction, stored, onMark }: DetailsProps) {
   const unless = (problem: AttentionProblem, value: ReactNode) =>
     stored.problems.includes(problem) ? <span className={classes.missing}>{problem}</span> : value;
 
@@ -49,6 +59,9 @@ function Details({ transaction, stored }: { transaction: Transaction; stored: St
       </Detail>
       <Detail name="Notes">{transaction.notes || "None"}</Detail>
       <Detail name="Type">{unless("Unknown type", TYPE_TEXT[transaction.transactionType])}</Detail>
+      <Detail name={MARK_FIELD_NAME} className={classes.choice}>
+        <TransactionMarkSelector size="small" value={transaction.mark ?? NO_MARK} onChange={onMark} />
+      </Detail>
     </dl>
   );
 }
@@ -72,6 +85,7 @@ function OutcomeMessage({ outcome: { text, separatedId } }: { outcome: Outcome }
 
 export default function TransactionDetail({ transactionId }: { transactionId: string }) {
   const [outcome, setOutcome] = useState<Outcome>();
+  const { activeFromDate, setActiveDate } = usePlenifyState();
   const transaction = plenifyService.getTransaction(transactionId);
   const stored = storedTransactionOf(plenifyService, transactionId);
   if (!transaction || !stored) {
@@ -83,6 +97,17 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
     );
   }
 
+  const changed = (next: Outcome) => {
+    setOutcome(next);
+    if (activeFromDate) setActiveDate(activeFromDate);
+  };
+
+  const markTransaction = (choice: MarkChoice) => {
+    if (choice === (transaction.mark ?? NO_MARK)) return;
+    editTransactionByUser(plenifyService, { id: transactionId, mark: choice });
+    changed({ text: choice ? `Marked ${MARK_TEXT[choice]}.` : "Mark removed." });
+  };
+
   return (
     <article className={classes.page}>
       <header className={classes.header}>
@@ -93,15 +118,15 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
           Edit transaction
         </Button>
       </header>
-      <Details transaction={transaction} stored={stored} />
+      <Details transaction={transaction} stored={stored} onMark={markTransaction} />
       <MatchMarks transaction={transaction} />
       {outcome && <OutcomeMessage outcome={outcome} />}
       <SourceRecords
         transactionId={transactionId}
         records={stored.sourceRecords}
-        onDetach={(recordId) => setOutcome({ text: "Detached.", separatedId: detachRecord(plenifyService, recordId) })}
+        onDetach={(recordId) => changed({ text: "Detached.", separatedId: detachRecord(plenifyService, recordId) })}
       />
-      <History transactionId={transactionId} onChanged={setOutcome} />
+      <History transactionId={transactionId} onChanged={changed} />
       <details className={classes.stored}>
         <summary>Stored record</summary>
         <StoredRecord transaction={stored} />

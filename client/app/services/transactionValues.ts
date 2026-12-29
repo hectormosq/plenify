@@ -11,6 +11,7 @@ export const TRANSACTION_FIELDS = [
   "tags",
   "accountId",
   "transactionType",
+  "mark",
 ] as const;
 
 export type TransactionField = (typeof TRANSACTION_FIELDS)[number];

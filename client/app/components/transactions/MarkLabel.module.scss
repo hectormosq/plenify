@@ -1,0 +1,17 @@
+.label {
+  align-self: flex-start;
+  border: 1px solid currentColor;
+  border-radius: var(--pl-shape-borderRadius);
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  line-height: 1.4rem;
+  white-space: nowrap;
+}
+
+.dimmed {
+  color: var(--pl-palette-text-secondary);
+}
+
+.dimmedCategories {
+  filter: grayscale(1);
+}

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import TransactionList from "./transaction-list";
 import CompactTransactionList from "./CompactTransactionList";
 import { Categories } from "@/app/models/categories";
-import { MatchMark, Transaction, TransactionType } from "@/app/models/transaction";
+import { MatchMark, Transaction, TransactionMark, TransactionType } from "@/app/models/transaction";
 
 const storedCategories: Categories = {
   "default-id": { name: "default", color: "#651fff" },
@@ -93,5 +93,22 @@ describe("TransactionList", () => {
       "/transaction-list?match=joined"
     );
     expect(screen.getAllByRole("link", { name: /match/i })).toHaveLength(2);
+  });
+});
+
+describe("a marked Transaction in a list", () => {
+  it.each([
+    [TransactionMark.EXCLUDED, "Excluded"],
+    [TransactionMark.TRANSFER, "Transfer"],
+  ])("says its mark in words: %s", (mark, words) => {
+    render(<TransactionList transactionList={[{ ...transactionTagged("t1", ["food-id"]), mark }]} />);
+
+    expect(screen.getByText(words)).toBeTruthy();
+  });
+
+  it("says nothing of the one that counts", () => {
+    render(<TransactionList transactionList={[transactionTagged("t1", ["food-id"])]} />);
+
+    expect(screen.queryByText(/Excluded|Transfer|Counts/)).toBeNull();
   });
 });

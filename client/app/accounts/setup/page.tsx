@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import Amount from "@app/components/amount/Amount";
 import { signedAmount } from "@app/models/transaction";
+import MarkLabel, { dimmedRow } from "@app/components/transactions/MarkLabel";
 import { plenifyService } from "@app/services";
 import { AccountTarget, DEFAULT_ACCOUNT_KIND, listOwnAccounts } from "@app/services/accounts";
 import {
@@ -136,10 +137,11 @@ function GroupPreview({ group, onDeleted }: { group: LegacyAccountGroup; onDelet
       <table>
         <tbody>
           {transactions.map((transaction) => (
-            <tr key={transaction.id}>
+            <tr key={transaction.id} className={dimmedRow(transaction.mark)}>
               <td className={classes.date}>{transaction.date ? formatDate(transaction.date) : "No valid date"}</td>
               <td>
-                <TransactionLink id={transaction.id} description={transaction.description} />
+                <TransactionLink id={transaction.id} description={transaction.description} />{" "}
+                <MarkLabel mark={transaction.mark} />
               </td>
               <td className={transaction.transactionType === "INCOME" ? classes.income : classes.expense}>
                 <Amount

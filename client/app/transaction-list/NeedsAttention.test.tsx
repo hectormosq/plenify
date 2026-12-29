@@ -102,3 +102,14 @@ describe("Transactions needing attention on the List page", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("a marked Transaction needing attention", () => {
+  it("says its mark in words", () => {
+    plenifyService.store.delTables();
+    plenifyService.store.setTable(Tables.transactions, { pocket: row("To Pocket", { mark: "TRANSFER" }) });
+
+    render(<NeedsAttention onChanged={jest.fn()} />);
+
+    expect(screen.getByRole("row", { name: /To Pocket/ })).toHaveTextContent("Transfer");
+  });
+});
