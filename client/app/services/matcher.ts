@@ -1,4 +1,3 @@
-import dayjs from "dayjs";
 import { v4 } from "uuid";
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
@@ -7,6 +6,7 @@ import { cents, signedAmount, Transaction, transactionTypeOf } from "../models/t
 import { currency as Currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { SourceKind, sourceKindOf, SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 import {
+  daysBetween,
   fileRecordIdOf,
   IncomingRecord,
   incomingRecordOf,
@@ -19,7 +19,7 @@ import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./cover
 import { editedFieldsOf } from "./userEdits";
 import { lockedPartsOf } from "./reimbursements";
 import { categoriesOf, changedValuesOf, setCategories, transactionValuesOf } from "./transactionValues";
-import { ChangeStamp, giveBackLinks, handOverLinks, settleLinks } from "./linkedTransactions";
+import { ChangeStamp, giveBackLinks, handOverLinks, otherSideOf, settleLinks } from "./linkedTransactions";
 import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
 export { changesOf } from "./changeHistory";
@@ -66,8 +66,6 @@ export function descriptionSimilarity(a: string, b: string) {
 }
 
 const transactionDay = (transaction: Row) => isoDate(new Date(Number(transaction.date)));
-
-const daysBetween = (a: string, b: string) => Math.abs(dayjs(a).diff(dayjs(b), "day"));
 
 export const differentMovementsPairId = (recordId: string, transactionId: string) => `${recordId}|${transactionId}`;
 
@@ -171,7 +169,9 @@ function takeLinksOf(service: PlenifyService, absorbed: AbsorbedTransaction, sur
 
 function markBeforeMatch(service: PlenifyService, transactionId: string, match: Change) {
   const locked =
-    editedFieldsOf(service, transactionId).includes("mark") || lockedPartsOf(service, transactionId).has("");
+    editedFieldsOf(service, transactionId).includes("mark") ||
+    lockedPartsOf(service, transactionId).has("") ||
+    !!otherSideOf(service, transactionId);
   const current = service.store.getCell(Tables.transactions, transactionId, "mark");
   if (match.before.mark === undefined || locked || current !== match.after.mark) return;
   if (match.before.mark) service.store.setCell(Tables.transactions, transactionId, "mark", String(match.before.mark));

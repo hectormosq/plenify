@@ -1,5 +1,10 @@
 import { expect, Page } from "@playwright/test";
-import { BANK_SOURCE, restoreInventedDataToRepay, restoreInventedDataWithCash } from "./inventedData.js";
+import {
+  BANK_SOURCE,
+  restoreInventedDataToPair,
+  restoreInventedDataToRepay,
+  restoreInventedDataWithCash,
+} from "./inventedData.js";
 import { deleteTransactionsNeedingAttention } from "./summaryStates.js";
 
 interface State {
@@ -74,6 +79,8 @@ export async function repayTheDinner(page: Page) {
   await reimbursements(page).getByRole("button", { name: /^Invented shared dinner/ }).click();
   await expect(page.getByRole("status")).toContainText("Linked");
 }
+
+export const possibleTransfer = (page: Page) => page.getByRole("region", { name: "Possible Transfer", exact: true });
 
 export const openCategoryOptions = (page: Page) => page.getByTestId("TagIcon").click();
 
@@ -405,6 +412,32 @@ export const TRANSACTION_STATES: State[] = [
     open: async (page) => {
       await visit(page, "/admin/add/share");
       await expect(page.getByText(/Undo the reimbursement/)).toBeVisible();
+    },
+  },
+  {
+    name: "matches to review with possible Transfers",
+    open: async (page) => {
+      await restoreInventedDataToPair(page);
+      await visit(page, "/transaction-list?filter=matches-to-review");
+      await expect(page.getByRole("button", { name: "Not a Transfer" })).toHaveCount(2);
+    },
+  },
+  {
+    name: "Transaction page with a possible Transfer",
+    open: async (page) => {
+      await visit(page, "/transaction/paidCard");
+      await expect(possibleTransfer(page).getByRole("listitem")).toHaveCount(2);
+    },
+  },
+  {
+    name: "Transaction page after accepting a Transfer",
+    open: async (page) => {
+      await possibleTransfer(page)
+        .getByRole("listitem")
+        .filter({ hasText: "Invented settlement received" })
+        .getByRole("button", { name: "Mark both as Transfer" })
+        .click();
+      await expect(page.getByRole("region", { name: "History" }).getByRole("button", { name: "Undo" })).toBeVisible();
     },
   },
 ];

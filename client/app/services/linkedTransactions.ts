@@ -3,7 +3,14 @@ import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { AccountView, listAccounts } from "./accounts";
-import { asOneAction, ChangeAction, writeChange } from "./changeHistory";
+import {
+  ACCEPTED_LINK,
+  asOneAction,
+  ChangeAction,
+  UNDONE_LINK,
+  wasAcceptanceUndone,
+  writeChange,
+} from "./changeHistory";
 import { addManualTransaction, liveRecordsOf } from "./sourceRecords";
 import { fieldsChangedBetween, transactionValuesOf } from "./transactionValues";
 import { editedFieldsOf } from "./userEdits";
@@ -38,6 +45,8 @@ interface TransferLink {
   from: string;
   to: string;
   mirror: End | "";
+  fromMarked: boolean;
+  toMarked: boolean;
 }
 
 const linksOf = (service: PlenifyService): TransferLink[] =>
@@ -48,6 +57,8 @@ const linksOf = (service: PlenifyService): TransferLink[] =>
       from: String(row.fromTransaction ?? ""),
       to: String(row.toTransaction ?? ""),
       mirror: String(row.mirror ?? "") as TransferLink["mirror"],
+      fromMarked: row.fromMarked === true,
+      toMarked: row.toMarked === true,
     }));
 
 const joinsTwoTransactions = (service: PlenifyService, { from, to }: TransferLink) =>
@@ -152,8 +163,10 @@ function moveLinks(service: PlenifyService, fromId: string, toId: string, stamp:
       const moved = otherId !== toId && takesALink(service, toId);
       if (moved) {
         const end = endOf(fromId, row);
+        const markedBefore = cellOf(service, toId, "mark") === TransactionMark.TRANSFER;
         service.store.setPartialRow(Tables.links, link.id, {
           [`${end}Transaction`]: toId,
+          ...(markedBefore ? { [`${end}Marked`]: false } : {}),
           mirror: link.mirror === end ? "" : link.mirror,
         });
         recordLinkChange(service, "link", otherId, toId, {}, stamp);
@@ -191,6 +204,10 @@ export function giveBackLinks(
     const end = endOf(absorbedId, row);
     const otherId = String(row[end === "from" ? "toTransaction" : "fromTransaction"] ?? "");
     const stillWithSurvivor = service.store.getCell(Tables.links, id, `${end}Transaction`) === survivorId;
+    if (row[`${end}Marked`] === true && wasAcceptanceUndone(service, id)) {
+      service.store.delCell(Tables.transactions, absorbedId, "mark");
+      continue;
+    }
     const stillWaiting = !linkOf(service, otherId) && cellOf(service, otherId, "mark") === TransactionMark.TRANSFER;
     if (!service.store.hasRow(Tables.transactions, otherId) || !(moved ? stillWithSurvivor : stillWaiting)) continue;
     service.store.setRow(Tables.links, id, row);
@@ -198,13 +215,18 @@ export function giveBackLinks(
   }
 }
 
-function writeLink(service: PlenifyService, ends: Omit<TransferLink, "id">) {
-  service.store.setRow(Tables.links, v4(), {
+type NewLink = Pick<TransferLink, "from" | "to" | "mirror">;
+
+function writeLink(service: PlenifyService, ends: NewLink, marked: Partial<Record<`${End}Marked`, boolean>> = {}) {
+  const id = v4();
+  service.store.setRow(Tables.links, id, {
     kind: TRANSFER_LINK,
     fromTransaction: ends.from,
     toTransaction: ends.to,
     mirror: ends.mirror,
+    ...marked,
   });
+  return id;
 }
 
 const endsOf = (transaction: Transaction, otherId: string) =>
@@ -333,7 +355,7 @@ export function createMirror(service: PlenifyService, transactionId: string, acc
   return mirrorId;
 }
 
-const canBeTheOtherSide = (service: PlenifyService, one: Transaction, other: Transaction) =>
+export const canBeTheOtherSide = (service: PlenifyService, one: Transaction, other: Transaction) =>
   canHaveAnotherSide(service, one) &&
   canHaveAnotherSide(service, other) &&
   one.accountId !== other.accountId &&
@@ -359,19 +381,58 @@ export function otherSideCandidates(service: PlenifyService, transactionId: stri
     );
 }
 
-export function linkTransfer(service: PlenifyService, transactionId: string, otherId: string, now = Date.now()) {
+export function linkTransfer(
+  service: PlenifyService,
+  transactionId: string,
+  otherId: string,
+  { now = Date.now(), asSuggested = false } = {}
+) {
   const transaction = service.getTransaction(transactionId);
   const other = service.getTransaction(otherId);
   if (!transaction || !other || !canBeTheOtherSide(service, transaction, other)) return false;
+  const ends = endsOf(transaction, otherId);
+  const isUnmarked = (id: string) => cellOf(service, id, "mark") !== TransactionMark.TRANSFER;
+  const marked = asSuggested ? { fromMarked: isUnmarked(ends.from), toMarked: isUnmarked(ends.to) } : {};
   service.store.transaction(() =>
     asOneAction(service, () => {
-      writeLink(service, { ...endsOf(transaction, otherId), mirror: "" });
-      recordLinkChange(service, "link", transactionId, otherId, markAsTransfer(service, transactionId), { now });
-      recordLinkChange(service, "link", otherId, transactionId, markAsTransfer(service, otherId), { now });
+      const linkId = writeLink(service, { ...ends, mirror: "" }, marked);
+      for (const [id, anotherId] of [[transactionId, otherId], [otherId, transactionId]] as const) {
+        const { before, after } = markAsTransfer(service, id);
+        const values = asSuggested ? { before, after: { ...after, [ACCEPTED_LINK]: linkId } } : { before, after };
+        recordLinkChange(service, "link", id, anotherId, values, { now });
+      }
       service.updateLastUpdated();
     })
   );
   return true;
+}
+
+export const standingLinkIds = (service: PlenifyService) =>
+  new Set(
+    linksOf(service)
+      .filter((link) => joinsTwoTransactions(service, link))
+      .map((link) => link.id)
+  );
+
+export function undoTransferAcceptance(service: PlenifyService, linkId: string, now = Date.now()) {
+  const link = linksOf(service).find((each) => each.id === linkId);
+  if (!link || !joinsTwoTransactions(service, link)) return;
+  const sides = [
+    { id: link.from, otherId: link.to, marked: link.fromMarked },
+    { id: link.to, otherId: link.from, marked: link.toMarked },
+  ];
+  service.store.transaction(() =>
+    asOneAction(service, () => {
+      service.store.delRow(Tables.links, linkId);
+      for (const { id, otherId, marked } of sides) {
+        if (marked) service.store.delCell(Tables.transactions, id, "mark");
+        const before = marked ? { mark: TransactionMark.TRANSFER } : {};
+        const after = { ...(marked ? { mark: "" } : {}), [UNDONE_LINK]: linkId };
+        recordLinkChange(service, "unlink", id, otherId, { before, after }, { now });
+      }
+      service.updateLastUpdated();
+    })
+  );
 }
 
 export function transfersWithoutAnotherSide(service: PlenifyService): Transaction[] {

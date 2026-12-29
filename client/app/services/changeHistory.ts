@@ -17,7 +17,8 @@ export type ChangeAction =
   | "unlink"
   | "mirror"
   | "reimburse"
-  | "undoReimbursement";
+  | "undoReimbursement"
+  | "notATransfer";
 
 export interface NewChange {
   automatic: boolean;
@@ -104,6 +105,12 @@ function changesWhere(service: PlenifyService, keep: (row: Row) => boolean): Cha
 export const changesOf = (service: PlenifyService, transactionId: string) =>
   changesWhere(service, (row) => row.transaction === transactionId);
 
+export const ACCEPTED_LINK = "acceptedLink";
+export const UNDONE_LINK = "undoneLink";
+
+export const wasAcceptanceUndone = (service: PlenifyService, linkId: string) =>
+  changesWhere(service, (row) => parsedJson<Record<string, unknown>>(row.after, {})[UNDONE_LINK] === linkId).length > 0;
+
 export const changesOfRecord = (service: PlenifyService, recordId: string) =>
   changesWhere(service, (row) => row.record === recordId);
 
@@ -151,15 +158,20 @@ function survivorOfEachAbsorbed(service: PlenifyService) {
   return survivors;
 }
 
-export function withAbsorbed(service: PlenifyService, transactionIds: string[]) {
+export function absorbedFinder(service: PlenifyService) {
   const absorbedBy = new Map<string, string[]>();
   for (const [absorbedId, survivorId] of survivorOfEachAbsorbed(service)) {
     absorbedBy.set(survivorId, [...(absorbedBy.get(survivorId) ?? []), absorbedId]);
   }
-  const ids = new Set(transactionIds);
-  for (const id of ids) absorbedBy.get(id)?.forEach((absorbedId) => ids.add(absorbedId));
-  return ids;
+  return (transactionIds: string[]) => {
+    const ids = new Set(transactionIds);
+    for (const id of ids) absorbedBy.get(id)?.forEach((absorbedId) => ids.add(absorbedId));
+    return ids;
+  };
 }
+
+export const withAbsorbed = (service: PlenifyService, transactionIds: string[]) =>
+  absorbedFinder(service)(transactionIds);
 
 export function changesWithAbsorbed(service: PlenifyService, transactionId: string) {
   const ids = withAbsorbed(service, [transactionId]);

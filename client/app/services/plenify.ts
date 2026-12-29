@@ -31,6 +31,7 @@ import { asOneAction, removeChangesOf, withAbsorbed } from "./changeHistory";
 import { assertSplitFits, categoriesOrDefault, partsByTransaction, partsOf } from "./parts";
 import { dismissRecord } from "./dismissedRecords";
 import { removeLinksOf, settleLinks } from "./linkedTransactions";
+import { removeRejectedTransfersOf } from "./transferSuggestions";
 import { assertReimbursementKept } from "./reimbursements";
 import dayjs from "dayjs";
 import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
@@ -49,6 +50,7 @@ export enum Tables {
   differentMovements = "differentMovements",
   coveragePeriods = "coveragePeriods",
   links = "links",
+  rejectedTransfers = "rejectedTransfers",
 }
 
 // Backups made before Accounts and Sources existed lack the newer tables,
@@ -179,6 +181,13 @@ export const tablesSchema = {
     fromOrigin: { type: "string", default: "" },
     toExcluded: { type: "boolean", default: false },
     toOrigin: { type: "string", default: "" },
+    fromMarked: { type: "boolean", default: false },
+    toMarked: { type: "boolean", default: false },
+  },
+  [Tables.rejectedTransfers]: {
+    one: { type: "string" },
+    other: { type: "string" },
+    ts: { type: "number" },
   },
 } as const;
 
@@ -364,6 +373,7 @@ export default class PlenifyService {
       removeChangesOf(this, deletedIds);
       asOneAction(this, () => {
         removeLinksOf(this, deletedIds, now);
+        removeRejectedTransfersOf(this, deletedIds);
         for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
           if (!deletedIds.has(String(record.transaction ?? ""))) continue;
           if (sourceRecordKindOf(record) === SourceRecordKind.MANUAL) store.delRow(Tables.sourceRecords, recordId);

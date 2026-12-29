@@ -15,6 +15,8 @@ import {
   revertDifferentMovements,
   reviewOf,
 } from "@app/services/matchesToReview";
+import { transactionsWithPossibleTransfer } from "@app/services/transferSuggestions";
+import PossibleTransfers from "./PossibleTransfers";
 import { categoriesShownOf, isValidDate, MatchMark, signedAmount, Transaction } from "@app/models/transaction";
 import { plural } from "@app/components/accounts/wording";
 import { SOURCE_KIND_TEXT } from "@app/components/transactions/sourceKindText";
@@ -161,14 +163,17 @@ export function MatchDecision({ transactionId, onChanged }: { transactionId: str
 export default function MatchesToReview({ onChanged }: { onChanged: () => void }) {
   const [transactionIds] = useState(() => matchesToReview(plenifyService));
   const [keptApartIds] = useState(() => keptAsDifferentMovements(plenifyService));
+  const [transferIds] = useState(() => transactionsWithPossibleTransfer(plenifyService));
+  const waiting = transactionIds.length + transferIds.length;
 
   return (
     <section className={classes.section} aria-label="Matches to review">
-      <h3>Matches to review ({transactionIds.length})</h3>
-      {transactionIds.length === 0 && <p className={classes.muted}>No matches to review.</p>}
+      <h3>Matches to review ({waiting})</h3>
+      {waiting === 0 && <p className={classes.muted}>No matches to review.</p>}
       {transactionIds.map((transactionId) => (
         <MatchDecision key={transactionId} transactionId={transactionId} onChanged={onChanged} />
       ))}
+      <PossibleTransfers transactionIds={transferIds} onChanged={onChanged} />
       {keptApartIds.length > 0 && (
         <section className={classes.section} aria-label="Kept as different movements">
           <h3>Kept as different movements ({keptApartIds.length})</h3>

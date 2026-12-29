@@ -2,8 +2,8 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { isTransactionMark, isTransactionType, NO_MARK } from "../models/transaction";
-import { absorbedIn, Change, ChangeAction, changesWithAbsorbed, transactionsOfSameAction } from "./changeHistory";
-import { followedTransactionOf, mirrorLostBy } from "./linkedTransactions";
+import { absorbedIn, ACCEPTED_LINK, Change, ChangeAction, changesWithAbsorbed, transactionsOfSameAction } from "./changeHistory";
+import { followedTransactionOf, mirrorLostBy, standingLinkIds } from "./linkedTransactions";
 import { canUndoMatch, undoMatchOfRecord } from "./matcher";
 import { differentMovementsDecisionOf, revertDifferentMovements } from "./matchesToReview";
 import { isFiniteNumber, isStoredDate } from "./storedTransactions";
@@ -34,6 +34,7 @@ export interface HistoryEntry {
   joined?: JoinedTransaction;
   undoable: boolean;
   reimbursementId?: string;
+  acceptedLinkId?: string;
 }
 
 function joinedBy(change: Change): JoinedTransaction | undefined {
@@ -47,7 +48,7 @@ function joinedBy(change: Change): JoinedTransaction | undefined {
   };
 }
 
-const NAMES_ITS_OTHER: ChangeAction[] = ["link", "unlink", "mirror", "reimburse", "undoReimbursement"];
+const NAMES_ITS_OTHER: ChangeAction[] = ["link", "unlink", "mirror", "reimburse", "undoReimbursement", "notATransfer"];
 
 function otherIdsOf(service: PlenifyService, change: Change) {
   if (NAMES_ITS_OTHER.includes(change.action)) return [change.chosen];
@@ -107,6 +108,11 @@ export function historyOf(service: PlenifyService, transactionId: string): Histo
     return toUndo.delete(linkId) ? linkId : undefined;
   };
   let currency = String(current.currency || DEFAULT_CURRENCY);
+  const accepted = standingLinkIds(service);
+  const acceptanceOfferedOnce = (change: Change) => {
+    const linkId = String(change.after[ACCEPTED_LINK] ?? "");
+    return accepted.delete(linkId) ? linkId : undefined;
+  };
   return changesWithAbsorbed(service, transactionId)
     .reverse()
     .map((change) => {
@@ -130,6 +136,7 @@ export function historyOf(service: PlenifyService, transactionId: string): Histo
         joined: joinedBy(change),
         undoable: isUndoable(service, transactionId, change),
         reimbursementId: offeredOnce(change),
+        acceptedLinkId: acceptanceOfferedOnce(change),
       };
     });
 }
