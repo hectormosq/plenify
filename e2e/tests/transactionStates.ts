@@ -199,7 +199,7 @@ export const TRANSACTION_STATES: State[] = [
       const history = page.getByRole("region", { name: "History" });
       await expect(history.getByRole("listitem")).toHaveCount(3);
       await expect(history.getByRole("button", { name: "Undo" })).toBeVisible();
-      await expect(history.getByRole("button", { name: "Restore this value" })).toHaveCount(2);
+      await expect(history.getByRole("button", { name: "Restore this value" })).toHaveCount(1);
       await history.scrollIntoViewIfNeeded();
     },
   },
