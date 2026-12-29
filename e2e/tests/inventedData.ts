@@ -228,6 +228,25 @@ const tablesToRepay = {
 export const restoreInventedDataToRepay = (page: Page) =>
   restore(page, tablesToRepay, page.getByText("Invented shared dinner").first());
 
+const CARD_ACCOUNT = "invented-card";
+
+const tablesToPair = {
+  categories: tables.categories,
+  accounts: {
+    ...tables.accounts,
+    [CARD_ACCOUNT]: { name: "Invented card", kind: "Card", currency: "EUR", sample: false, createdTs: 2 },
+  },
+  transactionCategories: {},
+  transactions: {
+    paidCard: transaction("Invented card settlement", 300),
+    cardPaid: transaction("Invented settlement received", 300, { accountId: CARD_ACCOUNT, transactionType: "INCOME" }),
+    cardRefund: transaction("Invented shop refund", 300, { accountId: CARD_ACCOUNT, transactionType: "INCOME" }),
+  },
+};
+
+export const restoreInventedDataToPair = (page: Page) =>
+  restore(page, tablesToPair, page.getByText("Invented card settlement").first());
+
 export const restoreTransactionsWithoutAccount = (page: Page) =>
   restore(page, tablesWithoutAccounts, page.getByRole("link", { name: "Set up your Accounts" }));
 
