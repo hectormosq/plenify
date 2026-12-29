@@ -77,10 +77,11 @@ export type DeleteTransactionEvent =
   | {
       type: "CONFIRM_DELETE";
       transactionId: string;
+      withMirror?: boolean;
     }
   | { type: "CANCEL_DELETE" };
 export type AddTransactionEvent = { type: "ADD_TRANSACTION"; transaction: Transaction };
-export type UpdateTransactionEvent = { type: "UPDATE_TRANSACTION"; changes: TransactionChanges };
+export type UpdateTransactionEvent = { type: "UPDATE_TRANSACTION"; changes: TransactionChanges; deletingMirror?: boolean };
 
 export type ActiveDateEvent = { type: "SET_ACTIVE_DATE"; activeDate?: string };
 

@@ -14,6 +14,7 @@ import {
   descriptionText,
   MarkChoice,
   NO_MARK,
+  TransactionMark,
   signedAmount,
   SplitPart,
   Transaction,
@@ -22,6 +23,14 @@ import { transactionHref } from "@app/components/transactions/transactionRoutes"
 import { plenifyService } from "@app/services";
 import { detachRecord } from "@app/services/matcher";
 import { editTransactionByUser } from "@app/services/userEdits";
+import {
+  followedTransactionOf,
+  mirrorLostBy,
+  otherSideOf,
+  withMirrorDeleted,
+} from "@app/services/linkedTransactions";
+import MirrorDialog from "@app/components/transactions/MirrorDialog";
+import OtherSide from "@app/components/transactions/OtherSide";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
 import History, { Outcome } from "./History";
 import SourceRecords from "./SourceRecords";
@@ -38,13 +47,16 @@ function Detail({ name, children, className = "" }: { name: string; children: Re
   );
 }
 
+const FOLLOWS_THE_OTHER_SIDE = "It follows the other side of its Transfer, so it can't be edited on its own.";
+
 interface DetailsProps {
   transaction: Transaction;
   stored: StoredTransaction;
+  follows: boolean;
   onMark: (mark: MarkChoice) => void;
 }
 
-function Details({ transaction, stored, onMark }: DetailsProps) {
+function Details({ transaction, stored, follows, onMark }: DetailsProps) {
   const categories = categoriesShownOf(transaction);
   const unless = (problem: AttentionProblem, value: ReactNode) =>
     stored.problems.includes(problem) ? <span className={classes.missing}>{problem}</span> : value;
@@ -74,9 +86,10 @@ function Details({ transaction, stored, onMark }: DetailsProps) {
           size="small"
           value={transaction.mark ?? NO_MARK}
           onChange={onMark}
-          disabled={!!transaction.split}
+          disabled={!!transaction.split || follows}
         />
         {transaction.split && <span className={classes.hint}>{SPLIT_HAS_NO_MARK}</span>}
+        {follows && <span className={classes.hint}>{FOLLOWS_THE_OTHER_SIDE}</span>}
       </Detail>
     </dl>
   );
@@ -101,6 +114,7 @@ function OutcomeMessage({ outcome: { text, separatedId } }: { outcome: Outcome }
 
 export default function TransactionDetail({ transactionId }: { transactionId: string }) {
   const [outcome, setOutcome] = useState<Outcome>();
+  const [markAsked, setMarkAsked] = useState<{ choice: MarkChoice; mirrorId: string }>();
   const { activeFromDate, setActiveDate } = usePlenifyState();
   const transaction = plenifyService.getTransaction(transactionId);
   const stored = storedTransactionOf(plenifyService, transactionId);
@@ -118,11 +132,24 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
     if (activeFromDate) setActiveDate(activeFromDate);
   };
 
-  const markTransaction = (choice: MarkChoice) => {
-    if (choice === (transaction.mark ?? NO_MARK)) return;
-    editTransactionByUser(plenifyService, { id: transactionId, mark: choice });
+  const saveMark = (choice: MarkChoice, deletingMirror = false) => {
+    const save = () => editTransactionByUser(plenifyService, { id: transactionId, mark: choice });
+    if (deletingMirror) withMirrorDeleted(plenifyService, transactionId, save);
+    else save();
+    setMarkAsked(undefined);
     changed({ text: choice ? `Marked ${MARK_TEXT[choice]}.` : "Mark removed." });
   };
+
+  const markTransaction = (choice: MarkChoice) => {
+    if (choice === (transaction.mark ?? NO_MARK)) return;
+    const mirrorId = mirrorLostBy(plenifyService, { id: transactionId, mark: choice });
+    if (mirrorId) setMarkAsked({ choice, mirrorId });
+    else saveMark(choice);
+  };
+
+  const follows = !!followedTransactionOf(plenifyService, transactionId);
+  const hasAnotherSide =
+    transaction.mark === TransactionMark.TRANSFER || !!otherSideOf(plenifyService, transactionId);
 
   const saveSplit = (split: SplitPart[]) => {
     editTransactionByUser(plenifyService, { id: transactionId, split });
@@ -138,11 +165,17 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
           {descriptionText(transaction.description)}
         </h1>
         <Button component={Link} href={`/admin/add/${transactionId}`} variant="outlined">
-          Edit transaction
+          {follows ? "Delete transaction" : "Edit transaction"}
         </Button>
       </header>
-      <Details transaction={transaction} stored={stored} onMark={markTransaction} />
+      <Details transaction={transaction} stored={stored} follows={follows} onMark={markTransaction} />
       <MatchMarks transaction={transaction} />
+      {hasAnotherSide && (
+        <section className={classes.section} aria-labelledby="other-side">
+          <h2 id="other-side">Other side</h2>
+          <OtherSide transactionId={transactionId} onChanged={(text) => changed({ text })} />
+        </section>
+      )}
       <Split transaction={transaction} onSave={saveSplit} />
       {outcome && <OutcomeMessage outcome={outcome} />}
       <SourceRecords
@@ -155,6 +188,14 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
         <summary>Stored record</summary>
         <StoredRecord transaction={stored} />
       </details>
+      {markAsked && (
+        <MirrorDialog
+          mirrorId={markAsked.mirrorId}
+          onKeep={() => saveMark(markAsked.choice)}
+          onDelete={() => saveMark(markAsked.choice, true)}
+          onCancel={() => setMarkAsked(undefined)}
+        />
+      )}
     </article>
   );
 }

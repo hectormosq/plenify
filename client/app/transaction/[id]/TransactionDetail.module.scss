@@ -50,6 +50,12 @@
   }
 }
 
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
 .choice dd {
   max-width: 24rem;
 }

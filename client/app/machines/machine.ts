@@ -4,6 +4,7 @@ import {
   ControllerEvent,
   isActiveDateEvent,
   SelectTransactionEvent,
+  DeleteTransactionEvent,
   AddTransactionEvent,
   UpdateTransactionEvent,
   WithActiveDateRange,
@@ -26,6 +27,7 @@ import { addManualTransaction } from "../services/sourceRecords";
 import { tidyStoredData } from "../services/tidyStoredData";
 import { writingData } from "../services/dataWriters";
 import { editTransactionByUser } from "../services/userEdits";
+import { withMirrorDeleted } from "../services/linkedTransactions";
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Sync failed");
 
@@ -85,11 +87,13 @@ export const machine = setup({
     ),
     updateTransaction: fromPromise(
       async ({
-        input: { changes },
+        input: { changes, deletingMirror },
       }: {
-        input: { changes: TransactionChanges };
+        input: { changes: TransactionChanges; deletingMirror?: boolean };
       }) => {
-        return editTransactionByUser(plenifyService, changes);
+        const save = () => editTransactionByUser(plenifyService, changes);
+        if (deletingMirror) return withMirrorDeleted(plenifyService, changes.id, save);
+        return save();
       }
     ),
     syncBanks: fromPromise(async () => syncBanks(plenifyService)),
@@ -98,11 +102,13 @@ export const machine = setup({
     ),
     deleteTransaction: fromPromise(
       async ({
-        input: { transactionId },
+        input: { transactionId, withMirror },
       }: {
-        input: { transactionId: string };
+        input: { transactionId: string; withMirror?: boolean };
       }) => {
-        return plenifyService.deleteTransaction(transactionId);
+        const remove = () => plenifyService.deleteTransaction(transactionId);
+        if (withMirror) return withMirrorDeleted(plenifyService, transactionId, remove);
+        return remove();
       }
     ),
   },
@@ -368,9 +374,10 @@ export const machine = setup({
                   invoke: {
                     src: "updateTransaction",
                     input: ({ event }) => {
-                      const { changes } = event as UpdateTransactionEvent;
+                      const { changes, deletingMirror } = event as UpdateTransactionEvent;
                       return {
                         changes,
+                        deletingMirror,
                       };
                     },
                     onDone: {
@@ -423,9 +430,10 @@ export const machine = setup({
                   invoke: {
                     src: "deleteTransaction",
                     input: ({ event }) => {
-                      const { transactionId } = event as SelectTransactionEvent;
+                      const { transactionId, withMirror } = event as Extract<DeleteTransactionEvent, { type: "CONFIRM_DELETE" }>;
                       return {
                         transactionId,
+                        withMirror,
                       };
                     },
                     onDone: {

@@ -13,6 +13,7 @@ import {
   mirrorOf,
   otherSideCandidates,
   otherSideOf,
+  transfersWithoutAnotherSide,
   unlinkTransfer,
   withMirrorDeleted,
 } from "./linkedTransactions";
@@ -173,7 +174,7 @@ describe("linking the two sides of a Transfer", () => {
   it.each<[string, Partial<Transaction>]>([
     ["of the same type", { transactionType: TransactionType.EXPENSE }],
     ["of another amount", { amount: 299.99 }],
-    ["of another currency", { currency: "USD" }],
+    ["of another currency", { currency: "USD" as Transaction["currency"] }],
     ["of the same Account", { accountId: "main" }],
     ["without an Account", { accountId: undefined }],
     ["of Sample data", { sample: true }],
@@ -637,5 +638,25 @@ describe("the History of an origin", () => {
     const restorable = historyOf(service, origin).flatMap((entry) => entry.fields.filter((field) => field.restorable));
 
     expect(restorable.map((field) => field.from)).not.toContain(TransactionMark.EXCLUDED);
+  });
+});
+
+describe("Transfers without another side", () => {
+  const listed = (service: PlenifyService) => transfersWithoutAnotherSide(service).map(({ id }) => id);
+
+  it("lists exactly the Transfers with no link, newest first, and drops one once linked", () => {
+    const { service, out, into } = withTwoImportedAccounts();
+    add(service, { amount: 7 });
+    add(service, { amount: 8, mark: TransactionMark.EXCLUDED });
+    expect(listed(service)).toEqual([]);
+
+    editTransactionByUser(service, { id: out, mark: TransactionMark.TRANSFER });
+    editTransactionByUser(service, { id: into, mark: TransactionMark.TRANSFER });
+    expect(listed(service)).toEqual([into, out]);
+    expect(totalsOfMarch(service)).toEqual({ income: 0, expense: 7 });
+
+    linkTransfer(service, out, into);
+
+    expect(listed(service)).toEqual([]);
   });
 });

@@ -148,6 +148,14 @@ _Avoid_: Match (that is two records of the same movement), relation
 A movement of money between two of the user's own Accounts, left out of the totals like an Excluded transaction. Money sent to or received from other people is never a Transfer, even when it moves by bank transfer: it is an Expense, Income or Reimbursement. Each side is its own Transaction in its own Account; when the other Account is kept by hand (Cash, an untracked broker), the other side is created along with it, so cash withdrawals and money sent to investments stay traceable instead of counting as spending.
 _Avoid_: Internal payment, traspaso, transferencia (for money sent to or from people)
 
+**Account kept by hand**:
+An Account that no bank or file Source feeds, such as Cash, so its Transactions are only there when someone puts them.
+_Avoid_: Manual account
+
+**Mirror**:
+The other side of a Transfer that the app creates in an Account kept by hand. It follows the date and amount of the side it was created from and can't be edited on its own, until a bank or file record matches it. Deleting it is the user's choice; the screens call it the other side.
+_Avoid_: Copy, duplicate
+
 **Loan**:
 Money lent to or borrowed from a person and expected to come back; both the money going out and the repayments are Excluded transactions. Money that is not expected back is an expense, not a Loan.
 _Avoid_: Debt (for money lent), gift

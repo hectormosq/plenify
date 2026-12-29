@@ -336,3 +336,16 @@ export function linkTransfer(service: PlenifyService, transactionId: string, oth
   );
   return true;
 }
+
+export function transfersWithoutAnotherSide(service: PlenifyService): Transaction[] {
+  const linked = new Set(
+    linksOf(service)
+      .filter((link) => joinsTwoTransactions(service, link))
+      .flatMap(({ from, to }) => [from, to])
+  );
+  const newestFirst = (a: Transaction, b: Transaction) => (b.date.getTime() || 0) - (a.date.getTime() || 0);
+  return service
+    .getTransactionByProps({} as Transaction)
+    .ALL.filter(({ id, mark }) => mark === TransactionMark.TRANSFER && !linked.has(id!))
+    .sort(newestFirst);
+}

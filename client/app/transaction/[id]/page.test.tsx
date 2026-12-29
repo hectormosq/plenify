@@ -2,7 +2,7 @@
  * @jest-environment-options {"customExportConditions": ["node", "require"]}
  */
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
 import { changesOf, joinRecord, matchEarlierBankRecords, matchNewRecord } from "@app/services/matcher";
@@ -438,5 +438,133 @@ describe("splitting on the page of a Transaction", () => {
     openTransaction("coffee");
 
     expect(inSplit("Split")).toBeDisabled();
+  });
+});
+
+describe("the other side on the page of a Transaction", () => {
+  const withdrawal = { ...coffee, description: "Invented withdrawal", amount: 50, mark: "TRANSFER" };
+
+  const stored = (id: string) => plenifyService.getTransaction(id);
+  const transactionIds = () => plenifyService.store.getRowIds(Tables.transactions);
+  const otherSide = () => within(screen.getByRole("region", { name: "Other side" }));
+  const choose = (label: string, option: RegExp | string) => {
+    fireEvent.mouseDown(otherSide().getByRole("combobox", { name: label }));
+    fireEvent.click(screen.getByRole("option", { name: option }));
+  };
+  const createInCash = () => {
+    choose("Account kept by hand", "Cash");
+    fireEvent.click(otherSide().getByRole("button", { name: "Create other side" }));
+  };
+  const mirrorId = () => transactionIds().find((id) => id !== "withdrawal")!;
+
+  beforeEach(() => {
+    plenifyService.store.delTables();
+    plenifyService.store.delValues();
+    plenifyService.defaultCategoryId = "c_default";
+    plenifyService.store.setTable(Tables.accounts, {
+      main: { name: "Main account", kind: "Current", currency: "EUR" },
+      cash: { name: "Cash", kind: "Cash", currency: "EUR" },
+      card: { name: "Card", kind: "Card", currency: "EUR" },
+    });
+    plenifyService.store.setTable(Tables.sources, {
+      main: { sourceKind: "bank", account: "main" },
+      card: { sourceKind: "file", account: "card" },
+    });
+    plenifyService.store.setTable(Tables.transactions, { withdrawal });
+  });
+
+  it("is offered only for a Transfer", () => {
+    plenifyService.store.delCell(Tables.transactions, "withdrawal", "mark");
+    openTransaction("withdrawal");
+
+    expect(screen.queryByRole("region", { name: "Other side" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+
+    expect(screen.getByRole("region", { name: "Other side" })).toBeInTheDocument();
+  });
+
+  it("is created in an Account kept by hand and opens from here", () => {
+    openTransaction("withdrawal");
+    fireEvent.mouseDown(otherSide().getByRole("combobox", { name: "Account kept by hand" }));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Cash"]);
+    fireEvent.click(screen.getByRole("option", { name: "Cash" }));
+    fireEvent.click(otherSide().getByRole("button", { name: "Create other side" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Other side created in Cash.");
+    expect(otherSide().getByRole("link", { name: "Invented withdrawal" })).toHaveAttribute(
+      "href",
+      `/transaction/${mirrorId()}`
+    );
+    expect(otherSide().getByText(/Plenify created it/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "History" })).toHaveTextContent("Created the other side");
+  });
+
+  it("is linked from the Transactions that can be it", () => {
+    plenifyService.store.setRow(Tables.transactions, "payment", {
+      ...coffee,
+      accountId: "card",
+      description: "Payment received",
+      amount: 50,
+      transactionType: "INCOME",
+    });
+    openTransaction("withdrawal");
+
+    choose("Transaction on the other side", /Card · Payment received/);
+    fireEvent.click(otherSide().getByRole("button", { name: "Link" }));
+
+    expect(stored("payment")?.mark).toBe("TRANSFER");
+    expect(otherSide().getByRole("link", { name: "Payment received" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "History" })).toHaveTextContent("Linked to Payment received");
+
+    fireEvent.click(otherSide().getByRole("button", { name: "Unlink" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(otherSide().getByRole("button", { name: "Link" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "History" })).toHaveTextContent("Unlinked from Payment received");
+  });
+
+  it("offers no edit on the mirror's own page", () => {
+    openTransaction("withdrawal");
+    createInCash();
+    cleanup();
+
+    openTransaction(mirrorId());
+
+    for (const name of ["Counts", "Excluded", "Transfer", "Split"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    expect(screen.queryByRole("link", { name: "Edit transaction" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Delete transaction" })).toBeInTheDocument();
+    expect(otherSide().getByRole("link", { name: "Invented withdrawal" })).toHaveAttribute("href", "/transaction/withdrawal");
+  });
+
+  it.each([
+    ["Keep it", 2],
+    ["Delete it too", 1],
+  ])("asks about the mirror when unlinking, and answers %s", (answer, left) => {
+    openTransaction("withdrawal");
+    createInCash();
+
+    fireEvent.click(otherSide().getByRole("button", { name: "Unlink" }));
+    fireEvent.click(screen.getByRole("button", { name: answer }));
+
+    expect(transactionIds()).toHaveLength(left);
+    expect(plenifyService.store.getRowIds(Tables.links)).toEqual([]);
+  });
+
+  it.each([
+    ["Keep it", 2],
+    ["Delete it too", 1],
+  ])("asks about the mirror when the mark is removed, and answers %s", (answer, left) => {
+    openTransaction("withdrawal");
+    createInCash();
+
+    fireEvent.click(screen.getByRole("button", { name: "Counts" }));
+    expect(stored("withdrawal")?.mark).toBe("TRANSFER");
+    fireEvent.click(screen.getByRole("button", { name: answer }));
+
+    expect(stored("withdrawal")?.mark).toBeUndefined();
+    expect(transactionIds()).toHaveLength(left);
   });
 });
