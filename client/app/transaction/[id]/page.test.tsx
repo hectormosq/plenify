@@ -377,3 +377,66 @@ describe("the mark on the page of a Transaction", () => {
     expect(option("Counts")).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+describe("splitting on the page of a Transaction", () => {
+  const typePartAmount = (part: number, amount: string) =>
+    fireEvent.change(within(screen.getByRole("group", { name: `Part ${part}` })).getByRole("textbox"), {
+      target: { value: amount },
+    });
+  const splitSection = () => screen.getByRole("region", { name: "Split" });
+  const inSplit = (name: string) => within(splitSection()).getByRole("button", { name });
+  const history = () => within(screen.getByRole("region", { name: "History" })).queryAllByRole("listitem");
+
+  beforeEach(() => {
+    mockStoreReady = true;
+    plenifyService.store.delTables();
+    plenifyService.store.delValues();
+    plenifyService.defaultCategoryId = "c_default";
+    plenifyService.store.setTable(Tables.accounts, {
+      main: { name: "Main account", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
+    });
+    plenifyService.store.setTable(Tables.categories, { c_default: { name: "Uncategorized", color: "#999999" } });
+    plenifyService.store.setTable(Tables.transactions, { coffee });
+    plenifyService.store.setTable(Tables.transactionCategories, {
+      "coffee-food": { transaction: "coffee", category: "food" },
+    });
+  });
+
+  it("splits, edits the parts and undoes the Split, each with its Change", () => {
+    openTransaction("coffee");
+
+    fireEvent.click(inSplit("Split"));
+    typePartAmount(1, "1.50");
+    expect(inSplit("Save split")).toBeDisabled();
+    typePartAmount(2, "1.00");
+    fireEvent.click(within(screen.getByRole("group", { name: "Part 2" })).getByRole("checkbox", { name: "Excluded" }));
+    fireEvent.click(inSplit("Save split"));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Split into 2 parts.");
+    expect(splitSection()).toHaveTextContent(/1[.,]50\D*of\D*2[.,]50\D*counts/);
+    expect(detail("Categories")).not.toHaveTextContent("Food");
+    expect(history()).toHaveLength(1);
+    for (const button of within(screen.getByRole("group", { name: "In totals" })).getAllByRole("button")) {
+      expect(button).toBeDisabled();
+    }
+
+    fireEvent.click(inSplit("Edit split"));
+    typePartAmount(1, "2.00");
+    typePartAmount(2, "0.50");
+    fireEvent.click(inSplit("Save split"));
+    expect(history()).toHaveLength(2);
+
+    fireEvent.click(inSplit("Undo split"));
+    expect(screen.getByRole("status")).toHaveTextContent("Split undone.");
+    expect(detail("Categories")).toHaveTextContent("Food");
+    expect(history()).toHaveLength(3);
+  });
+
+  it("offers no Split on a marked Transaction", () => {
+    plenifyService.store.setCell(Tables.transactions, "coffee", "mark", "TRANSFER");
+
+    openTransaction("coffee");
+
+    expect(inSplit("Split")).toBeDisabled();
+  });
+});

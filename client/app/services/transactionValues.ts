@@ -1,6 +1,8 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { isoDate } from "./sourceRecords";
+import { partsOf } from "./parts";
+import { SplitPart } from "../models/transaction";
 
 export const TRANSACTION_FIELDS = [
   "amount",
@@ -12,6 +14,7 @@ export const TRANSACTION_FIELDS = [
   "accountId",
   "transactionType",
   "mark",
+  "split",
 ] as const;
 
 export type TransactionField = (typeof TRANSACTION_FIELDS)[number];
@@ -24,15 +27,27 @@ export function categoriesOf(service: PlenifyService, transactionId: string) {
     .map((row) => String(row.category));
 }
 
+export const splitValueOf = (parts: SplitPart[]) => (parts.length ? parts : "");
+
 export function transactionValuesOf(service: PlenifyService, transactionId: string): TransactionValues {
   const row = service.store.getRow(Tables.transactions, transactionId);
-  return Object.fromEntries(
-    TRANSACTION_FIELDS.map((field) => [field, field === "tags" ? categoriesOf(service, transactionId) : row[field] ?? ""])
-  );
+  const storedElsewhere: TransactionValues = {
+    tags: categoriesOf(service, transactionId),
+    split: splitValueOf(partsOf(service, transactionId)),
+  };
+  return Object.fromEntries(TRANSACTION_FIELDS.map((field) => [field, storedElsewhere[field] ?? row[field] ?? ""]));
 }
+
+const comparablePart = ({ id, amount, categories, excluded }: SplitPart) => [
+  id,
+  amount,
+  [...categories].sort(),
+  excluded,
+];
 
 const comparable = (field: TransactionField, value: unknown) => {
   if (field === "date" && typeof value === "number") return isoDate(new Date(value));
+  if (field === "split") return Array.isArray(value) ? JSON.stringify(value.map(comparablePart)) : value;
   return Array.isArray(value) ? [...value].sort().join("|") : value;
 };
 

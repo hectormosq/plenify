@@ -219,7 +219,7 @@ describe("Matching and the mark", () => {
     expect(markOf(service, separated)).toBeUndefined();
   });
 
-  it("keeps the mark of the chosen Transaction and gives the joined one its own back on undo", () => {
+  it("keeps the mark of the chosen Transaction when others are joined to it", () => {
     const service = makeService();
     const typed = add(service, { mark: TransactionMark.TRANSFER });
     const fromBank = add(service, { description: "CARD PAYMENT COFFEE CORNER", mark: TransactionMark.EXCLUDED });

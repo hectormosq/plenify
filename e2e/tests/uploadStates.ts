@@ -1,5 +1,5 @@
 import { expect, Page } from "@playwright/test";
-import { openCategoryOptions } from "./transactionStates.js";
+import { excludePart, fillPart, openCategoryOptions } from "./transactionStates.js";
 
 interface State {
   name: string;
@@ -191,6 +191,17 @@ export const UPLOAD_REVIEW_STATES: State[] = [
       const excluded = page.getByRole("button", { name: "Excluded" });
       await excluded.click();
       await expect(excluded).toHaveAttribute("aria-pressed", "true");
+    },
+  },
+  {
+    name: "review of a split row",
+    open: async (page) => {
+      await openReview(page);
+      await page.getByRole("button", { name: "Split", exact: true }).click();
+      await fillPart(page, 1, "1000");
+      await fillPart(page, 2, "400");
+      await excludePart(page, 2);
+      await expect(page.getByRole("button", { name: "Save & Next" })).toBeDisabled();
     },
   },
   {

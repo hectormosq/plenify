@@ -5,7 +5,7 @@ import Amount from "@app/components/amount/Amount";
 import { formatDate, plural } from "@app/components/accounts/wording";
 import { transactionHref } from "@app/components/transactions/transactionRoutes";
 import { SourceRecordKind, sourceRecordKindOf } from "@app/models/sources";
-import { descriptionText, isTransactionMark, isTransactionType, NO_MARK } from "@app/models/transaction";
+import { descriptionText, isTransactionMark, isTransactionType, NO_MARK, SplitPart } from "@app/models/transaction";
 import { MARK_FIELD_NAME, MARK_TEXT } from "@app/components/transactions/markText";
 import { plenifyService } from "@app/services";
 import { withAbsorbed } from "@app/services/changeHistory";
@@ -31,6 +31,7 @@ const FIELD_NAMES: Record<TransactionField, string> = {
   accountId: "Account",
   transactionType: "Type",
   mark: MARK_FIELD_NAME,
+  split: "Split",
 };
 
 const RECORD_TEXT: Record<SourceRecordKind, string> = {
@@ -55,6 +56,14 @@ const categoryNames = (ids: unknown) =>
     ? ids.map((id) => nameIn(Tables.categories, id) ?? "A Category that no longer exists").join(", ")
     : "None";
 
+const partsShown = (parts: SplitPart[], currency: string) =>
+  parts.map(({ id, amount, categories, excluded }) => (
+    <span key={id} className={classes.part}>
+      <Amount value={amount} currency={currency} /> {categoryNames(categories)}
+      {excluded && ", Excluded"}
+    </span>
+  ));
+
 function valueShown(field: TransactionField, value: unknown, currency: string): ReactNode {
   switch (field) {
     case "amount":
@@ -67,6 +76,8 @@ function valueShown(field: TransactionField, value: unknown, currency: string): 
       return value ? String(nameIn(Tables.accounts, value) ?? "An Account that no longer exists") : "Not in an Account";
     case "transactionType":
       return isTransactionType(value) ? TYPE_TEXT[value] : "Unknown type";
+    case "split":
+      return Array.isArray(value) ? partsShown(value as SplitPart[], currency) : "Not split";
     case "mark":
       return MARK_TEXT[isTransactionMark(value) ? value : NO_MARK];
     default:

@@ -1,6 +1,6 @@
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import { FileSignature } from "../model/fileSignature";
-import { Transaction } from "@/app/models/transaction";
+import { isCompleteSplit, Transaction } from "@/app/models/transaction";
 import classes from "./TransactionFormMapper.module.scss";
 import ReviewQueueSidebar from "./ReviewQueueSidebar";
 import TransactionRowCard from "./TransactionRowCard";
@@ -54,6 +54,7 @@ export default function TransactionFormMapper(
     rowStates,
     rowForm,
     mark,
+    split,
     currentItem,
     rowSummaries,
     alreadyUploaded,
@@ -189,6 +190,8 @@ export default function TransactionFormMapper(
           onNotesChange={(notes) => updateRowForm({ notes })}
           mark={mark}
           onMarkChange={(mark) => updateRowForm({ mark })}
+          split={split}
+          onSplitChange={(split) => updateRowForm({ split })}
         />
 
         {joinedOnItsOwn && (
@@ -222,7 +225,10 @@ export default function TransactionFormMapper(
           ) : (
             <Button
               variant="contained"
-              disabled={currentRowAlreadyUploaded}
+              disabled={
+                currentRowAlreadyUploaded ||
+                (split.length > 0 && !isCompleteSplit(split, currentItem.processedRow.amount))
+              }
               onClick={() => afterCommit(saveAndNext())}
             >
               Save & Next

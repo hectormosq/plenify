@@ -156,3 +156,110 @@ describe("the mark in manual entry", () => {
     await waitFor(() => expect(mockState.updateTransaction).toHaveBeenCalledWith(expect.objectContaining({ mark: saved })));
   });
 });
+
+const typePartAmount = (part: number, amount: string) =>
+  fireEvent.change(within(screen.getByRole("group", { name: `Part ${part}` })).getByRole("textbox"), {
+    target: { value: amount },
+  });
+
+describe("a Split in manual entry", () => {
+  const submit = () => screen.getByRole("button", { name: "Submit" });
+  const startSplit = () => fireEvent.click(screen.getByRole("button", { name: "Split" }));
+  const museum = (over: Partial<Transaction> = {}): Transaction => ({
+    id: "t1",
+    accountId: "main",
+    transactionType: TransactionType.EXPENSE,
+    date: new Date(2026, 0, 10),
+    description: "Museum",
+    amount: 100,
+    tags: ["c1"],
+    ...over,
+  });
+  const storedParts = [
+    { id: "a", amount: 60, categories: ["c1"], excluded: false },
+    { id: "b", amount: 40, categories: ["c1"], excluded: true },
+  ];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    plenifyService.store.delTables();
+    plenifyService.store.setTable(Tables.accounts, { main: account("Main account", "EUR") });
+    mockParams.id = ["t1"];
+    mockState.currentTransaction = museum();
+  });
+
+  it("disables saving until nothing is left to assign, and saves the parts", async () => {
+    render(<AdminPage />);
+    startSplit();
+
+    expect(screen.queryByText("Categories", { selector: "label[for=tags]" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Left to assign: \D*100[.,]00/);
+    typePartAmount(1, "33.33");
+    typePartAmount(2, "33.33");
+    expect(submit()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Add part" }));
+    typePartAmount(3, "33.34");
+    expect(screen.getByRole("status")).toHaveTextContent(/Left to assign: \D*0[.,]00/);
+    fireEvent.click(within(screen.getByRole("group", { name: "Part 3" })).getByRole("checkbox", { name: "Excluded" }));
+    fireEvent.click(submit());
+
+    await waitFor(() =>
+      expect(mockState.updateTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          split: [
+            expect.objectContaining({ amount: 33.33, excluded: false }),
+            expect.objectContaining({ amount: 33.33, excluded: false }),
+            expect.objectContaining({ amount: 33.34, excluded: true }),
+          ],
+        })
+      )
+    );
+  });
+
+  it("asks to adjust the parts when the amount of a split one changes", () => {
+    mockState.currentTransaction = museum({ split: storedParts });
+    render(<AdminPage />);
+
+    fireEvent.change(screen.getAllByPlaceholderText("EUR")[0], { target: { value: "120" } });
+
+    expect(submit()).toBeDisabled();
+    typePartAmount(1, "80");
+    expect(submit()).toBeEnabled();
+  });
+
+  it("undoes the Split, bringing back the Categories of the whole", async () => {
+    mockState.currentTransaction = museum({ split: storedParts });
+    render(<AdminPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo split" }));
+    fireEvent.click(submit());
+
+    await waitFor(() =>
+      expect(mockState.updateTransaction).toHaveBeenCalledWith(expect.objectContaining({ split: [], tags: ["c1"] }))
+    );
+  });
+
+  it("offers no Split on a marked Transaction, and no mark on a split one", () => {
+    mockState.currentTransaction = museum({ mark: TransactionMark.EXCLUDED });
+    const { unmount } = render(<AdminPage />);
+    expect(screen.getByRole("button", { name: "Split" })).toBeDisabled();
+    unmount();
+
+    mockState.currentTransaction = museum({ split: storedParts });
+    render(<AdminPage />);
+    for (const button of within(screen.getByRole("group", { name: "In totals" })).getAllByRole("button")) {
+      expect(button).toBeDisabled();
+    }
+  });
+
+  it("offers no edit of the amount or type of one with a file record", () => {
+    plenifyService.store.setTable(Tables.transactions, { t1: { amount: 100, transactionType: "EXPENSE" } });
+    plenifyService.store.setTable(Tables.sourceRecords, { r1: { kind: "file", transaction: "t1" } });
+
+    render(<AdminPage />);
+
+    expect(screen.getByPlaceholderText("EUR")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "income" })).toBeDisabled();
+    plenifyService.store.delTables();
+  });
+});

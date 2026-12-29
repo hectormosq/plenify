@@ -1,13 +1,14 @@
 import { UploadFileConfigFormValues } from "./UploadFile";
 import { FileSignature } from "./fileSignature";
 import { localItem, localItemOf } from "@app/services/browserStorage";
-import { isTransactionMark, MarkChoice, NO_MARK } from "@app/models/transaction";
+import { isTransactionMark, MarkChoice, NO_MARK, SplitPart } from "@app/models/transaction";
 
 export type RowState = {
   skip: boolean;
   tags: string[];
   notes: string;
   mark?: MarkChoice;
+  split?: SplitPart[];
   transactionId?: string;
   linked?: boolean;
   matchedAutomatically?: boolean;
@@ -43,6 +44,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+function isSplitPart(value: unknown): value is SplitPart {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.amount === "number" &&
+    Array.isArray(value.categories) &&
+    value.categories.every((category) => typeof category === "string") &&
+    typeof value.excluded === "boolean"
+  );
+}
+
 function isRowState(value: unknown): value is RowState {
   if (!isRecord(value)) return false;
   return (
@@ -51,6 +63,7 @@ function isRowState(value: unknown): value is RowState {
     value.tags.every((tag) => typeof tag === "string") &&
     typeof value.notes === "string" &&
     (value.mark === undefined || value.mark === NO_MARK || isTransactionMark(value.mark)) &&
+    (value.split === undefined || (Array.isArray(value.split) && value.split.every(isSplitPart))) &&
     (value.transactionId === undefined || typeof value.transactionId === "string") &&
     (value.linked === undefined || typeof value.linked === "boolean") &&
     (value.matchedAutomatically === undefined || typeof value.matchedAutomatically === "boolean")

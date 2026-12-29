@@ -8,6 +8,7 @@ export default function TransactionMarkSelector(props: {
   value: MarkChoice;
   onChange: (mark: MarkChoice) => void;
   size?: "small";
+  disabled?: boolean;
 }) {
   const handleValueChange = (mark: MarkChoice | null) => {
     if (mark !== null) props.onChange(mark);
@@ -19,6 +20,7 @@ export default function TransactionMarkSelector(props: {
       exclusive
       fullWidth
       size={props.size}
+      disabled={props.disabled}
       onChange={(_, mark) => handleValueChange(mark)}
     >
       {CHOICES.map((choice) => (

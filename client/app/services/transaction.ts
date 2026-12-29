@@ -5,7 +5,14 @@ import {
   TransactionByType,
   TransactionType,
   UtilsType,
+  centsOf,
 } from "../models/transaction";
+
+function addOrJoinPart(listed: Transaction[], transaction: Transaction) {
+  const index = listed.findIndex((each) => each.id !== undefined && each.id === transaction.id);
+  if (index === -1) listed.push(transaction);
+  else listed[index] = { ...listed[index], amount: centsOf([listed[index].amount, transaction.amount]) / 100 };
+}
 
 export class TransactionService {
   static createHashList(
@@ -55,8 +62,8 @@ export class TransactionService {
     transactionsByType: TransactionByType,
     transaction: Transaction
   ): TransactionByType {
-    transactionsByType[transaction.transactionType].push(transaction);
-    transactionsByType[UtilsType.ALL].push(transaction);
+    addOrJoinPart(transactionsByType[transaction.transactionType], transaction);
+    addOrJoinPart(transactionsByType[UtilsType.ALL], transaction);
     return transactionsByType;
   }
 

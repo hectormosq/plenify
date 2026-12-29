@@ -3,7 +3,8 @@ import type { RestoreOptions } from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { AccountTarget, createAccount } from "./accounts";
-import { descriptionMatches, isTransactionMark, TransactionMark } from "../models/transaction";
+import { descriptionMatches, isTransactionMark, SplitPart, TransactionMark } from "../models/transaction";
+import { partsByTransaction } from "./parts";
 import { recordLegacyTransactions } from "./sourceRecords";
 import { changeDurably } from "./durableChange";
 import { writingData } from "./dataWriters";
@@ -69,6 +70,7 @@ export interface LegacyAccountTransaction {
   currency: string;
   transactionType: string;
   mark?: TransactionMark;
+  split?: SplitPart[];
 }
 
 export interface LegacyAccountTransactionFilter {
@@ -99,6 +101,7 @@ export function listLegacyAccountTransactions(
   limit: number,
   filter: LegacyAccountTransactionFilter = {}
 ): LegacyAccountTransaction[] {
+  const parts = partsByTransaction(service);
   return legacyAccountTransactionsMatching(service, value, filter)
     .map(([id, row]) => {
       const date = validDate(row.date);
@@ -110,6 +113,7 @@ export function listLegacyAccountTransactions(
         currency: String(row.currency || DEFAULT_CURRENCY),
         transactionType: String(row.transactionType ?? ""),
         ...(isTransactionMark(row.mark) ? { mark: row.mark } : {}),
+        ...(parts[id] ? { split: parts[id] } : {}),
       };
     })
     .sort((a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity))

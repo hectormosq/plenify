@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import {
   Box,
+  Button,
   Card,
   CardContent,
   Chip,
@@ -12,7 +13,9 @@ import CategorySelector from "@/app/components/categories/CategorySelector";
 import CategoryTag from "@/app/components/categories/CategoryTag";
 import { plenifyService } from "@/app/services";
 import { accountName } from "@/app/services/accounts";
-import { MarkChoice, NO_MARK, signedAmount, Transaction, TransactionType } from "@/app/models/transaction";
+import { canBeSplit, MarkChoice, NO_MARK, signedAmount, SplitPart, Transaction, TransactionType } from "@/app/models/transaction";
+import SplitEditor, { newSplit } from "@/app/components/transactions/SplitEditor";
+import { MARK_FIELD_NAME, MARKED_HAS_NO_SPLIT, SPLIT_HAS_NO_MARK } from "@/app/components/transactions/markText";
 import TransactionMarkSelector from "@/app/components/buttons/TransactionMarkSelector";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 import Amount from "@/app/components/amount/Amount";
@@ -27,6 +30,8 @@ type TransactionRowCardProps = {
   onNotesChange?: (notes: string) => void;
   mark?: MarkChoice;
   onMarkChange?: (mark: MarkChoice) => void;
+  split?: SplitPart[];
+  onSplitChange?: (split: SplitPart[]) => void;
   // The row's recorded decision is "skipped"; saving it again reverses that.
   skipped?: boolean;
 };
@@ -39,8 +44,11 @@ export default function TransactionRowCard({
   onNotesChange,
   mark = NO_MARK,
   onMarkChange,
+  split = [],
+  onSplitChange,
   skipped,
 }: TransactionRowCardProps) {
+  const isSplit = split.length > 0;
   return (
     <Card
       variant="outlined"
@@ -86,10 +94,16 @@ export default function TransactionRowCard({
               Categories
             </Typography>
             {actions ? (
-              <CategorySelector
-                value={rowForm?.tags ?? []}
-                onChange={(tags) => onTagsChange?.(tags)}
-              />
+              isSplit ? (
+                <Typography variant="body2" className={classes.mutedText}>
+                  Chosen on each part
+                </Typography>
+              ) : (
+                <CategorySelector
+                  value={rowForm?.tags ?? []}
+                  onChange={(tags) => onTagsChange?.(tags)}
+                />
+              )
             ) : (
               <Box className={classes.rowCategories}>
                 {transaction.tags && transaction.tags.length > 0 ? (
@@ -161,9 +175,54 @@ export default function TransactionRowCard({
         </Grid>
 
         {actions && (
-          <div className={classes.rowMark}>
-            <TransactionMarkSelector size="small" value={mark} onChange={(choice) => onMarkChange?.(choice)} />
-          </div>
+          <>
+            <div className={classes.rowSplit}>
+              {isSplit ? (
+                <>
+                  <Typography variant="caption" className={classes.columnTitle}>
+                    Split
+                  </Typography>
+                  <SplitEditor
+                    total={transaction.amount}
+                    currency={transaction.currency ?? DEFAULT_CURRENCY}
+                    parts={split}
+                    onChange={(parts) => onSplitChange?.(parts)}
+                    onUndo={() => onSplitChange?.([])}
+                  />
+                </>
+              ) : (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={!canBeSplit({ amount: transaction.amount, mark })}
+                  onClick={() => onSplitChange?.(newSplit())}
+                >
+                  Split
+                </Button>
+              )}
+              {!!mark && !isSplit && (
+                <Typography variant="body2" className={classes.mutedText}>
+                  {MARKED_HAS_NO_SPLIT}
+                </Typography>
+              )}
+            </div>
+            <div className={classes.rowMark}>
+              <Typography variant="caption" className={classes.columnTitle}>
+                {MARK_FIELD_NAME}
+              </Typography>
+              <TransactionMarkSelector
+                size="small"
+                value={mark}
+                disabled={isSplit}
+                onChange={(choice) => onMarkChange?.(choice)}
+              />
+              {isSplit && (
+                <Typography variant="body2" className={classes.mutedText}>
+                  {SPLIT_HAS_NO_MARK}
+                </Typography>
+              )}
+            </div>
+          </>
         )}
       </CardContent>
     </Card>

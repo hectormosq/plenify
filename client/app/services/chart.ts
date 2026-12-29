@@ -1,6 +1,6 @@
 import { lighten } from "@mui/material";
 import { Categories } from "../models/categories";
-import { countedTransactions, Transaction, hashByCategory, hashItem } from "../models/transaction";
+import { cents, countedTransactions, Transaction, hashByCategory, hashItem } from "../models/transaction";
 import { Series } from "../models/chart";
 import { TransactionService } from "./transaction";
 
@@ -74,7 +74,7 @@ export default class ChartService {
       });
     }
     if (index && parentCategory) {
-      if (currentTotal < parentCategory.amount) {
+      if (cents(currentTotal) < cents(parentCategory.amount)) {
         const rest = parentCategory.amount - currentTotal;
         series.push({
           label: "Others",

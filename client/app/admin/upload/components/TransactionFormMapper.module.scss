@@ -118,6 +118,14 @@
   margin-bottom: 8px;
 }
 
+.rowSplit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .rowMark {
   max-width: 24rem;
   margin-top: 8px;

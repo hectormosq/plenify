@@ -32,6 +32,7 @@ import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import AccountPicker, { isCompleteTarget } from "@app/components/accounts/AccountPicker";
 import Loader from "@app/components/loader";
 import TransactionLink from "@app/components/transactions/TransactionLink";
+import SplitLabel from "@app/components/transactions/SplitLabel";
 import { dateRange, formatDate, plural } from "@app/components/accounts/wording";
 import classes from "./setup.module.scss";
 
@@ -141,7 +142,8 @@ function GroupPreview({ group, onDeleted }: { group: LegacyAccountGroup; onDelet
               <td className={classes.date}>{transaction.date ? formatDate(transaction.date) : "No valid date"}</td>
               <td>
                 <TransactionLink id={transaction.id} description={transaction.description} />{" "}
-                <MarkLabel mark={transaction.mark} />
+                <MarkLabel mark={transaction.mark} />{" "}
+                <SplitLabel split={transaction.split} currency={transaction.currency} />
               </td>
               <td className={transaction.transactionType === "INCOME" ? classes.income : classes.expense}>
                 <Amount

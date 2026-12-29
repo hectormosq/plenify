@@ -1,3 +1,6 @@
+/**
+ * @jest-environment-options {"customExportConditions": ["node", "require"]}
+ */
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import TransactionRowCard from "./TransactionRowCard";

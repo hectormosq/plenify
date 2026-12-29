@@ -1,7 +1,8 @@
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { isTransactionType, isValidDate } from "../models/transaction";
+import { isTransactionType, isValidDate, SplitPart } from "../models/transaction";
+import { partsByTransaction } from "./parts";
 
 export type AttentionProblem = "No valid date" | "No valid amount" | "No description" | "Unknown type";
 
@@ -31,6 +32,7 @@ export interface StoredTransaction {
   problems: AttentionProblem[];
   accountName: string;
   categories: string[];
+  parts: SplitPart[];
   sourceRecords: StoredSourceRecord[];
 }
 
@@ -61,6 +63,7 @@ export function storedTransactionsWhere(
   const store = service.store;
   const categoryLinks = Object.values(store.getTable(Tables.transactionCategories));
   const sourceRecords = Object.entries(store.getTable(Tables.sourceRecords));
+  const parts = partsByTransaction(service);
 
   return Object.entries(store.getTable(Tables.transactions))
     .map(([id, cells]) => ({ id, cells, problems: attentionProblemsOf(cells) }))
@@ -73,6 +76,7 @@ export function storedTransactionsWhere(
       categories: categoryLinks
         .filter((link) => link.transaction === id)
         .map((link) => String(store.getCell(Tables.categories, String(link.category), "name") ?? link.category)),
+      parts: parts[id] ?? [],
       sourceRecords: sourceRecords
         .filter(([, record]) => record.transaction === id)
         .map(([recordId, record]) => ({ id: recordId, cells: record })),

@@ -7,7 +7,8 @@ import { canUndoMatch, undoMatchOfRecord } from "./matcher";
 import { differentMovementsDecisionOf, revertDifferentMovements } from "./matchesToReview";
 import { isFiniteNumber, isStoredDate } from "./storedTransactions";
 import { fieldsChangedBetween, TransactionField, transactionValuesOf } from "./transactionValues";
-import { editTransactionByUser } from "./userEdits";
+import { editTransactionByUser, isFixedByARecord } from "./userEdits";
+import { partsOf } from "./parts";
 
 export interface FieldChange {
   field: TransactionField;
@@ -73,8 +74,17 @@ function canHold(service: PlenifyService, field: TransactionField, value: unknow
     case "mark":
       return value === NO_MARK || isTransactionMark(value);
     case "currency":
+    case "split":
       return false;
   }
+}
+
+const FIELDS_A_SPLIT_DECIDES: TransactionField[] = ["amount", "tags", "mark"];
+
+function canRestore(service: PlenifyService, transactionId: string, field: TransactionField, value: unknown) {
+  if (partsOf(service, transactionId).length && FIELDS_A_SPLIT_DECIDES.includes(field)) return false;
+  if (isFixedByARecord(service, transactionId, [field])) return false;
+  return canHold(service, field, value);
 }
 
 export function historyOf(service: PlenifyService, transactionId: string): HistoryEntry[] {
@@ -95,7 +105,7 @@ export function historyOf(service: PlenifyService, transactionId: string): Histo
           to: change.after[field],
           restorable:
             isOwnEdit &&
-            canHold(service, field, change.before[field]) &&
+            canRestore(service, transactionId, field, change.before[field]) &&
             fieldsChangedBetween({ [field]: change.before[field] }, current).length > 0,
         })),
         currency: { from: currency, to: currencyAfter },

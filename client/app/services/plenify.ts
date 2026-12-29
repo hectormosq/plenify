@@ -12,6 +12,7 @@ import {
 import type { IndexedDbPersister } from "tinybase/persisters/persister-indexed-db";
 import { v4 } from "uuid";
 import {
+  SplitPart,
   Transaction,
   TransactionByType,
   TransactionChanges,
@@ -27,6 +28,7 @@ import { Categories } from "../models/categories";
 import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 import { createStorePersister } from "./browserStorage";
 import { asOneAction, removeChangesOf, withAbsorbed } from "./changeHistory";
+import { assertSplitFits, categoriesOrDefault, partsByTransaction, partsOf } from "./parts";
 import { dismissRecord } from "./dismissedRecords";
 import dayjs from "dayjs";
 import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
@@ -35,6 +37,7 @@ export enum Tables {
   transactions = "transactions",
   categories = "categories",
   transactionCategories = "transactionCategories",
+  parts = "parts",
   accounts = "accounts",
   sources = "sources",
   sourceRecords = "sourceRecords",
@@ -78,6 +81,13 @@ export const tablesSchema = {
   [Tables.transactionCategories]: {
     transaction: { type: "string" },
     category: { type: "string" },
+  },
+  [Tables.parts]: {
+    transaction: { type: "string" },
+    position: { type: "number" },
+    amount: { type: "number" },
+    categories: { type: "string" },
+    excluded: { type: "boolean", default: false },
   },
   [Tables.accounts]: {
     name: { type: "string" },
@@ -249,12 +259,16 @@ export default class PlenifyService {
   }
 
   updateTransaction(changes: TransactionChanges) {
-    const { id, accountId, date, description, notes, amount, transactionType, tags, mark } = changes;
+    const { id, accountId, date, description, notes, amount, transactionType, tags, mark, split } = changes;
     const store = this.persister.getStore();
     if (!store.hasRow(Tables.transactions, id)) {
       throw new Error(`Transaction ${id} doesn't exist`);
     }
     const currency = changes.currency ?? this.accountCurrency(accountId);
+    if (split !== undefined || amount !== undefined || mark) {
+      const stored = store.getRow(Tables.transactions, id);
+      assertSplitFits(split ?? partsOf(this, id), amount ?? Number(stored.amount), mark ?? String(stored.mark ?? ""));
+    }
 
     store.transaction(() => {
       store.setPartialRow(Tables.transactions, id, {
@@ -273,6 +287,7 @@ export default class PlenifyService {
         this.deleteTransactionCategories(id);
         this.addTransactionCategories(id, tags);
       }
+      if (split) this.setParts(id, split);
       this.updateLastUpdated();
     });
 
@@ -288,6 +303,26 @@ export default class PlenifyService {
     const categories = tags?.length ? tags : [this.defaultCategoryId!];
     for (const category of categories) {
       this.persister.getStore().setRow(Tables.transactionCategories, v4(), { transaction: transactionId, category });
+    }
+  }
+
+  private setParts(transactionId: string, parts: SplitPart[]) {
+    this.deleteParts(new Set([transactionId]));
+    if (parts.some((part) => !part.categories.length)) this.storeDefaultCategory();
+    parts.forEach(({ id, amount, categories, excluded }, position) => {
+      this.store.setRow(Tables.parts, id, {
+        transaction: transactionId,
+        position,
+        amount,
+        categories: JSON.stringify(categoriesOrDefault(this, categories)),
+        excluded,
+      });
+    });
+  }
+
+  private deleteParts(transactionIds: ReadonlySet<string>) {
+    for (const [partId, part] of Object.entries(this.store.getTable(Tables.parts))) {
+      if (transactionIds.has(String(part.transaction))) this.store.delRow(Tables.parts, partId);
     }
   }
 
@@ -307,6 +342,7 @@ export default class PlenifyService {
       const deletedIds = withAbsorbed(this, [transactionId]);
       store.delRow(Tables.transactions, transactionId);
       this.deleteTransactionCategories(transactionId);
+      this.deleteParts(deletedIds);
       removeChangesOf(this, deletedIds);
       asOneAction(this, () => {
         for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
@@ -360,8 +396,10 @@ export default class PlenifyService {
       transactionType,
       tags,
       mark,
+      split,
       createdTs = new Date().getTime()
     } = transaction;
+    if (split?.length) assertSplitFits(split, amount, mark);
 
     this.persister.getStore().transaction(() => {
       this.store.setRow(Tables.transactions, transactionId, {
@@ -377,6 +415,7 @@ export default class PlenifyService {
         ...(mark ? { mark } : {}),
       });
       this.addTransactionCategories(transactionId, tags);
+      if (split) this.setParts(transactionId, split);
       this.updateLastUpdated();
     });
 
@@ -396,7 +435,8 @@ export default class PlenifyService {
     const currentTransaction = this._buildTransactionFromRow(
       id,
       transaction,
-      transactionCategoriesGrouped
+      transactionCategoriesGrouped,
+      partsByTransaction(this)
     );
 
     return currentTransaction;
@@ -439,12 +479,14 @@ export default class PlenifyService {
       [UtilsType.ALL]: [] as Transaction[],
     };
     const transactionCategoriesGrouped = this._getTransactionCategories();
+    const parts = partsByTransaction(this);
 
     Object.entries(transactions).forEach(([id, transaction]) => {
       const currentTransaction = this._buildTransactionFromRow(
         id,
         transaction,
-        transactionCategoriesGrouped
+        transactionCategoriesGrouped,
+        parts
       );
 
       if (isTransactionType(currentTransaction.transactionType)) {
@@ -614,7 +656,8 @@ export default class PlenifyService {
   private _buildTransactionFromRow(
     id: string,
     transaction: Row,
-    transactionCategoriesGrouped: Record<string, string[]>
+    transactionCategoriesGrouped: Record<string, string[]>,
+    parts: Record<string, SplitPart[]>
   ) {
     return {
       id,
@@ -628,6 +671,7 @@ export default class PlenifyService {
       transactionType: String(transaction.transactionType ?? "") as TransactionType,
       ...(isTransactionMark(transaction.mark) ? { mark: transaction.mark } : {}),
       ...matchMarksOf(transaction),
+      ...(parts[id] ? { split: parts[id] } : {}),
     };
   }
 

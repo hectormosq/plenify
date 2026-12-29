@@ -4,6 +4,7 @@ import { TransactionService } from "@/app/services/transaction";
 import Amount from "@/app/components/amount/Amount";
 import MatchMarks from "./MatchMarks";
 import TransactionLink from "./TransactionLink";
+import SplitLabel from "./SplitLabel";
 
 export default function CompactTransactionList(props: {
   transactionList: Transaction[];
@@ -16,6 +17,7 @@ export default function CompactTransactionList(props: {
           <div key={transaction.id} className={classes.row}>
             <div className={classes.description}>
               <TransactionLink id={transaction.id!} description={transaction.description} />
+              <SplitLabel split={transaction.split} currency={transaction.currency} />
               <MatchMarks transaction={transaction} />
             </div>
             <div className={classes.amount}>

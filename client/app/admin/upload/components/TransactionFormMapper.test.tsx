@@ -1,3 +1,6 @@
+/**
+ * @jest-environment-options {"customExportConditions": ["node", "require"]}
+ */
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import TransactionFormMapper from "./TransactionFormMapper";
@@ -66,6 +69,10 @@ const mockMatcher = jest.mocked(matcher);
 jest.mock("@/app/services/matchesToReview", () => ({
   markPossibleMatch: jest.fn(),
   clearPossibleMatch: jest.fn(),
+}));
+
+jest.mock("@/app/services/parts", () => ({
+  partsByTransaction: () => ({}),
 }));
 
 jest.mock("@/app/services/coverage", () => ({
@@ -859,5 +866,120 @@ describe("the mark while reviewing an upload", () => {
       mockService,
       expect.objectContaining({ id: "existing-1", mark: undefined })
     );
+  });
+});
+
+describe("a Split while reviewing an upload", () => {
+  const typePartAmount = (part: number, amount: string) =>
+    fireEvent.change(within(screen.getByRole("group", { name: `Part ${part}` })).getByRole("textbox"), {
+      target: { value: amount },
+    });
+  const save = () => screen.getByRole("button", { name: "Save & Next" });
+  const splitOf = (first: string, second: string) => {
+    click("Split");
+    typePartAmount(1, first);
+    typePartAmount(2, second);
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    jest.clearAllMocks();
+    mockMatcher.candidatesForFileRow.mockReturnValue([]);
+    mockFileImports.rowsAlreadyUploaded.mockReturnValue(new Set());
+    mockFileImports.startImport.mockReturnValue("import-1");
+    mockFileImports.importExists.mockReturnValue(true);
+    mockService.addTransaction.mockReturnValue({ "new-1": {} });
+    mockService.getTransaction.mockReset();
+  });
+
+  it("saves the parts without asking for a Category of the whole, once nothing is left", () => {
+    renderMapper();
+    splitOf("6", "3");
+
+    screen.getByText("Chosen on each part");
+    expect(screen.getAllByRole("button", { name: "add category" })).toHaveLength(2);
+    expect(save()).toBeDisabled();
+    typePartAmount(2, "4");
+    click("Save & Next");
+
+    expect(mockService.addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tags: [],
+        split: [expect.objectContaining({ amount: 6 }), expect.objectContaining({ amount: 4 })],
+      })
+    );
+    expect(loadDraft(draftKey)?.rowStates[0]?.split).toBeUndefined();
+  });
+
+  it("shows the stored Split when a saved row is reopened after leaving the review", () => {
+    mockService.getTransaction.mockReturnValue({
+      split: [
+        { id: "a", amount: 6, categories: [], excluded: false },
+        { id: "b", amount: 4, categories: [], excluded: true },
+      ],
+    });
+    const first = renderMapper();
+    click("Save & Next");
+    first.unmount();
+    renderMapper();
+
+    click("Previous");
+
+    expect(within(screen.getByRole("group", { name: "Part 2" })).getByRole("textbox")).toHaveValue("EUR 4.00");
+  });
+
+  it("keeps the Split of a skipped row through leaving and resuming", () => {
+    const first = renderMapper();
+    splitOf("6", "4");
+    click("Skip");
+    first.unmount();
+    renderMapper();
+
+    click("Previous");
+
+    expect(within(screen.getByRole("group", { name: "Part 1" })).getByRole("textbox")).toHaveValue("EUR 6.00");
+  });
+
+  it("does not carry the parts of a joined Transaction to a row that is skipped instead", () => {
+    const joined = {
+      ...existingMatch,
+      typedByHand: false,
+      split: [
+        { id: "a", amount: 6, categories: [], excluded: false },
+        { id: "b", amount: 4, categories: [], excluded: false },
+      ],
+    };
+    mockMatcher.candidatesForFileRow.mockReturnValue([joined]);
+    mockService.getTransaction.mockReturnValue(joined);
+    renderMapper();
+    typePartAmount(1, "7");
+    typePartAmount(2, "3");
+
+    click("Skip");
+    mockMatcher.candidatesForFileRow.mockReturnValue([]);
+    mockService.getTransaction.mockReturnValue(undefined);
+    click("Previous");
+    click("Save & Next");
+
+    expect(mockService.addTransaction.mock.calls[0][0]).not.toHaveProperty("split");
+  });
+
+  it("opens a draft saved before there were Splits", () => {
+    saveDraft({
+      draftKey,
+      label: "Unlabeled import",
+      createdAt: 1,
+      fileName: "statement.csv",
+      rows: fileRows,
+      maxLength: 3,
+      formValues,
+      currentIndex: 1,
+      rowStates: { 0: { skip: true, tags: [], notes: "" } },
+    });
+
+    renderMapper();
+
+    screen.getByText(/Row 2 of 3/);
+    expect(screen.getByRole("button", { name: "Split" })).toBeEnabled();
   });
 });
