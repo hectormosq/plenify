@@ -181,6 +181,8 @@ export const tablesSchema = {
     fromOrigin: { type: "string", default: "" },
     toExcluded: { type: "boolean", default: false },
     toOrigin: { type: "string", default: "" },
+    fromMarked: { type: "boolean", default: false },
+    toMarked: { type: "boolean", default: false },
   },
   [Tables.rejectedTransfers]: {
     one: { type: "string" },

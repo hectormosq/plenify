@@ -3,8 +3,18 @@
  */
 import PlenifyService, { Tables } from "./plenify";
 import { addManualTransaction } from "./sourceRecords";
-import { rejectTransferSuggestion, transferCandidates, transferSuggestions } from "./transferSuggestions";
-import { createMirror, linkTransfer, otherSideCandidates } from "./linkedTransactions";
+import { acceptTransferSuggestion, rejectTransferSuggestion, transferCandidates, transferSuggestions } from "./transferSuggestions";
+import {
+  createMirror,
+  linkTransfer,
+  otherSideCandidates,
+  otherSideOf,
+  transfersWithoutAnotherSide,
+  undoTransferAcceptance,
+  unlinkTransfer,
+} from "./linkedTransactions";
+import { historyOf } from "./transactionHistory";
+import OverviewService from "./overview";
 import { changesOf } from "./changeHistory";
 import { applyAccountChoices, applySync, proposeAccounts } from "./bankIngest";
 import { joinRecord, undoMatchOfRecord } from "./matcher";
@@ -341,5 +351,182 @@ describe("a rejected pair whose Transaction is joined into another", () => {
     service.deleteTransaction(chosen);
 
     expect(rejectedPairs(service)).toBe(0);
+  });
+});
+
+const totals = (service: PlenifyService) => {
+  const overview = new OverviewService(service.getTransactionByProps({} as Transaction).ALL);
+  return { income: overview.getTotalIncome(), expense: overview.getTotalExpense() };
+};
+
+const markOf = (service: PlenifyService, id: string) => service.getTransaction(id)?.mark;
+
+const offeredToUndo = (service: PlenifyService, id: string) =>
+  historyOf(service, id).flatMap((entry) => (entry.acceptedLinkId ? [entry.acceptedLinkId] : []));
+
+function undoFrom(service: PlenifyService, id: string) {
+  const [linkId] = offeredToUndo(service, id);
+  undoTransferAcceptance(service, linkId!);
+}
+
+function accepted(over: Partial<Transaction> = {}) {
+  const pair = withAPair(over);
+  expect(acceptTransferSuggestion(pair.service, pair.out, pair.into)).toBe(true);
+  return pair;
+}
+
+describe("accepting a suggested Transfer", () => {
+  it("marks both, links them and takes them out of the totals and of Transfers without another side", () => {
+    const { service, out, into } = withAPair({ mark: TransactionMark.TRANSFER });
+    expect(totals(service)).toEqual({ income: 0, expense: 300 });
+    expect(transfersWithoutAnotherSide(service)).toHaveLength(1);
+
+    acceptTransferSuggestion(service, into, out);
+
+    expect([markOf(service, out), markOf(service, into)]).toEqual([TransactionMark.TRANSFER, TransactionMark.TRANSFER]);
+    expect(otherSideOf(service, out)).toBe(into);
+    expect(totals(service)).toEqual({ income: 0, expense: 0 });
+    expect(transfersWithoutAnotherSide(service)).toEqual([]);
+    expect(transferSuggestions(service)).toEqual([]);
+  });
+
+  it("writes one Change on each with one action id", () => {
+    const { service, out, into } = accepted();
+
+    expect(actionsOf(service, out)).toEqual(["link"]);
+    expect(actionsOf(service, into)).toEqual(["link"]);
+    expect(changesOf(service, out)[0].actionId).toBe(changesOf(service, into)[0].actionId);
+    expect(historyOf(service, out)[0].fields).toMatchObject([{ field: "mark", from: "", to: "TRANSFER" }]);
+  });
+
+  it("is refused for a pair that is not suggested", () => {
+    const { service, out, into } = withAPair({ date: march(20) });
+
+    expect(acceptTransferSuggestion(service, out, into)).toBe(false);
+    expect(markOf(service, out)).toBeUndefined();
+  });
+});
+
+describe("undoing the acceptance from the History", () => {
+  it.each([
+    ["the money going out", 0],
+    ["the money coming in", 1],
+  ])("is offered on %s and leaves both as they were", (_, side) => {
+    const { service, out, into } = accepted();
+    const ids = [out, into];
+
+    undoFrom(service, ids[side]!);
+
+    expect(ids.map((id) => markOf(service, id))).toEqual([undefined, undefined]);
+    expect(otherSideOf(service, out)).toBeUndefined();
+    expect(totals(service)).toEqual({ income: 300, expense: 300 });
+    expect(transferSuggestions(service)).toEqual([out]);
+    expect(ids.map((id) => actionsOf(service, id))).toEqual([["link", "unlink"], ["link", "unlink"]]);
+    expect(changesOf(service, out)[1]!.actionId).toBe(changesOf(service, into)[1]!.actionId);
+    expect(ids.map((id) => offeredToUndo(service, id))).toEqual([[], []]);
+  });
+
+  it("keeps the mark a side already had", () => {
+    const { service, out, into } = accepted({ mark: TransactionMark.TRANSFER });
+
+    undoFrom(service, out);
+
+    expect([markOf(service, out), markOf(service, into)]).toEqual([undefined, TransactionMark.TRANSFER]);
+  });
+
+  it("is offered once, only for the acceptance that stands", () => {
+    const { service, out, into } = accepted();
+    undoFrom(service, out);
+    acceptTransferSuggestion(service, out, into);
+
+    expect(offeredToUndo(service, out)).toHaveLength(1);
+  });
+
+  it("is not offered for a link made by hand", () => {
+    const { service, out, into } = withAPair();
+    linkTransfer(service, out, into);
+
+    expect(offeredToUndo(service, out)).toEqual([]);
+  });
+
+  it.each<[string, (pair: ReturnType<typeof withAPair>) => void]>([
+    ["unlinked by hand", ({ service, out }) => unlinkTransfer(service, out)],
+    ["given another mark by hand", ({ service, out }) => editTransactionByUser(service, { id: out, mark: TransactionMark.EXCLUDED })],
+    ["left without a mark by hand", ({ service, out }) => editTransactionByUser(service, { id: out, mark: "" })],
+  ])("is no longer offered once a side is %s, and what the user set stays", (_, change) => {
+    const pair = accepted();
+    change(pair);
+    const marks = () => [markOf(pair.service, pair.out), markOf(pair.service, pair.into)];
+    const asTheUserLeftThem = marks();
+
+    expect(offeredToUndo(pair.service, pair.out)).toEqual([]);
+    expect(offeredToUndo(pair.service, pair.into)).toEqual([]);
+    expect(marks()).toEqual(asTheUserLeftThem);
+    expect(marks()[1]).toBe(TransactionMark.TRANSFER);
+  });
+});
+
+function acceptedThenJoined(side: "out" | "into", chosenOver: Partial<Transaction> = {}) {
+  const { service, out, into } = accepted();
+  const waiting = side === "out" ? out : into;
+  const { accountId, date, transactionType } = service.getTransaction(waiting)!;
+  const chosen = add(service, { accountId, date, transactionType, description: "Typed earlier", ...chosenOver });
+  service.store.setCell(Tables.sourceRecords, `manual:${chosen}`, "kind", SourceRecordKind.LEGACY);
+  const recordId = `manual:${waiting}`;
+  service.store.setPartialRow(Tables.sourceRecords, recordId, { kind: SourceRecordKind.BANK, source: `bank-${accountId}` });
+  joinRecord(service, recordId, chosen, { automatic: false, candidates: [chosen], absorbing: waiting });
+  return { service, waiting, chosen, kept: side === "out" ? into : out, undo: () => undoMatchOfRecord(service, recordId) };
+}
+
+describe("undoing the acceptance after a Match", () => {
+  it.each(["out", "into"] as const)("is offered on the Transaction that stays, joining the %s side", (side) => {
+    const { service, chosen, kept } = acceptedThenJoined(side);
+
+    undoFrom(service, chosen);
+
+    expect([markOf(service, chosen), markOf(service, kept)]).toEqual([undefined, undefined]);
+    expect(otherSideOf(service, kept)).toBeUndefined();
+  });
+
+  it("keeps a mark the Transaction that stays already had", () => {
+    const { service, chosen, kept } = acceptedThenJoined("out", { mark: TransactionMark.TRANSFER });
+
+    undoFrom(service, chosen);
+
+    expect([markOf(service, chosen), markOf(service, kept)]).toEqual([TransactionMark.TRANSFER, undefined]);
+  });
+
+  it("does not come back marked when the Match is undone afterwards", () => {
+    const { service, waiting, chosen, kept, undo } = acceptedThenJoined("out");
+    undoFrom(service, kept);
+
+    undo();
+
+    expect([waiting, chosen, kept].map((id) => markOf(service, id))).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("stands for a Transfer accepted after the join, when the Match is undone", () => {
+    const { service, chosen, kept, undo } = acceptedThenJoined("out");
+    const later = addIncoming(service, { date: march(12) });
+    undoFrom(service, chosen);
+    acceptTransferSuggestion(service, chosen, later);
+
+    undo();
+
+    expect(otherSideOf(service, chosen)).toBe(later);
+    expect([chosen, later, kept].map((id) => markOf(service, id))).toEqual([
+      TransactionMark.TRANSFER,
+      TransactionMark.TRANSFER,
+      undefined,
+    ]);
+  });
+
+  it("is offered again on the Transaction that comes back when the Match is undone", () => {
+    const { service, waiting, chosen, kept, undo } = acceptedThenJoined("out");
+
+    undo();
+    undoFrom(service, waiting);
+
+    expect([waiting, chosen, kept].map((id) => markOf(service, id))).toEqual([undefined, undefined, undefined]);
   });
 });

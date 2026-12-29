@@ -105,6 +105,12 @@ function changesWhere(service: PlenifyService, keep: (row: Row) => boolean): Cha
 export const changesOf = (service: PlenifyService, transactionId: string) =>
   changesWhere(service, (row) => row.transaction === transactionId);
 
+export const ACCEPTED_LINK = "acceptedLink";
+export const UNDONE_LINK = "undoneLink";
+
+export const wasAcceptanceUndone = (service: PlenifyService, linkId: string) =>
+  changesWhere(service, (row) => parsedJson<Record<string, unknown>>(row.after, {})[UNDONE_LINK] === linkId).length > 0;
+
 export const changesOfRecord = (service: PlenifyService, recordId: string) =>
   changesWhere(service, (row) => row.record === recordId);
 

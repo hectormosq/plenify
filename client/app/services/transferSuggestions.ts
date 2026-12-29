@@ -1,7 +1,7 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { asOneAction, withAbsorbed, writeChange } from "./changeHistory";
-import { canBeTheOtherSide } from "./linkedTransactions";
+import { canBeTheOtherSide, linkTransfer } from "./linkedTransactions";
 import { descriptionSimilarity } from "./matcher";
 import { daysBetween, isoDate } from "./sourceRecords";
 import { cents, isValidDate, Transaction, TransactionMark, TransactionType } from "../models/transaction";
@@ -81,8 +81,14 @@ export function transferSuggestions(service: PlenifyService): string[] {
     .map((transaction) => transaction.id!);
 }
 
+const isSuggested = (service: PlenifyService, transactionId: string, otherId: string) =>
+  transferCandidates(service, transactionId).some((candidate) => candidate.id === otherId);
+
+export const acceptTransferSuggestion = (service: PlenifyService, transactionId: string, otherId: string, now = Date.now()) =>
+  isSuggested(service, transactionId, otherId) && linkTransfer(service, transactionId, otherId, { now, asSuggested: true });
+
 export function rejectTransferSuggestion(service: PlenifyService, transactionId: string, otherId: string, now = Date.now()) {
-  if (!transferCandidates(service, transactionId).some((candidate) => candidate.id === otherId)) return false;
+  if (!isSuggested(service, transactionId, otherId)) return false;
   service.store.transaction(() =>
     asOneAction(service, () => {
       service.store.setRow(Tables.rejectedTransfers, pairId(transactionId, otherId), {
