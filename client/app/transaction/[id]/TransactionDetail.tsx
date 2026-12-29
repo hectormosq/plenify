@@ -102,7 +102,7 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
     if (activeFromDate) setActiveDate(activeFromDate);
   };
 
-  const mark = (choice: MarkChoice) => {
+  const markTransaction = (choice: MarkChoice) => {
     if (choice === (transaction.mark ?? NO_MARK)) return;
     editTransactionByUser(plenifyService, { id: transactionId, mark: choice });
     changed({ text: choice ? `Marked ${MARK_TEXT[choice]}.` : "Mark removed." });
@@ -118,7 +118,7 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
           Edit transaction
         </Button>
       </header>
-      <Details transaction={transaction} stored={stored} onMark={mark} />
+      <Details transaction={transaction} stored={stored} onMark={markTransaction} />
       <MatchMarks transaction={transaction} />
       {outcome && <OutcomeMessage outcome={outcome} />}
       <SourceRecords

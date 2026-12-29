@@ -39,6 +39,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 
+type SubmittedValues = Omit<Transaction, "mark"> & { mark: MarkChoice };
+
 export default function AdminPage() {
   const router = useRouter();
   const {
@@ -135,7 +137,7 @@ export default function AdminPage() {
 
   const REQUIRED_FIELD_ERROR = "Field is Required";
 
-  const onSubmit: SubmitHandler<Omit<Transaction, "mark"> & { mark: MarkChoice }> = (data) => {
+  const onSubmit: SubmitHandler<SubmittedValues> = (data) => {
     const accountId = resolveAccountId();
     setAccountError(accountId ? "" : accountTarget?.action === "create" ? "Name the new Account" : "Choose an Account");
     if (!accountId) return;
@@ -241,7 +243,7 @@ export default function AdminPage() {
             <form
               className={classes.form}
               onSubmit={handleSubmit((data) => {
-                onSubmit(data as Transaction & { mark: MarkChoice });
+                onSubmit(data as SubmittedValues);
               })}
             >
               <div className={classes.row}>

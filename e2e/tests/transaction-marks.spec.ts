@@ -38,6 +38,15 @@ test("a marked Transaction leaves the totals and stays listed, and the mark can 
   await option(page, "Counts").click();
   await openFromMenu(page, "Overview");
   await expect(page.getByRole("row", { name: /^Home/ })).toContainText("600.00");
+
+  await openFromMenu(page, "Main");
+  await page.getByRole("link", { name: "Invented rent", exact: true }).click();
+  await page.getByRole("link", { name: "Edit transaction" }).click();
+  await option(page, "Transfer").click();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await openFromMenu(page, "Main");
+  await expect(expenses).toContainText("80.50");
+  await expect(expenses).not.toContainText("680.50");
 });
 
 test("the mark chosen for an uploaded row is still there when the review is resumed", async ({ page }) => {
