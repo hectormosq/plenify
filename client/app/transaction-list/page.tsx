@@ -14,6 +14,7 @@ import dayjs, { Dayjs } from "dayjs";
 import dashboardClasses from "../dashboard/dashboard.module.css";
 import { descriptionMatches, Transaction } from "../models/transaction";
 import NeedsAttention from "./NeedsAttention";
+import TransfersWithoutSide from "./TransfersWithoutSide";
 import MatchesToReview, { MatchDecision } from "./MatchesToReview";
 import classes from "./page.module.scss";
 
@@ -62,6 +63,7 @@ function TransactionListContent() {
           <TransactionList transactionList={matchingDescription(transactions.ALL, search)} />
         </>
       )}
+      {storeReady && <TransfersWithoutSide onChanged={reloadMonth} />}
       {storeReady && <NeedsAttention onChanged={reloadMonth} />}
     </div>
   );

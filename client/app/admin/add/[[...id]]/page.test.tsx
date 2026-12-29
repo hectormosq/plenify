@@ -6,6 +6,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { plenifyService } from "@app/services";
 import { Tables } from "@app/services/plenify";
 import { Transaction, TransactionMark, TransactionType } from "@app/models/transaction";
+import { addManualTransaction } from "@app/services/sourceRecords";
+import { createMirror } from "@app/services/linkedTransactions";
 import AdminPage from "./page";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
@@ -261,5 +263,86 @@ describe("a Split in manual entry", () => {
     expect(screen.getByPlaceholderText("EUR")).toBeDisabled();
     expect(screen.getByRole("button", { name: "income" })).toBeDisabled();
     plenifyService.store.delTables();
+  });
+});
+
+describe("a mirrored Transfer in manual entry", () => {
+  const openStored = (id: string) => {
+    mockParams.id = [id];
+    mockState.currentTransaction = plenifyService.getTransaction(id);
+    return render(<AdminPage />);
+  };
+  let origin = "";
+  let mirror = "";
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    plenifyService.store.delTables();
+    plenifyService.defaultCategoryId = "c_default";
+    plenifyService.store.setTable(Tables.accounts, {
+      main: account("Main account", "EUR"),
+      cash: account("Cash", "EUR"),
+    });
+    origin = addManualTransaction(plenifyService, {
+      accountId: "main",
+      date: new Date(2026, 2, 10),
+      description: "Invented withdrawal",
+      amount: 50,
+      transactionType: TransactionType.EXPENSE,
+      tags: ["food"],
+      mark: TransactionMark.TRANSFER,
+    });
+    mirror = createMirror(plenifyService, origin, "cash")!;
+    mockState.deleteConfirmation = false;
+  });
+
+  it("offers no form for the mirror, only its deletion", () => {
+    openStored(mirror);
+
+    expect(screen.getByText(/as the other side of/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Invented withdrawal" })).toHaveAttribute("href", `/transaction/${origin}`);
+    expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(mockState.deleteTransaction).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Delete only this one", false],
+    ["Delete both", true],
+  ])("asks about the mirror when deleting the origin, and answers %s", (answer, withMirror) => {
+    mockState.deleteConfirmation = true;
+    openStored(origin);
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("in Cash as the other side of this Transfer");
+    fireEvent.click(screen.getByRole("button", { name: answer }));
+
+    expect(mockState.confirmDelete).toHaveBeenCalledWith(origin, withMirror);
+  });
+
+  it.each([
+    ["Keep it", false],
+    ["Delete it too", true],
+  ])("asks about the mirror before saving an origin without its mark, and answers %s", async (answer, deleting) => {
+    openStored(origin);
+
+    fireEvent.click(screen.getByRole("button", { name: "Counts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    const keep = await screen.findByRole("button", { name: answer });
+    expect(mockState.updateTransaction).not.toHaveBeenCalled();
+    fireEvent.click(keep);
+
+    const saved = expect.objectContaining({ id: origin, mark: "" });
+    expect(mockState.updateTransaction.mock.calls).toEqual([deleting ? [saved, true] : [saved]]);
+  });
+
+  it("saves an origin that stays a Transfer without asking", async () => {
+    openStored(origin);
+
+    typeAmount("EUR", "70");
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(mockState.updateTransaction).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

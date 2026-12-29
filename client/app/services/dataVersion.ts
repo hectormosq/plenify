@@ -1,4 +1,4 @@
-export const DATA_VERSION = 7;
+export const DATA_VERSION = 8;
 
 export const UNVERSIONED = 0;
 

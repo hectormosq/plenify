@@ -9,6 +9,7 @@ import {
   NO_MARK,
   SplitPart,
   Transaction,
+  TransactionChanges,
   TransactionDefaultForm,
   TransactionType,
 } from "../../../models/transaction";
@@ -40,6 +41,9 @@ import { MARK_FIELD_NAME, MARKED_HAS_NO_SPLIT, SPLIT_HAS_NO_MARK } from "@app/co
 import SplitEditor, { newSplit } from "@app/components/transactions/SplitEditor";
 import { plenifyService } from "@app/services";
 import { isAmountAndTypeFixed } from "@app/services/userEdits";
+import { followedTransactionOf, mirrorLostBy, mirrorOf } from "@app/services/linkedTransactions";
+import MirrorDialog, { mirrorOrigin } from "@app/components/transactions/MirrorDialog";
+import TransactionLink from "@app/components/transactions/TransactionLink";
 import Notice from "@app/components/Notice/Notice";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -101,6 +105,9 @@ export default function AdminPage() {
   const isSplit = split.length > 0;
   const incompleteSplit = isSplit && !isCompleteSplit(split, amount || 0);
   const amountAndTypeFixed = !!currentTransaction?.id && isAmountAndTypeFixed(plenifyService, currentTransaction.id);
+  const followedId = transactionId ? followedTransactionOf(plenifyService, transactionId) : undefined;
+  const mirrorId = transactionId ? mirrorOf(plenifyService, transactionId) : undefined;
+  const [changesAsked, setChangesAsked] = useState<{ changes: TransactionChanges; mirrorId: string }>();
 
   useEffect(() => {
     return () => {
@@ -151,13 +158,19 @@ export default function AdminPage() {
 
   const REQUIRED_FIELD_ERROR = "Field is Required";
 
+  const save = (changes: TransactionChanges, deletingMirror = false) => {
+    saved.current = true;
+    setChangesAsked(undefined);
+    if (deletingMirror) updateTransaction(changes, true);
+    else updateTransaction(changes);
+  };
+
   const onSubmit: SubmitHandler<SubmittedValues> = (data) => {
     const accountId = resolveAccountId();
     setAccountError(accountId ? "" : accountTarget?.action === "create" ? "Name the new Account" : "Choose an Account");
     if (!accountId) return;
-    saved.current = true;
     if (transactionId) {
-      updateTransaction({
+      const changes = {
         id: transactionId,
         accountId,
         transactionType: data.transactionType,
@@ -167,8 +180,12 @@ export default function AdminPage() {
         tags: data.tags,
         mark: data.mark,
         split: data.split,
-      });
+      };
+      const lostMirrorId = mirrorLostBy(plenifyService, changes);
+      if (lostMirrorId) setChangesAsked({ changes, mirrorId: lostMirrorId });
+      else save(changes);
     } else {
+      saved.current = true;
       addTransaction({
         accountId,
         transactionType: data.transactionType,
@@ -182,8 +199,8 @@ export default function AdminPage() {
     }
   };
 
-  const confirmDeletion = () => {
-    confirmDelete(transactionId!);
+  const confirmDeletion = (withMirror = false) => {
+    confirmDelete(transactionId!, withMirror);
     exitTransaction();
     router.push("/overview");
   };
@@ -256,208 +273,228 @@ export default function AdminPage() {
                 </Button>
               ) : null}
             </div>
-            <form
-              className={classes.form}
-              onSubmit={handleSubmit((data) => {
-                onSubmit(data as SubmittedValues);
-              })}
-            >
-              <div className={classes.row}>
-                <div className={classes.form__item}>
-                  <label htmlFor="account">Account</label>
-                  {accountTarget && (
-                    <AccountSelect
-                      id="account"
-                      value={accountTarget}
-                      onChange={(target) => {
-                        setAccountTarget(target);
-                        setAccountError("");
-                      }}
-                      accounts={accounts}
-                      newAccountCurrency={transactionId ? undefined : DEFAULT_CURRENCY}
-                      error={accountTarget.action === "create" ? accountError : ""}
-                    />
-                  )}
-                  {accountError && accountTarget?.action !== "create" && (
-                    <div className="form__error">{accountError}</div>
-                  )}
-                </div>
-                <div className={classes.form__item}>
-                  <label htmlFor="amount">Amount</label>
-                  <Controller
-                    name="amount"
-                    control={control}
-                    rules={{
-                      required: REQUIRED_FIELD_ERROR,
-                      min: { value: 0.01, message: "Must be greater than 0" },
-                    }}
-                    render={({ field }) => (
-                      <InputNumber
-                        className={classes.form__item}
-                        {...field}
-                        disabled={amountAndTypeFixed}
-                        prefix={accountCurrency}
-                        onChange={(values) => {
-                          field.onChange(values.floatValue);
-                        }}
-                      />
-                    )}
-                  />
-                  <ErrorMessage
-                    errors={formState.errors}
-                    name="amount"
-                    render={(error) => (
-                      <div className="form__error">{error.message}</div>
-                    )}
-                  />
-                </div>
-                <div className={classes.form__item}>
-                  <label>Date</label>
-                  <Controller
-                    name="date"
-                    control={control}
-                    rules={{
-                      required: REQUIRED_FIELD_ERROR,
-                      validate: (date) => isValidDate(new Date(date)) || "Choose a valid date",
-                    }}
-                    render={({ field }) => <StyledDate {...field} />}
-                  />
-                  <ErrorMessage
-                    errors={formState.errors}
-                    name="date"
-                    render={(error) => (
-                      <div className="form__error">{error.message}</div>
-                    )}
-                  />
-                </div>
-              </div>
-              <div className={classes.row}>
-                <div className={classes.form__item}>
-                  <label htmlFor="concept">Description</label>
-                  <Controller
-                    name="description"
-                    control={control}
-                    rules={{ required: REQUIRED_FIELD_ERROR }}
-                    render={({ field }) => (
-                      <TextField
-                        className={classes.form__item}
-                        {...field}
-                        onChange={(e) => {
-                          field.onChange(e.target.value);
-                        }}
-                      />
-                    )}
-                  />
-                  <ErrorMessage
-                    errors={formState.errors}
-                    name="description"
-                    render={(error) => (
-                      <div className="form__error">{error.message}</div>
-                    )}
-                  />
-                </div>
-              </div>
-              <div className={`${classes.row}`}>
-                {!isSplit && (
+            {followedId ? (
+              <p className={classes.follows}>
+                Plenify created this Transaction as the other side of{" "}
+                <TransactionLink
+                  id={followedId}
+                  description={plenifyService.getTransaction(followedId)?.description ?? ""}
+                />
+                . It follows that one&apos;s date and amount, so it can&apos;t be edited on its own.
+              </p>
+            ) : (
+              <form
+                className={classes.form}
+                onSubmit={handleSubmit((data) => {
+                  onSubmit(data as SubmittedValues);
+                })}
+              >
+                <div className={classes.row}>
                   <div className={classes.form__item}>
-                    <label htmlFor="tags">Categories</label>
+                    <label htmlFor="account">Account</label>
+                    {accountTarget && (
+                      <AccountSelect
+                        id="account"
+                        value={accountTarget}
+                        onChange={(target) => {
+                          setAccountTarget(target);
+                          setAccountError("");
+                        }}
+                        accounts={accounts}
+                        newAccountCurrency={transactionId ? undefined : DEFAULT_CURRENCY}
+                        error={accountTarget.action === "create" ? accountError : ""}
+                      />
+                    )}
+                    {accountError && accountTarget?.action !== "create" && (
+                      <div className="form__error">{accountError}</div>
+                    )}
+                  </div>
+                  <div className={classes.form__item}>
+                    <label htmlFor="amount">Amount</label>
                     <Controller
-                      name="tags"
+                      name="amount"
                       control={control}
-                      rules={{ validate: (tags, values) => values.split.length > 0 || tags.length > 0 || REQUIRED_FIELD_ERROR }}
-                      render={({ field }) => <CategorySelector {...field} />}
+                      rules={{
+                        required: REQUIRED_FIELD_ERROR,
+                        min: { value: 0.01, message: "Must be greater than 0" },
+                      }}
+                      render={({ field }) => (
+                        <InputNumber
+                          className={classes.form__item}
+                          {...field}
+                          disabled={amountAndTypeFixed}
+                          prefix={accountCurrency}
+                          onChange={(values) => {
+                            field.onChange(values.floatValue);
+                          }}
+                        />
+                      )}
                     />
                     <ErrorMessage
                       errors={formState.errors}
-                      name="tags"
+                      name="amount"
                       render={(error) => (
                         <div className="form__error">{error.message}</div>
                       )}
                     />
                   </div>
-                )}
-                <div className={classes.form__item}>
-                  <label htmlFor="transactionType">Transaction</label>
-                  <Controller
-                    name="transactionType"
-                    control={control}
-                    rules={{ required: REQUIRED_FIELD_ERROR }}
-                    render={({ field }) => (
-                      <TransactionTypeSelector {...field} disabled={amountAndTypeFixed} />
-                    )}
-                  />
-                  <ErrorMessage
-                    errors={formState.errors}
-                    name="transactionType"
-                    render={(error) => (
-                      <div className="form__error">{error.message}</div>
-                    )}
-                  />
+                  <div className={classes.form__item}>
+                    <label>Date</label>
+                    <Controller
+                      name="date"
+                      control={control}
+                      rules={{
+                        required: REQUIRED_FIELD_ERROR,
+                        validate: (date) => isValidDate(new Date(date)) || "Choose a valid date",
+                      }}
+                      render={({ field }) => <StyledDate {...field} />}
+                    />
+                    <ErrorMessage
+                      errors={formState.errors}
+                      name="date"
+                      render={(error) => (
+                        <div className="form__error">{error.message}</div>
+                      )}
+                    />
+                  </div>
                 </div>
-              </div>
-              {amountAndTypeFixed && (
-                <div className={classes.hint}>
-                  The amount and type come from the bank or file record. Split the Transaction to say what they were for.
+                <div className={classes.row}>
+                  <div className={classes.form__item}>
+                    <label htmlFor="concept">Description</label>
+                    <Controller
+                      name="description"
+                      control={control}
+                      rules={{ required: REQUIRED_FIELD_ERROR }}
+                      render={({ field }) => (
+                        <TextField
+                          className={classes.form__item}
+                          {...field}
+                          onChange={(e) => {
+                            field.onChange(e.target.value);
+                          }}
+                        />
+                      )}
+                    />
+                    <ErrorMessage
+                      errors={formState.errors}
+                      name="description"
+                      render={(error) => (
+                        <div className="form__error">{error.message}</div>
+                      )}
+                    />
+                  </div>
                 </div>
-              )}
-              <Controller
-                name="split"
-                control={control}
-                render={({ field }) =>
-                  field.value.length ? (
-                    <div className={classes.split}>
-                      <label>Split</label>
-                      <SplitEditor
-                        total={amount || 0}
-                        currency={accountCurrency}
-                        parts={field.value}
-                        onChange={field.onChange}
-                        onUndo={() => field.onChange([])}
+                <div className={`${classes.row}`}>
+                  {!isSplit && (
+                    <div className={classes.form__item}>
+                      <label htmlFor="tags">Categories</label>
+                      <Controller
+                        name="tags"
+                        control={control}
+                        rules={{ validate: (tags, values) => values.split.length > 0 || tags.length > 0 || REQUIRED_FIELD_ERROR }}
+                        render={({ field }) => <CategorySelector {...field} />}
+                      />
+                      <ErrorMessage
+                        errors={formState.errors}
+                        name="tags"
+                        render={(error) => (
+                          <div className="form__error">{error.message}</div>
+                        )}
                       />
                     </div>
-                  ) : (
-                    <div className={classes.split}>
-                      <Button
-                        className={classes.splitButton}
-                        variant="outlined"
-                        disabled={!canBeSplit({ amount: Number(amount), mark })}
-                        onClick={() => field.onChange(newSplit())}
-                      >
-                        Split
-                      </Button>
-                      {!!mark && <div className={classes.hint}>{MARKED_HAS_NO_SPLIT}</div>}
-                    </div>
-                  )
-                }
-              />
-              <div className={classes.row}>
-                <div className={classes.form__item}>
-                  <label>{MARK_FIELD_NAME}</label>
-                  <Controller
-                    name="mark"
-                    control={control}
-                    render={({ field }) => (
-                      <TransactionMarkSelector value={field.value} onChange={field.onChange} disabled={isSplit} />
-                    )}
-                  />
-                  {isSplit && <div className={classes.hint}>{SPLIT_HAS_NO_MARK}</div>}
+                  )}
+                  <div className={classes.form__item}>
+                    <label htmlFor="transactionType">Transaction</label>
+                    <Controller
+                      name="transactionType"
+                      control={control}
+                      rules={{ required: REQUIRED_FIELD_ERROR }}
+                      render={({ field }) => (
+                        <TransactionTypeSelector {...field} disabled={amountAndTypeFixed} />
+                      )}
+                    />
+                    <ErrorMessage
+                      errors={formState.errors}
+                      name="transactionType"
+                      render={(error) => (
+                        <div className="form__error">{error.message}</div>
+                      )}
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className={classes.actions}>
-                <Button className={classes.submit} type="submit" variant="contained" disabled={incompleteSplit}>
-                  Submit
+                {amountAndTypeFixed && (
+                  <div className={classes.hint}>
+                    The amount and type come from the bank or file record. Split the Transaction to say what they were for.
+                  </div>
+                )}
+                <Controller
+                  name="split"
+                  control={control}
+                  render={({ field }) =>
+                    field.value.length ? (
+                      <div className={classes.split}>
+                        <label>Split</label>
+                        <SplitEditor
+                          total={amount || 0}
+                          currency={accountCurrency}
+                          parts={field.value}
+                          onChange={field.onChange}
+                          onUndo={() => field.onChange([])}
+                        />
+                      </div>
+                    ) : (
+                      <div className={classes.split}>
+                        <Button
+                          className={classes.splitButton}
+                          variant="outlined"
+                          disabled={!canBeSplit({ amount: Number(amount), mark })}
+                          onClick={() => field.onChange(newSplit())}
+                        >
+                          Split
+                        </Button>
+                        {!!mark && <div className={classes.hint}>{MARKED_HAS_NO_SPLIT}</div>}
+                      </div>
+                    )
+                  }
+                />
+                <div className={classes.row}>
+                  <div className={classes.form__item}>
+                    <label>{MARK_FIELD_NAME}</label>
+                    <Controller
+                      name="mark"
+                      control={control}
+                      render={({ field }) => (
+                        <TransactionMarkSelector value={field.value} onChange={field.onChange} disabled={isSplit} />
+                      )}
+                    />
+                    {isSplit && <div className={classes.hint}>{SPLIT_HAS_NO_MARK}</div>}
+                  </div>
+                </div>
+                <div className={classes.actions}>
+                  <Button className={classes.submit} type="submit" variant="contained" disabled={incompleteSplit}>
+                    Submit
+                  </Button>
+                </div>
+                <Button
+                  onClick={generateFake}
+                  disabled={accountTarget?.action !== "addTo"}
+                  color="secondary"
+                  className={classes.generateFake}
+                >
+                  Generate Fake
                 </Button>
-              </div>
-              <Button
-                onClick={generateFake}
-                disabled={accountTarget?.action !== "addTo"}
-                color="secondary"
-                className={classes.generateFake}
-              >
-                Generate Fake
-              </Button>
-            </form>
+              </form>
+            )}
           </div>
+
+          {changesAsked && (
+            <MirrorDialog
+              mirrorId={changesAsked.mirrorId}
+              onKeep={() => save(changesAsked.changes)}
+              onDelete={() => save(changesAsked.changes, true)}
+              onCancel={() => setChangesAsked(undefined)}
+            />
+          )}
 
           <Dialog
             open={deleteConfirmation}
@@ -470,7 +507,7 @@ export default function AdminPage() {
             </DialogTitle>
             <DialogContent>
               <DialogContentText id="alert-dialog-description">
-                Do you want t delete the transaction ?.
+                {mirrorId ? `${mirrorOrigin(mirrorId)} Delete it too?` : "Do you want t delete the transaction ?."}
               </DialogContentText>
             </DialogContent>
             <DialogActions>
@@ -478,7 +515,16 @@ export default function AdminPage() {
               <Button onClick={handleCancel} autoFocus>
                 Cancel
               </Button>
-              <Button onClick={confirmDeletion}>Confirm</Button>
+              {mirrorId ? (
+                <>
+                  <Button onClick={() => confirmDeletion()}>Delete only this one</Button>
+                  <Button color="error" variant="contained" onClick={() => confirmDeletion(true)}>
+                    Delete both
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={() => confirmDeletion()}>Confirm</Button>
+              )}
             </DialogActions>
           </Dialog>
         </div>

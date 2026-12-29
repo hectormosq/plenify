@@ -186,6 +186,27 @@ const tablesWithoutAccounts = {
 export const restoreInventedData = (page: Page) =>
   restore(page, tables, page.getByText("Invented salary"));
 
+const CASH_ACCOUNT = "invented-cash";
+
+const tablesWithCash = {
+  ...tables,
+  accounts: {
+    ...tables.accounts,
+    [CASH_ACCOUNT]: { name: "Invented cash", kind: "Cash", currency: "EUR", sample: false, createdTs: 2 },
+  },
+  transactions: {
+    ...tables.transactions,
+    deposit: transaction("Invented cash deposit", 200, {
+      accountId: CASH_ACCOUNT,
+      transactionType: "INCOME",
+      mark: "TRANSFER",
+    }),
+  },
+};
+
+export const restoreInventedDataWithCash = (page: Page) =>
+  restore(page, tablesWithCash, page.getByText("Invented salary"));
+
 export const restoreTransactionsWithoutAccount = (page: Page) =>
   restore(page, tablesWithoutAccounts, page.getByRole("link", { name: "Set up your Accounts" }));
 

@@ -2,6 +2,7 @@ import { v4 } from "uuid";
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
+import type { MovedLink } from "./linkedTransactions";
 
 export type ChangeAction =
   | "match"
@@ -11,7 +12,10 @@ export type ChangeAction =
   | "undoDifferentMovements"
   | "dismiss"
   | "restore"
-  | "edit";
+  | "edit"
+  | "link"
+  | "unlink"
+  | "mirror";
 
 export interface NewChange {
   automatic: boolean;
@@ -111,6 +115,7 @@ const changesOfSameAction = (service: PlenifyService, change: Change) =>
 export const transactionsOfSameAction = (service: PlenifyService, change: Change) => [
   ...new Set(
     changesOfSameAction(service, change)
+      .filter((other) => other.action === change.action)
       .map((other) => other.transaction)
       .filter((transactionId) => transactionId && transactionId !== change.transaction)
   ),
@@ -120,6 +125,7 @@ export interface AbsorbedTransaction {
   id: string;
   row: Row;
   tags: string[];
+  links?: MovedLink[];
 }
 
 export const absorbedIn = (match: Change | undefined) => match?.before.absorbed as AbsorbedTransaction | undefined;

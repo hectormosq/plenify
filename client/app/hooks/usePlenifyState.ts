@@ -135,10 +135,11 @@ export const usePlenifyState = () => {
   );
 
   const confirmDelete = useCallback(
-    (transactionId: string) => {
+    (transactionId: string, withMirror = false) => {
       actor.send({
         type: "CONFIRM_DELETE",
         transactionId: transactionId,
+        withMirror,
       });
     },
     [actor]
@@ -164,10 +165,11 @@ export const usePlenifyState = () => {
   );
 
   const updateTransaction = useCallback(
-    (changes: TransactionChanges) => {
+    (changes: TransactionChanges, deletingMirror = false) => {
       actor.send({
         type: "UPDATE_TRANSACTION",
         changes,
+        deletingMirror,
       });
     },
     [actor]

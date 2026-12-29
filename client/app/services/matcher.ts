@@ -18,6 +18,7 @@ import {
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
 import { categoriesOf, transactionValuesOf } from "./transactionValues";
+import { ChangeStamp, giveBackLinks, handOverLinks, settleLinks } from "./linkedTransactions";
 import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
 export { changesOf } from "./changeHistory";
@@ -168,6 +169,21 @@ function snapshotOfAbsorbed(service: PlenifyService, transactionId: string): Abs
 const hasOwnCategories = (service: PlenifyService, categories: string[]) =>
   categories.some((category) => category !== service.defaultCategoryId);
 
+function takeLinksOf(service: PlenifyService, absorbed: AbsorbedTransaction, survivorId: string, stamp: ChangeStamp) {
+  const { links, marks } = handOverLinks(service, absorbed.id, survivorId, stamp);
+  absorbed.links = links;
+  return marks;
+}
+
+function markBeforeMatch(service: PlenifyService, transactionId: string, match: Change) {
+  const locked = editedFieldsOf(service, transactionId).includes("mark");
+  const current = service.store.getCell(Tables.transactions, transactionId, "mark");
+  if (match.before.mark === undefined || locked || current !== match.after.mark) return {};
+  if (match.before.mark) service.store.setCell(Tables.transactions, transactionId, "mark", String(match.before.mark));
+  else service.store.delCell(Tables.transactions, transactionId, "mark");
+  return { before: { mark: current }, after: { mark: match.before.mark } };
+}
+
 function dropAbsorbed(service: PlenifyService, absorbed: AbsorbedTransaction) {
   service.store.delRow(Tables.transactions, absorbed.id);
   service.deleteTransactionCategories(absorbed.id);
@@ -187,22 +203,27 @@ export function joinRecord(
     store.setCell(Tables.sourceRecords, recordId, "transaction", transactionId);
     takeValuesOfJoiningRecord(service, recordId, transactionId);
     dropManualRecordsOf(service, transactionId);
-    if (absorbed) dropAbsorbed(service, absorbed);
-    writeChange(
-      service,
-      transactionId,
-      "match",
-      {
-        automatic: decision.automatic,
-        record: recordId,
-        candidates: decision.candidates,
-        chosen: transactionId,
-        secondsToDecide: decision.secondsToDecide,
-        before,
-        after: restorableValuesOf(service, transactionId),
-      },
-      now
-    );
+    const stamp = { now, automatic: decision.automatic };
+    asOneAction(service, () => {
+      const marks = absorbed ? takeLinksOf(service, absorbed, transactionId, stamp) : {};
+      if (absorbed) dropAbsorbed(service, absorbed);
+      writeChange(
+        service,
+        transactionId,
+        "match",
+        {
+          automatic: decision.automatic,
+          record: recordId,
+          candidates: decision.candidates,
+          chosen: transactionId,
+          secondsToDecide: decision.secondsToDecide,
+          before: { ...before, ...marks.before },
+          after: { ...restorableValuesOf(service, transactionId), ...marks.after },
+        },
+        now
+      );
+      settleLinks(service, [transactionId], stamp);
+    });
     refreshMatchedAutomatically(service, transactionId);
     clearPossibleGapOrDuplicate(service, transactionId);
     service.updateLastUpdated();
@@ -277,8 +298,19 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
     flagPossibleGapOrDuplicate(service, detachedId);
     const change = { automatic: false, record: recordId, chosen: detachedId };
     asOneAction(service, () => {
-      writeChange(service, transactionId, action, { ...change, before, after: restorableValuesOf(service, transactionId) }, now);
+      let marks: ReturnType<typeof markBeforeMatch> = {};
+      if (match && absorbed?.links && detachedId === absorbed.id) {
+        giveBackLinks(service, absorbed.links, transactionId, detachedId, { now });
+        marks = markBeforeMatch(service, transactionId, match);
+      }
+      const survivor = {
+        ...change,
+        before: { ...before, ...marks.before },
+        after: { ...restorableValuesOf(service, transactionId), ...marks.after },
+      };
+      writeChange(service, transactionId, action, survivor, now);
       writeChange(service, detachedId, action, { ...change, after: restorableValuesOf(service, detachedId) }, now);
+      settleLinks(service, [transactionId, detachedId], { now });
     });
     service.updateLastUpdated();
   });
@@ -343,13 +375,16 @@ export function releaseJoinedRecord(service: PlenifyService, recordId: string, n
     store.setCell(Tables.sourceRecords, recordId, "transaction", "");
     refreshMatchedAutomatically(service, transactionId);
     flagPossibleGapOrDuplicate(service, transactionId);
-    writeChange(
-      service,
-      transactionId,
-      "undoMatch",
-      { automatic: false, record: recordId, before, after: restorableValuesOf(service, transactionId) },
-      now
-    );
+    asOneAction(service, () => {
+      writeChange(
+        service,
+        transactionId,
+        "undoMatch",
+        { automatic: false, record: recordId, before, after: restorableValuesOf(service, transactionId) },
+        now
+      );
+      settleLinks(service, [transactionId], { now });
+    });
   });
 }
 
@@ -402,31 +437,33 @@ function absorbLegacyTransaction(service: PlenifyService, survivorId: string, le
   const store = service.store;
   const legacy = store.getRow(Tables.transactions, legacyId);
   const legacyCategories = categoriesOf(service, legacyId);
-  const before = {
-    ...restorableValuesOf(service, survivorId),
-    absorbed: { id: legacyId, row: legacy, tags: legacyCategories },
-  };
+  const absorbed: AbsorbedTransaction = { id: legacyId, row: legacy, tags: legacyCategories };
+  const before = { ...restorableValuesOf(service, survivorId), absorbed };
+  const stamp = { now, automatic: true };
   if (legacy.notes) store.setCell(Tables.transactions, survivorId, "notes", String(legacy.notes));
   if (legacy.transactionType) store.setCell(Tables.transactions, survivorId, "transactionType", String(legacy.transactionType));
   if (hasOwnCategories(service, legacyCategories)) setCategories(service, survivorId, legacyCategories);
   const legacyRecordIds = liveRecordsOf(service, legacyId).map(([id]) => id);
   for (const recordId of legacyRecordIds) store.setCell(Tables.sourceRecords, recordId, "transaction", survivorId);
-  store.delRow(Tables.transactions, legacyId);
-  service.deleteTransactionCategories(legacyId);
-  writeChange(
-    service,
-    survivorId,
-    "match",
-    {
-      automatic: true,
-      record: legacyRecordIds[0],
-      candidates: [legacyId],
-      chosen: legacyId,
-      before,
-      after: restorableValuesOf(service, survivorId),
-    },
-    now
-  );
+  asOneAction(service, () => {
+    const marks = takeLinksOf(service, absorbed, survivorId, stamp);
+    dropAbsorbed(service, absorbed);
+    writeChange(
+      service,
+      survivorId,
+      "match",
+      {
+        automatic: true,
+        record: legacyRecordIds[0],
+        candidates: [legacyId],
+        chosen: legacyId,
+        before: { ...before, ...marks.before },
+        after: { ...restorableValuesOf(service, survivorId), ...marks.after },
+      },
+      now
+    );
+    settleLinks(service, [survivorId], stamp);
+  });
   refreshMatchedAutomatically(service, survivorId);
 }
 

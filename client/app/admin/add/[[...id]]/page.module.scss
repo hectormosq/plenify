@@ -49,6 +49,15 @@
   color: var(--pl-palette-text-secondary);
 }
 
+.follows {
+  width: 100%;
+  margin-bottom: 1rem;
+
+  a {
+    text-decoration: underline;
+  }
+}
+
 .actions {
   text-align: right;
 }

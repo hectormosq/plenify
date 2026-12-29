@@ -120,6 +120,12 @@ function WhatHappened({ entry, openedId }: { entry: HistoryEntry; openedId: stri
   const others = <TransactionNames ids={otherIds} openedId={openedId} />;
   const theOther = otherIds.length ? others : "a Transaction that no longer exists";
   switch (change.action) {
+    case "link":
+      return <>Linked to {theOther}</>;
+    case "unlink":
+      return <>Unlinked from {theOther}</>;
+    case "mirror":
+      return <>Created the other side, {theOther}</>;
     case "edit":
       return otherIds.length ? <>Edited together with {others}</> : "Edited";
     case "match":

@@ -30,6 +30,7 @@ import { createStorePersister } from "./browserStorage";
 import { asOneAction, removeChangesOf, withAbsorbed } from "./changeHistory";
 import { assertSplitFits, categoriesOrDefault, partsByTransaction, partsOf } from "./parts";
 import { dismissRecord } from "./dismissedRecords";
+import { removeLinksOf, settleLinks } from "./linkedTransactions";
 import dayjs from "dayjs";
 import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
 
@@ -46,6 +47,7 @@ export enum Tables {
   changes = "changes",
   differentMovements = "differentMovements",
   coveragePeriods = "coveragePeriods",
+  links = "links",
 }
 
 // Backups made before Accounts and Sources existed lack the newer tables,
@@ -164,6 +166,14 @@ export const tablesSchema = {
     source: { type: "string" },
     fromDate: { type: "string" },
     toDate: { type: "string" },
+  },
+  [Tables.links]: {
+    kind: { type: "string" },
+    fromTransaction: { type: "string" },
+    fromPart: { type: "string", default: "" },
+    toTransaction: { type: "string" },
+    toPart: { type: "string", default: "" },
+    mirror: { type: "string", default: "" },
   },
 } as const;
 
@@ -288,6 +298,7 @@ export default class PlenifyService {
         this.addTransactionCategories(id, tags);
       }
       if (split) this.setParts(id, split);
+      settleLinks(this, [id]);
       this.updateLastUpdated();
     });
 
@@ -331,6 +342,7 @@ export default class PlenifyService {
     if (!store.hasRow(Tables.transactions, transactionId)) return false;
     store.setCell(Tables.transactions, transactionId, "accountId", accountId);
     store.delCell(Tables.transactions, transactionId, "account");
+    settleLinks(this, [transactionId]);
     this.updateLastUpdated();
     return true;
   }
@@ -345,6 +357,7 @@ export default class PlenifyService {
       this.deleteParts(deletedIds);
       removeChangesOf(this, deletedIds);
       asOneAction(this, () => {
+        removeLinksOf(this, deletedIds, now);
         for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
           if (!deletedIds.has(String(record.transaction ?? ""))) continue;
           if (sourceRecordKindOf(record) === SourceRecordKind.MANUAL) store.delRow(Tables.sourceRecords, recordId);
