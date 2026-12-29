@@ -7,11 +7,15 @@ export default function InputNumber({
   onChange: onNumberChange,
   prefix = DEFAULT_CURRENCY,
   className,
+  label,
+  disabled,
 }: {
   value: number | null;
   onChange: OnValueChange;
   prefix?: string;
   className?: string;
+  label?: string;
+  disabled?: boolean;
 }) {
   return (
     <>
@@ -24,6 +28,8 @@ export default function InputNumber({
         prefix={prefix + " "}
         placeholder={prefix}
         customInput={TextField}
+        label={label}
+        disabled={disabled}
         decimalScale={2}
         fixedDecimalScale
         thousandSeparator

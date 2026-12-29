@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { plenifyService } from "@/app/services";
-import { isValidDate, MarkChoice, NO_MARK, signedAmount, Transaction } from "@/app/models/transaction";
+import {
+  categoriesShownOf,
+  isCompleteSplit,
+  isValidDate,
+  MarkChoice,
+  NO_MARK,
+  signedAmount,
+  SplitPart,
+  Transaction,
+} from "@/app/models/transaction";
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import {
   DraftProgress,
@@ -78,6 +87,9 @@ const automaticMatchAmong = (candidates: CandidateTransaction[]) =>
 
 const storedMarkOf = (transactionId?: string): MarkChoice =>
   (transactionId ? plenifyService.getTransaction(transactionId)?.mark : undefined) ?? NO_MARK;
+
+const storedSplitOf = (transactionId?: string): SplitPart[] =>
+  (transactionId ? plenifyService.getTransaction(transactionId)?.split : undefined) ?? [];
 
 const secondsSince = (startTs: number) => Math.round((Date.now() - startTs) / 1000);
 
@@ -263,6 +275,11 @@ export function useUploadReview(params: UploadReviewParams) {
       return "failed";
     }
 
+    if (!skip && rowForm.split?.length && !isCompleteSplit(rowForm.split, currentItem.processedRow.amount)) {
+      setSnackState({ state: true, message: "The parts of this row don't add up to its amount yet" });
+      return "failed";
+    }
+
     const isAlreadyUploaded = alreadyUploaded.has(currentIndex);
     if (!skip && isAlreadyUploaded) {
       setSnackState({ state: true, message: "This row was already uploaded into this Account; it isn't saved again" });
@@ -272,6 +289,7 @@ export function useUploadReview(params: UploadReviewParams) {
     const rowIdentity = identities[currentIndex];
     let currentImportId = importId;
     const markOfRemoved = skip && createdId ? storedMarkOf(createdId) : undefined;
+    const splitOfRemoved = skip && createdId ? storedSplitOf(createdId) : undefined;
     try {
       if (skip) {
         // Only remove what this import created - a linked transaction existed before
@@ -301,7 +319,13 @@ export function useUploadReview(params: UploadReviewParams) {
             secondsToDecide: automatic ? 0 : secondsSince(rowOpenedAtRef.current),
           });
         }
-        editTransactionByUser(plenifyService, { id: linkedId, tags: rowForm.tags, notes: rowForm.notes, mark: rowForm.mark });
+        editTransactionByUser(plenifyService, {
+          id: linkedId,
+          tags: rowForm.tags,
+          notes: rowForm.notes,
+          mark: rowForm.mark,
+          split: rowForm.split,
+        });
         // The row was saved as a new transaction before being linked to an existing
         // one - drop that copy, or the import leaves a duplicate behind.
         if (createdId && createdId !== linkedId) plenifyService.deleteTransaction(createdId);
@@ -314,9 +338,13 @@ export function useUploadReview(params: UploadReviewParams) {
         };
         const result = createdId
           ? plenifyService.updateTransaction({ ...payload, id: createdId })
-          : plenifyService.addTransaction({ ...payload, ...(rowForm.mark ? { mark: rowForm.mark } : {}) });
-        if (createdId && rowForm.mark !== undefined) {
-          editTransactionByUser(plenifyService, { id: createdId, mark: rowForm.mark });
+          : plenifyService.addTransaction({
+              ...payload,
+              ...(rowForm.mark ? { mark: rowForm.mark } : {}),
+              ...(rowForm.split?.length ? { split: rowForm.split } : {}),
+            });
+        if (createdId && (rowForm.mark !== undefined || rowForm.split !== undefined)) {
+          editTransactionByUser(plenifyService, { id: createdId, mark: rowForm.mark, split: rowForm.split });
         }
         transactionId = createdId ?? Object.keys(result)[0];
         currentImportId = currentImportId ?? startImportOfThisFile();
@@ -337,7 +365,8 @@ export function useUploadReview(params: UploadReviewParams) {
     setImportId(currentImportId);
 
     const markNotOnATransaction = transactionId ? undefined : (rowForm.mark ?? markOfRemoved);
-    if (skip) updateRowForm({ mark: markNotOnATransaction });
+    const splitNotOnATransaction = transactionId ? undefined : (rowForm.split ?? splitOfRemoved);
+    if (skip) updateRowForm({ mark: markNotOnATransaction, split: splitNotOnATransaction });
 
     const nextRowStates = isAlreadyUploaded
       ? rowStates
@@ -346,6 +375,7 @@ export function useUploadReview(params: UploadReviewParams) {
           [currentIndex]: {
             ...rowForm,
             mark: markNotOnATransaction,
+            split: splitNotOnATransaction,
             skip,
             transactionId,
             linked: !!linkedId,
@@ -442,7 +472,15 @@ export function useUploadReview(params: UploadReviewParams) {
   // The categories come from the decisions, which change on every save - merged here so
   // a save doesn't re-parse the whole file.
   const rowSummaries: RowSummary[] = useMemo(
-    () => parsedRows.map((row) => ({ ...row, tags: rowStates[row.index]?.tags ?? [] })),
+    () =>
+      parsedRows.map((row) => {
+        const state = rowStates[row.index];
+        const parts = state?.split ?? storedSplitOf(state?.transactionId);
+        return {
+          ...row,
+          tags: categoriesShownOf({ split: parts.length ? parts : undefined, tags: state?.tags ?? [] }),
+        };
+      }),
     [parsedRows, rowStates]
   );
 
@@ -533,7 +571,9 @@ export function useUploadReview(params: UploadReviewParams) {
   const baseline = rowStates[currentIndex] ?? openedForm;
   const openedTransactionId = rowStates[currentIndex]?.transactionId ?? rowForm.transactionId;
   const mark = rowForm.mark ?? storedMarkOf(openedTransactionId);
+  const split = rowForm.split ?? storedSplitOf(openedTransactionId);
   const isDirty =
+    JSON.stringify(split) !== JSON.stringify(baseline.split ?? storedSplitOf(openedTransactionId)) ||
     mark !== (baseline.mark ?? storedMarkOf(openedTransactionId)) ||
     rowForm.notes !== baseline.notes ||
     rowForm.tags.join("|") !== baseline.tags.join("|") ||
@@ -551,6 +591,7 @@ export function useUploadReview(params: UploadReviewParams) {
     rowStates,
     rowForm,
     mark,
+    split,
     currentItem,
     rowSummaries,
     alreadyUploaded,

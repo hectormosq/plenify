@@ -2,9 +2,11 @@
 
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import {
+  isCompleteSplit,
   isValidDate,
   MarkChoice,
   NO_MARK,
+  SplitPart,
   Transaction,
   TransactionDefaultForm,
   TransactionType,
@@ -24,7 +26,7 @@ import {
   DialogTitle,
   TextField,
 } from "@mui/material";
-import { useForm, Controller, SubmitHandler } from "react-hook-form";
+import { useForm, useWatch, Controller, SubmitHandler } from "react-hook-form";
 import { currency, DEFAULT_CURRENCY } from "@app/models/currencies";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AccountSelect from "@app/components/accounts/AccountSelect";
@@ -33,13 +35,16 @@ import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
 import TransactionTypeSelector from "@app/components/buttons/TransactionTypeSelector";
 import TransactionMarkSelector from "@app/components/buttons/TransactionMarkSelector";
-import { MARK_FIELD_NAME } from "@app/components/transactions/markText";
+import { MARK_FIELD_NAME, MARKED_HAS_NO_SPLIT, SPLIT_HAS_NO_MARK } from "@app/components/transactions/markText";
+import SplitEditor, { newSplit } from "@app/components/transactions/SplitEditor";
+import { plenifyService } from "@app/services";
+import { isAmountAndTypeFixed } from "@app/services/userEdits";
 import Notice from "@app/components/Notice/Notice";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 
-type SubmittedValues = Omit<Transaction, "mark"> & { mark: MarkChoice };
+type SubmittedValues = Omit<Transaction, "mark" | "split"> & { mark: MarkChoice; split: SplitPart[] };
 
 export default function AdminPage() {
   const router = useRouter();
@@ -72,7 +77,9 @@ export default function AdminPage() {
   const [accountError, setAccountError] = useState("");
   const saved = useRef(false);
 
-  const defaultTransaction = useMemo<Omit<TransactionDefaultForm, "mark"> & { mark: MarkChoice }>(
+  const defaultTransaction = useMemo<
+    Omit<TransactionDefaultForm, "mark" | "split"> & { mark: MarkChoice; split: SplitPart[] }
+  >(
     () => ({
       transactionType: TransactionType.EXPENSE,
       date: new Date(),
@@ -81,6 +88,7 @@ export default function AdminPage() {
       amount: null,
       tags: [],
       mark: NO_MARK,
+      split: [],
     }),
     []
   );
@@ -88,6 +96,10 @@ export default function AdminPage() {
   const { control, handleSubmit, reset, formState } = useForm({
     defaultValues: defaultTransaction,
   });
+  const [amount, split, mark] = useWatch({ control, name: ["amount", "split", "mark"] });
+  const isSplit = split.length > 0;
+  const incompleteSplit = isSplit && !isCompleteSplit(split, amount || 0);
+  const amountAndTypeFixed = !!currentTransaction?.id && isAmountAndTypeFixed(plenifyService, currentTransaction.id);
 
   useEffect(() => {
     return () => {
@@ -130,6 +142,7 @@ export default function AdminPage() {
             amount: currentTransaction.amount,
             tags: currentTransaction.tags,
             mark: currentTransaction.mark ?? NO_MARK,
+            split: currentTransaction.split ?? [],
           }
         : defaultTransaction
     );
@@ -152,6 +165,7 @@ export default function AdminPage() {
         amount: data.amount,
         tags: data.tags,
         mark: data.mark,
+        split: data.split,
       });
     } else {
       addTransaction({
@@ -162,6 +176,7 @@ export default function AdminPage() {
         amount: data.amount,
         tags: data.tags,
         ...(data.mark ? { mark: data.mark } : {}),
+        ...(data.split.length ? { split: data.split } : {}),
       });
     }
   };
@@ -279,6 +294,7 @@ export default function AdminPage() {
                       <InputNumber
                         className={classes.form__item}
                         {...field}
+                        disabled={amountAndTypeFixed}
                         prefix={accountCurrency}
                         onChange={(values) => {
                           field.onChange(values.floatValue);
@@ -341,22 +357,24 @@ export default function AdminPage() {
                 </div>
               </div>
               <div className={`${classes.row}`}>
-                <div className={classes.form__item}>
-                  <label htmlFor="tags">Categories</label>
-                  <Controller
-                    name="tags"
-                    control={control}
-                    rules={{ required: REQUIRED_FIELD_ERROR }}
-                    render={({ field }) => <CategorySelector {...field} />}
-                  />
-                  <ErrorMessage
-                    errors={formState.errors}
-                    name="tags"
-                    render={(error) => (
-                      <div className="form__error">{error.message}</div>
-                    )}
-                  />
-                </div>
+                {!isSplit && (
+                  <div className={classes.form__item}>
+                    <label htmlFor="tags">Categories</label>
+                    <Controller
+                      name="tags"
+                      control={control}
+                      rules={{ validate: (tags, values) => values.split.length > 0 || tags.length > 0 || REQUIRED_FIELD_ERROR }}
+                      render={({ field }) => <CategorySelector {...field} />}
+                    />
+                    <ErrorMessage
+                      errors={formState.errors}
+                      name="tags"
+                      render={(error) => (
+                        <div className="form__error">{error.message}</div>
+                      )}
+                    />
+                  </div>
+                )}
                 <div className={classes.form__item}>
                   <label htmlFor="transactionType">Transaction</label>
                   <Controller
@@ -364,7 +382,7 @@ export default function AdminPage() {
                     control={control}
                     rules={{ required: REQUIRED_FIELD_ERROR }}
                     render={({ field }) => (
-                      <TransactionTypeSelector {...field} />
+                      <TransactionTypeSelector {...field} disabled={amountAndTypeFixed} />
                     )}
                   />
                   <ErrorMessage
@@ -376,18 +394,56 @@ export default function AdminPage() {
                   />
                 </div>
               </div>
+              {amountAndTypeFixed && (
+                <p className={classes.hint}>
+                  The amount and type come from the bank or file record. Split the Transaction to say what they were for.
+                </p>
+              )}
+              <Controller
+                name="split"
+                control={control}
+                render={({ field }) =>
+                  field.value.length ? (
+                    <div className={classes.split}>
+                      <span>Split</span>
+                      <SplitEditor
+                        total={amount || 0}
+                        currency={accountCurrency}
+                        parts={field.value}
+                        onChange={field.onChange}
+                        onUndo={() => field.onChange([])}
+                      />
+                    </div>
+                  ) : (
+                    <div className={classes.split}>
+                      <Button
+                        className={classes.splitButton}
+                        variant="outlined"
+                        disabled={!!mark || !(Number(amount) > 0)}
+                        onClick={() => field.onChange(newSplit())}
+                      >
+                        Split
+                      </Button>
+                      {!!mark && <p className={classes.hint}>{MARKED_HAS_NO_SPLIT}</p>}
+                    </div>
+                  )
+                }
+              />
               <div className={classes.row}>
                 <div className={classes.form__item}>
                   <label>{MARK_FIELD_NAME}</label>
                   <Controller
                     name="mark"
                     control={control}
-                    render={({ field }) => <TransactionMarkSelector value={field.value} onChange={field.onChange} />}
+                    render={({ field }) => (
+                      <TransactionMarkSelector value={field.value} onChange={field.onChange} disabled={isSplit} />
+                    )}
                   />
+                  {isSplit && <p className={classes.hint}>{SPLIT_HAS_NO_MARK}</p>}
                 </div>
               </div>
               <div className={classes.actions}>
-                <Button className={classes.submit} type="submit" variant="contained">
+                <Button className={classes.submit} type="submit" variant="contained" disabled={incompleteSplit}>
                   Submit
                 </Button>
               </div>

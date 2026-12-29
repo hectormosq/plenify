@@ -22,7 +22,6 @@ import {
   MatchMark,
   NO_MARK,
   isTransactionMark,
-  SplitPart,
 } from "../models/transaction";
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";

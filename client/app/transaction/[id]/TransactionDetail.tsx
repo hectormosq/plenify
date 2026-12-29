@@ -6,10 +6,18 @@ import CategoryTag from "@app/components/categories/CategoryTag";
 import { formatDate } from "@app/components/accounts/wording";
 import MatchMarks from "@app/components/transactions/MatchMarks";
 import TransactionMarkSelector from "@app/components/buttons/TransactionMarkSelector";
-import { MARK_FIELD_NAME, MARK_TEXT } from "@app/components/transactions/markText";
+import { MARK_FIELD_NAME, MARK_TEXT, SPLIT_HAS_NO_MARK } from "@app/components/transactions/markText";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import StoredRecord from "@app/components/transactions/StoredRecord";
-import { descriptionText, MarkChoice, NO_MARK, signedAmount, Transaction } from "@app/models/transaction";
+import {
+  categoriesShownOf,
+  descriptionText,
+  MarkChoice,
+  NO_MARK,
+  signedAmount,
+  SplitPart,
+  Transaction,
+} from "@app/models/transaction";
 import { transactionHref } from "@app/components/transactions/transactionRoutes";
 import { plenifyService } from "@app/services";
 import { detachRecord } from "@app/services/matcher";
@@ -17,6 +25,7 @@ import { editTransactionByUser } from "@app/services/userEdits";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
 import History, { Outcome } from "./History";
 import SourceRecords from "./SourceRecords";
+import Split from "./Split";
 import { TYPE_TEXT } from "./typeText";
 import classes from "./TransactionDetail.module.scss";
 
@@ -36,6 +45,7 @@ interface DetailsProps {
 }
 
 function Details({ transaction, stored, onMark }: DetailsProps) {
+  const categories = categoriesShownOf(transaction);
   const unless = (problem: AttentionProblem, value: ReactNode) =>
     stored.problems.includes(problem) ? <span className={classes.missing}>{problem}</span> : value;
 
@@ -54,13 +64,19 @@ function Details({ transaction, stored, onMark }: DetailsProps) {
       <Detail name="Account">{stored.accountName}</Detail>
       <Detail name="Categories">
         <span className={classes.categories}>
-          {transaction.tags.length ? transaction.tags.map((tag) => <CategoryTag key={tag} id={tag} />) : "None"}
+          {categories.length ? categories.map((tag) => <CategoryTag key={tag} id={tag} />) : "None"}
         </span>
       </Detail>
       <Detail name="Notes">{transaction.notes || "None"}</Detail>
       <Detail name="Type">{unless("Unknown type", TYPE_TEXT[transaction.transactionType])}</Detail>
       <Detail name={MARK_FIELD_NAME} className={classes.choice}>
-        <TransactionMarkSelector size="small" value={transaction.mark ?? NO_MARK} onChange={onMark} />
+        <TransactionMarkSelector
+          size="small"
+          value={transaction.mark ?? NO_MARK}
+          onChange={onMark}
+          disabled={!!transaction.split}
+        />
+        {transaction.split && <span className={classes.hint}>{SPLIT_HAS_NO_MARK}</span>}
       </Detail>
     </dl>
   );
@@ -108,6 +124,13 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
     changed({ text: choice ? `Marked ${MARK_TEXT[choice]}.` : "Mark removed." });
   };
 
+  const saveSplit = (split: SplitPart[]) => {
+    editTransactionByUser(plenifyService, { id: transactionId, split });
+    changed({
+      text: !split.length ? "Split undone." : transaction.split ? "Split saved." : `Split into ${split.length} parts.`,
+    });
+  };
+
   return (
     <article className={classes.page}>
       <header className={classes.header}>
@@ -120,6 +143,7 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
       </header>
       <Details transaction={transaction} stored={stored} onMark={markTransaction} />
       <MatchMarks transaction={transaction} />
+      <Split transaction={transaction} onSave={saveSplit} />
       {outcome && <OutcomeMessage outcome={outcome} />}
       <SourceRecords
         transactionId={transactionId}
