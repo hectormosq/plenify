@@ -17,7 +17,7 @@ Every page of the client, how the user reaches it and where it leads. Terms foll
 | `/admin/accounts` | Accounts: rename, kind, merge, Transactions not in an Account yet | Accounts | no | links to Set up your Accounts |
 | `/admin/upload` | Upload a file into an Account: upload, set up the parser, review | Upload | no | yes |
 | `/accounts/setup?next=` | Set up your Accounts: put Transactions without an Account into one | no | no | it is the gate's target |
-| `/profile` | Profile, Drive Backup, Bank connections card | user menu, signed in only | Drive Backup only | no |
+| `/profile` | Profile, Drive Backup, Bank connections card, Delete my data | user menu; signed out, the Settings menu (the menu drawer on mobile) | Drive Backup only | no |
 | `/bank/connections` | Bank connections: connect, renew, remove, choose accounts; every Source, bank and file, with its Coverage periods, Skipped rows and Imports | no | no | no |
 | `/sources/skipped?source=` | Skipped: the Dismissed records of one Source, to restore them | no | no | no |
 | `/bank/callback` | Where the bank returns after its login; finishes the Bank connection and the first Sync | no | no | no |
@@ -46,7 +46,7 @@ flowchart TD
     CAT["/admin/categories · Categories"]
     ACC["/admin/accounts · Accounts"]
     UP["/admin/upload · Upload"]
-    PROF["/profile · Profile (signed in)"]
+    PROF["/profile · Profile"]
   end
 
   subgraph OTHER["Pages reached only by links or redirects"]
@@ -87,6 +87,7 @@ flowchart TD
   DETAIL -->|"no longer exists: Back to the list"| LIST
   ACC -->|"Set up your Accounts"| SETUP
   PROF -->|"Manage bank connections"| CONN
+  PROF -->|"Delete my data, then Close: the page reloads"| PROF
 
   ADD -.->|"gate"| SETUP
   EDIT -.->|"gate"| SETUP
@@ -116,4 +117,4 @@ flowchart TD
 | Add on the dashboard opens with the selected kind | missing: the form always starts as Expense (#201) |
 | List filters by time range, Category and amount | month and description search only (#218) |
 
-Not reachable from the UI: a Guest entry ("Try with sample data", decided in #97). Signed out, the menu has no Profile entry and the Sync indicator appears only once a Bank connection exists, so a first-time visitor has no link to Bank connections.
+Not reachable from the UI: a Guest entry ("Try with sample data", decided in #97). Signed out, the Sync indicator appears only once a Bank connection exists, so a first-time visitor reaches Bank connections only through Profile.

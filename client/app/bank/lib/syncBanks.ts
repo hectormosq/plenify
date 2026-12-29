@@ -4,12 +4,15 @@ import {
   AccountChoice,
   AccountChoiceTarget,
   applySync,
+  bankConnectionState,
   disconnectSources,
   listBankSources,
   restoreSourcesAndBuildSyncRequest,
 } from "@app/services/bankIngest";
 import { bankApi } from "./api";
 import { lastBankSync } from "./lastBankSync";
+import { DEMO_PROVIDER } from "./controlPanelLinking";
+import { writingData } from "@app/services/dataWriters";
 import { StoredConnectionToken, tokenStore } from "./tokenStore";
 import { BankConnection, BankSyncError } from "./wire";
 
@@ -33,7 +36,9 @@ const rateLimitedNotice = (service: PlenifyService, notice: BankNotice): BankNot
   };
 };
 
-export async function syncBanks(service: PlenifyService): Promise<BankSyncSummary> {
+export const syncBanks = (service: PlenifyService) => writingData(() => fetchAndApply(service));
+
+async function fetchAndApply(service: PlenifyService): Promise<BankSyncSummary> {
   const tokens = await tokenStore.list();
   const {
     request,
@@ -106,9 +111,30 @@ export interface ReenabledBankSource {
   choice: AccountChoiceTarget;
 }
 
-export async function removeBankConnection(service: PlenifyService, connectionId: string) {
-  const token = await tokenStore.tokenFor(connectionId);
-  if (token) await bankApi.removeConnection(token).catch(() => undefined);
-  await tokenStore.remove(connectionId);
-  disconnectSources(service, connectionId);
+const revokeBankToken = (token: string) =>
+  bankApi.removeConnection(token).then(
+    ({ revoked }) => revoked,
+    () => false
+  );
+
+const stillGrantsAccess = (entry: StoredConnectionToken) =>
+  entry.connection?.provider !== DEMO_PROVIDER && bankConnectionState(entry) !== "needsRenewal";
+
+export async function revokeBankConnections(): Promise<string[]> {
+  const tokens = await tokenStore.list();
+  const unrevoked = await Promise.all(
+    tokens.map(async (entry) =>
+      !(await revokeBankToken(entry.token)) && stillGrantsAccess(entry) ? [entry.institution] : []
+    )
+  );
+  return unrevoked.flat();
 }
+
+export const removeBankConnection = (service: PlenifyService, connectionId: string) =>
+  writingData(async () => {
+    const token = await tokenStore.tokenFor(connectionId);
+    const revoked = token ? await revokeBankToken(token) : false;
+    await tokenStore.remove(connectionId);
+    disconnectSources(service, connectionId);
+    return { revoked };
+  });

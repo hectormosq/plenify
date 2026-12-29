@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 export const GUEST_COOKIE = "plenify_guest";
+export const PENDING_COOKIE = "plenify_bank_pending";
 export const GUEST_COOKIE_MAX_AGE_SECONDS = 7 * 86_400;
 
 interface GuestCookie {

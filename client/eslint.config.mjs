@@ -1,6 +1,7 @@
 import { dirname } from "path";
 import { fileURLToPath } from "url";
 import { FlatCompat } from "@eslint/eslintrc";
+import browserStorage from "./eslint/browserStorage.mjs";
 import retiredStyling from "./eslint/retiredStyling.mjs";
 import filesWithCommentsBeforeTheRule from "./eslint.comments-baseline.mjs";
 
@@ -48,6 +49,7 @@ const eslintConfig = [
     ? [{ files: filesWithCommentsBeforeTheRule, rules: { "plenify/no-comments": "off" } }]
     : []),
   ...retiredStyling({ theme: "app/styles/theme.ts" }),
+  ...browserStorage({ registry: "app/services/browserStorage.ts" }),
 ];
 
 export default eslintConfig;

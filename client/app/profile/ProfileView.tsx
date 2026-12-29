@@ -22,6 +22,7 @@ import dayjs from "dayjs";
 import classes from "./profile.module.scss";
 import Card from "../components/Card/Card";
 import BankConnectionsCard from "./BankConnectionsCard";
+import DeleteMyDataCard from "./DeleteMyDataCard";
 
 import { DownloadedBackup, driveBackupDataVersion, driveService, SyncStatus } from "../services/driveService";
 import { plenifyService } from "../services/index";
@@ -103,6 +104,7 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
             </Button>
         </Card>
         {bankEnabled && <BankConnectionsCard className={classes.signInCard} />}
+        <DeleteMyDataCard className={classes.signInCard} />
       </Box>
     );
   }
@@ -306,6 +308,8 @@ export default function ProfileView({ bankEnabled }: { bankEnabled: boolean }) {
       )}
 
       {bankEnabled && <BankConnectionsCard />}
+
+      <DeleteMyDataCard driveAccessToken={session.accessToken} />
     </Box>
   );
 }

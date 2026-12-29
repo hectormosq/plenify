@@ -183,6 +183,14 @@ export default function Header() {
               </ListItemIcon>
               <ListItemText>Import / Restore DB</ListItemText>
             </MenuItem>
+            {!session && (
+              <MenuItem component={Link} href="/profile">
+                <ListItemIcon>
+                  <PersonIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>Profile</ListItemText>
+              </MenuItem>
+            )}
             <ColorSchemeMenuItems />
           </Menu>
 
@@ -333,16 +341,21 @@ export default function Header() {
                   </Link>
                 </>
               ) : (
-                <Link
-                  className={classes.linkItem}
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    signIn("google");
-                  }}
-                >
-                  Sign In
-                </Link>
+                <>
+                  <Link className={classes.linkItem} href="/profile">
+                    Profile
+                  </Link>
+                  <Link
+                    className={classes.linkItem}
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      signIn("google");
+                    }}
+                  >
+                    Sign In
+                  </Link>
+                </>
               )}
             </div>
             <Divider className={classes.drawerDivider} />

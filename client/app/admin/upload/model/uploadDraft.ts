@@ -1,5 +1,6 @@
 import { UploadFileConfigFormValues } from "./UploadFile";
 import { FileSignature } from "./fileSignature";
+import { localItem, localItemOf } from "@app/services/browserStorage";
 
 export type RowState = {
   skip: boolean;
@@ -30,11 +31,11 @@ type DraftMeta = Omit<UploadDraft, "rows">;
 // A draft is stored in two parts: the statement's raw rows, written once when the import
 // starts, and everything else (the progress), rewritten on every step. Re-serialising
 // the rows on each Save & Next made a long import quadratic and ate the storage quota.
-const META_KEY = "plenify:uploadDrafts:v2";
-const ROWS_KEY_PREFIX = "plenify:uploadDraftRows:v2:";
+const storedMeta = localItem("uploadDrafts");
+const storedRowsOf = (draftKey: string) => localItemOf("uploadDraftRows", draftKey);
 // Drafts from the previous layout held rows and progress together. They are not
 // migrated - just removed, so no raw statement is left behind under the old key.
-const LEGACY_KEY = "plenify:uploadDrafts:v1";
+const legacyDrafts = localItem("legacyUploadDrafts");
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -113,8 +114,8 @@ export function parseDraft(meta: unknown, rows: unknown): UploadDraft | null {
 
 function readAllMeta(): Record<string, unknown> {
   try {
-    window.localStorage.removeItem(LEGACY_KEY);
-    const raw = window.localStorage.getItem(META_KEY);
+    legacyDrafts.remove();
+    const raw = storedMeta.read();
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return isRecord(parsed) ? parsed : {};
@@ -126,7 +127,7 @@ function readAllMeta(): Record<string, unknown> {
 // Returns false when the write didn't happen (private browsing, quota, etc.).
 function writeAllMeta(meta: Record<string, unknown>): boolean {
   try {
-    window.localStorage.setItem(META_KEY, JSON.stringify(meta));
+    storedMeta.write(JSON.stringify(meta));
     return true;
   } catch {
     return false;
@@ -135,7 +136,7 @@ function writeAllMeta(meta: Record<string, unknown>): boolean {
 
 function readRows(draftKey: string): unknown {
   try {
-    const raw = window.localStorage.getItem(ROWS_KEY_PREFIX + draftKey);
+    const raw = storedRowsOf(draftKey).read();
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -144,7 +145,7 @@ function readRows(draftKey: string): unknown {
 
 function removeRows(draftKey: string): void {
   try {
-    window.localStorage.removeItem(ROWS_KEY_PREFIX + draftKey);
+    storedRowsOf(draftKey).remove();
   } catch {
     // nothing to clean up if storage is unavailable
   }
@@ -157,7 +158,7 @@ function removeRows(draftKey: string): void {
 export function saveDraft(draft: UploadDraft): boolean {
   const { rows, ...meta } = draft;
   try {
-    window.localStorage.setItem(ROWS_KEY_PREFIX + draft.draftKey, JSON.stringify(rows));
+    storedRowsOf(draft.draftKey).write(JSON.stringify(rows));
   } catch {
     return false;
   }

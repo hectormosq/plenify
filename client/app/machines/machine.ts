@@ -22,10 +22,9 @@ import dayjs from "dayjs";
 import { BankSyncSummary, removeBankConnection, syncBanks } from "../bank/lib/syncBanks";
 import { isBankSyncStale, lastBankSync } from "../bank/lib/lastBankSync";
 import { applyAccountChoices, reenableSource } from "../services/bankIngest";
-import { reassignKnownLegacyAccounts } from "../services/legacyAccounts";
-import { addManualTransaction, recordLegacyTransactions } from "../services/sourceRecords";
-import { matchEarlierBankRecords } from "../services/matcher";
-import { removeOrphanedChanges } from "../services/changeHistory";
+import { addManualTransaction } from "../services/sourceRecords";
+import { tidyStoredData } from "../services/tidyStoredData";
+import { writingData } from "../services/dataWriters";
 import { editTransactionByUser } from "../services/userEdits";
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Sync failed");
@@ -44,19 +43,13 @@ export const machine = setup({
     input: DEFAULT_CONTEXT,
   },
   actors: {
-    setup: fromPromise(async () => {
-      await plenifyService.setup();
-      reassignKnownLegacyAccounts(plenifyService);
-      recordLegacyTransactions(plenifyService);
-      matchEarlierBankRecords(plenifyService);
-      removeOrphanedChanges(plenifyService);
-    }),
-    reset: fromPromise(async () => {
-      return plenifyService.reset();
-    }),
-    resetCategories: fromPromise(async () => {
-      return plenifyService.resetCategories();
-    }),
+    setup: fromPromise(async () =>
+      writingData(async () => {
+        await plenifyService.setup();
+        tidyStoredData(plenifyService);
+      })
+    ),
+    resetCategories: fromPromise(async () => writingData(() => plenifyService.resetCategories())),
     setActiveDates: fromPromise(
       async ({ input }: { input: ControllerContext }) => {
         return {
@@ -168,7 +161,6 @@ export const machine = setup({
         DELETE_TRANSACTION: ".transaction.delete",
         GET_TRANSACTION: ".transaction.get",
         UPDATE_TRANSACTION: ".transaction.update",
-        RESET: ".reset",
         RESET_CATEGORIES: ".resetCategories",
         SET_ACTIVE_DATE: ".initialized.transactions",
         EXIT_TRANSACTION: { actions: { type: "forgetFailure", params: { operations: TRANSACTION_PAGE_OPERATIONS } } },
@@ -195,7 +187,6 @@ export const machine = setup({
             DELETE_TRANSACTION: {},
             GET_TRANSACTION: {},
             UPDATE_TRANSACTION: {},
-            RESET: {},
             RESET_CATEGORIES: {},
             SET_ACTIVE_DATE: {},
             DISMISS_FAILURE: {},
@@ -462,19 +453,6 @@ export const machine = setup({
           },
         },
 
-        reset: {
-          entry: starting("reset"),
-          invoke: {
-            src: "reset",
-            onDone: {
-              target: "#plenify.app.initialized",
-            },
-            onError: {
-              target: "#plenify.app.initialized",
-              actions: failed("reset"),
-            },
-          },
-        },
         resetCategories: {
           entry: starting("resetCategories"),
           invoke: {

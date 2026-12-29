@@ -12,6 +12,7 @@ jest.mock("next-auth/react", () => ({
 }));
 
 jest.mock("../services/legacyAccounts", () => ({ restoreBackup: jest.fn() }));
+jest.mock("../services/deleteMyData", () => ({ deleteMyData: jest.fn() }));
 
 jest.mock("../services/driveService", () => ({
   ...jest.requireActual("../services/driveService"),

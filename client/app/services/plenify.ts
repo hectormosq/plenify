@@ -1,4 +1,5 @@
 import {
+  Content,
   createMergeableStore,
   createQueries,
   MapValue,
@@ -8,10 +9,7 @@ import {
   Value,
   Where,
 } from "tinybase";
-import {
-  createIndexedDbPersister,
-  IndexedDbPersister,
-} from "tinybase/persisters/persister-indexed-db";
+import type { IndexedDbPersister } from "tinybase/persisters/persister-indexed-db";
 import { v4 } from "uuid";
 import {
   Transaction,
@@ -25,12 +23,11 @@ import {
 import { currency, DEFAULT_CURRENCY } from "../models/currencies";
 import { Categories } from "../models/categories";
 import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
+import { createStorePersister } from "./browserStorage";
 import { asOneAction, removeChangesOf, withAbsorbed } from "./changeHistory";
 import { dismissRecord } from "./dismissedRecords";
 import dayjs from "dayjs";
 import { assertRestorable, backupDataVersion, DATA_VERSION } from "./dataVersion";
-
-const STORE = "plenify";
 
 export enum Tables {
   transactions = "transactions",
@@ -185,7 +182,7 @@ export default class PlenifyService {
 
   constructor() {
     this.store = createMergeableStore().setSchema(tablesSchema, valuesSchema);
-    this.persister = createIndexedDbPersister(this.store, STORE);
+    this.persister = createStorePersister(this.store);
   }
 
   setSetting(key: keyof typeof valuesSchema, value: Value | MapValue) {
@@ -200,7 +197,7 @@ export default class PlenifyService {
     return this.store.getValue(key);
   }
 
-  private async fetchCategories() {
+  async fetchCategories() {
     const res = await fetch("/api/v1/categories");
     if (!res.ok) {
       throw new Error("There was a problem trying to load defaultCategories");
@@ -212,14 +209,25 @@ export default class PlenifyService {
   }
 
   async setup() {
-    const categories = await this.fetchCategories();
-    await this.persister.startAutoLoad([
-      { [Tables.categories]: { ...categories } },
-      {},
-    ]);
+    await this.fetchCategories();
+    await this.persister.startAutoLoad(this.startingContent());
     await this.persister.startAutoSave();
+    this.stampStoredData();
+  }
+
+  private startingContent(): Content {
+    const categories = Object.entries(this.categoryList).map(([id, { name, color }]) => [id, { name, color }]);
+    return [{ [Tables.categories]: Object.fromEntries(categories) }, {}];
+  }
+
+  private stampStoredData() {
     this.store.setValue("dataVersion", DATA_VERSION);
     this.storeDefaultCategory();
+  }
+
+  resetStoredData() {
+    this.store.setContent(this.startingContent());
+    this.stampStoredData();
   }
 
   private storeDefaultCategory() {
@@ -500,18 +508,6 @@ export default class PlenifyService {
       );
 
     return categories;
-  }
-
-  async reset() {
-    const store = this.persister.getStore();
-    store.delTable(Tables.transactionCategories);
-    store.delTable(Tables.transactions);
-    for (const [recordId, record] of Object.entries(store.getTable(Tables.sourceRecords))) {
-      if (sourceRecordKindOf(record) !== SourceRecordKind.BANK) store.delRow(Tables.sourceRecords, recordId);
-    }
-    store.delTable(Tables.imports);
-    store.delTable(Tables.coveragePeriods);
-    this.updateLastUpdated();
   }
 
   updateLastUpdated() {

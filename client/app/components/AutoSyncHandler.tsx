@@ -54,7 +54,7 @@ export default function AutoSyncHandler() {
         }
 
         timerRef.current = setTimeout(() => {
-            if (session?.accessToken) {
+            if (session?.accessToken && plenifyService.getSetting("autoSync")) {
                 performSync(session.accessToken);
             }
         }, DEBOUNCE_MS);

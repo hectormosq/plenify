@@ -1,6 +1,7 @@
 import { Value } from "tinybase";
 import { plenifyService } from "./index";
 import { restoreBackup } from "./legacyAccounts";
+import { writingData } from "./dataWriters";
 import type { RestoreOptions } from "./plenify";
 import { BackupVersionError, compareWithDataVersion, DATA_VERSION, dataVersionOfValues } from "./dataVersion";
 
@@ -40,6 +41,11 @@ export class DriveService {
    * Returns metadata if found, null otherwise.
    */
   async findBackupFile(accessToken: string): Promise<DriveBackupFile | null> {
+    const [file] = await this.listBackupFiles(accessToken);
+    return file ?? null;
+  }
+
+  private async listBackupFiles(accessToken: string): Promise<DriveBackupFile[]> {
     const q = encodeURIComponent(`name = '${FILE_NAME}' and trashed = false`);
     const response = await fetch(
       `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id, modifiedTime, appProperties)&spaces=drive`,
@@ -50,17 +56,27 @@ export class DriveService {
 
     if (!response.ok) throw new Error("Failed to search Drive files");
     const data = await response.json();
+    return data.files ?? [];
+  }
 
-    if (data.files && data.files.length > 0) {
-      return data.files[0];
+  async deleteBackup(accessToken: string): Promise<void> {
+    for (const { id } of await this.listBackupFiles(accessToken)) {
+      const response = await fetch(`https://www.googleapis.com/drive/v3/files/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!response.ok && response.status !== 404) throw new Error(`Deleting the Drive Backup failed (${response.status})`);
     }
-    return null;
   }
 
   /**
    * Upload (Create or Update) the backup file to Google Drive.
    */
-  async uploadBackup(accessToken: string, existingFile?: DriveBackupFile | null): Promise<string> {
+  uploadBackup(accessToken: string, existingFile?: DriveBackupFile | null): Promise<string> {
+    return writingData(() => this.upload(accessToken, existingFile));
+  }
+
+  private async upload(accessToken: string, existingFile?: DriveBackupFile | null): Promise<string> {
     const fileId = existingFile?.id;
     if (existingFile) {
       const driveVersion = driveBackupDataVersion(existingFile);

@@ -6,6 +6,7 @@ import { AccountTarget, createAccount } from "./accounts";
 import { descriptionMatches } from "../models/transaction";
 import { recordLegacyTransactions } from "./sourceRecords";
 import { changeDurably } from "./durableChange";
+import { writingData } from "./dataWriters";
 import { deleteTransactions } from "./transactionsNeedingAttention";
 
 export const UNASSIGNED_GROUP_NAME = "Unassigned";
@@ -185,7 +186,10 @@ export function reassignKnownLegacyAccounts(service: PlenifyService) {
 const BACKUP_NOT_STORED =
   "This browser could not store the Backup, so your earlier data was kept. Check the free space on this device and try again.";
 
-export async function restoreBackup(service: PlenifyService, json: string, options: RestoreOptions = {}) {
+export const restoreBackup = (service: PlenifyService, json: string, options: RestoreOptions = {}) =>
+  writingData(() => replaceWithBackup(service, json, options));
+
+async function replaceWithBackup(service: PlenifyService, json: string, options: RestoreOptions) {
   const store = service.store;
   const records = store.getTable(Tables.legacyAccounts);
   const accounts = Object.fromEntries(

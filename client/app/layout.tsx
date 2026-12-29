@@ -6,15 +6,17 @@ import { actor, PlenifyContext } from "./context";
 import SessionProvider from "./components/SessionProvider";
 import CheckoutBadge from "./components/CheckoutBadge/CheckoutBadge";
 import DataOperationFailure from "./components/DataOperationFailure/DataOperationFailure";
+import DeleteMyDataProvider from "./profile/DeleteMyDataProvider";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
 import { ThemeProvider } from "@mui/material/styles";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import theme, { COLOR_SCHEME_ATTRIBUTE } from "./styles/theme";
+import { LOCAL_STORAGE_KEYS } from "./services/browserStorage";
 import "./styles/styles.scss";
 
-const COLOR_SCHEME_STORAGE_KEY = "plenify.colorScheme";
+const COLOR_SCHEME_STORAGE_KEY = LOCAL_STORAGE_KEYS.colorScheme;
 
 export default function RootLayout({
   children,
@@ -32,7 +34,9 @@ export default function RootLayout({
                 <Header />
                 <main>
                   <LocalizationProvider dateAdapter={AdapterDayjs}>
-                    <DataOperationFailure>{children}</DataOperationFailure>
+                    <DeleteMyDataProvider>
+                      <DataOperationFailure>{children}</DataOperationFailure>
+                    </DeleteMyDataProvider>
                   </LocalizationProvider>
                 </main>
               </PlenifyContext.Provider>
