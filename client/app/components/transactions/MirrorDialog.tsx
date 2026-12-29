@@ -10,7 +10,7 @@ interface MirrorDialogProps {
   onCancel: () => void;
 }
 
-export const mirrorAccountName = (mirrorId: string) =>
+const mirrorAccountName = (mirrorId: string) =>
   accountName(plenifyService, plenifyService.getTransaction(mirrorId)?.accountId ?? "");
 
 export function mirrorOrigin(mirrorId: string) {

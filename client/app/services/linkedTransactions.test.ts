@@ -660,3 +660,49 @@ describe("Transfers without another side", () => {
     expect(listed(service)).toEqual([]);
   });
 });
+
+describe("joining a linked Transaction into one that can't be a Transfer", () => {
+  it.each<[string, (service: PlenifyService, typed: string) => void, TransactionMark | undefined]>([
+    ["Excluded", (service, typed) => editTransactionByUser(service, { id: typed, mark: TransactionMark.EXCLUDED }), TransactionMark.EXCLUDED],
+    [
+      "split",
+      (service, typed) =>
+        editTransactionByUser(service, {
+          id: typed,
+          split: [
+            { id: "p1", amount: 100, categories: [], excluded: false },
+            { id: "p2", amount: 200, categories: [], excluded: false },
+          ],
+        }),
+      undefined,
+    ],
+    [
+      "set to count by the user",
+      (service, typed) => {
+        editTransactionByUser(service, { id: typed, mark: TransactionMark.EXCLUDED });
+        editTransactionByUser(service, { id: typed, mark: "" });
+      },
+      undefined,
+    ],
+  ])("keeps one %s as it is, and drops the link", (_, prepare, mark) => {
+    const { service, out, into, typed } = withALinkedTransactionWaitingForReview();
+    prepare(service, typed);
+
+    expect(joinCandidate(service, out, typed)).toBe(true);
+
+    expect(service.getTransaction(typed)?.mark).toBe(mark);
+    expect(service.store.getRowIds(Tables.links)).toEqual([]);
+    expect(service.getTransaction(into)?.mark).toBe(TransactionMark.TRANSFER);
+  });
+});
+
+describe("a pair moved to another currency", () => {
+  it("is unlinked", () => {
+    const { service, origin } = withMirror();
+    service.store.setRow(Tables.accounts, "abroad", { name: "Abroad", kind: "Current", currency: "USD" });
+
+    editTransactionByUser(service, { id: origin, accountId: "abroad" });
+
+    expect(service.store.getRowIds(Tables.links)).toEqual([]);
+  });
+});

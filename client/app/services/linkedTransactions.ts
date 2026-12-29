@@ -6,6 +6,8 @@ import { AccountView, listAccounts } from "./accounts";
 import { asOneAction, ChangeAction, writeChange } from "./changeHistory";
 import { addManualTransaction, liveRecordsOf } from "./sourceRecords";
 import { fieldsChangedBetween, transactionValuesOf } from "./transactionValues";
+import { editedFieldsOf } from "./userEdits";
+import { partsOf } from "./parts";
 import { isFiniteNumber, isStoredDate } from "./storedTransactions";
 import { comesFromASource, SourceKind, sourceKindOf, sourceRecordKindOf } from "../models/sources";
 import {
@@ -121,26 +123,39 @@ export interface MovedLink {
 
 const endOf = (transactionId: string, row: Row): End => (row.fromTransaction === transactionId ? "from" : "to");
 
-export function moveLinks(service: PlenifyService, fromId: string, toId: string, origin: ChangeOrigin): MovedLink[] {
+const takesALink = (service: PlenifyService, transactionId: string) => {
+  const mark = cellOf(service, transactionId, "mark");
+  const markedByUser = editedFieldsOf(service, transactionId).includes("mark");
+  const countsForGood = mark ? mark !== TransactionMark.TRANSFER : markedByUser;
+  return !countsForGood && !partsOf(service, transactionId).length && !linkOf(service, transactionId);
+};
+
+function moveLinks(service: PlenifyService, fromId: string, toId: string, stamp: ChangeStamp): MovedLink[] {
   return linksOf(service)
     .filter((link) => link.from === fromId || link.to === fromId)
     .map((link) => {
       const row = service.store.getRow(Tables.links, link.id);
       const otherId = otherEndOf(link, fromId);
-      const moved = otherId !== toId && !linkOf(service, toId);
+      const moved = otherId !== toId && takesALink(service, toId);
       if (moved) {
         const end = endOf(fromId, row);
         service.store.setPartialRow(Tables.links, link.id, {
           [`${end}Transaction`]: toId,
           mirror: link.mirror === end ? "" : link.mirror,
         });
-        recordLinkChange(service, "link", otherId, toId, {}, origin);
+        recordLinkChange(service, "link", otherId, toId, {}, stamp);
       } else {
         service.store.delRow(Tables.links, link.id);
-        if (otherId !== toId) recordLinkChange(service, "unlink", otherId, fromId, {}, origin);
+        if (otherId !== toId) recordLinkChange(service, "unlink", otherId, fromId, {}, stamp);
       }
       return { id: link.id, row, moved };
     });
+}
+
+export function handOverLinks(service: PlenifyService, fromId: string, toId: string, stamp: ChangeStamp) {
+  const links = moveLinks(service, fromId, toId, stamp);
+  const marks = links.some((link) => link.moved) ? markAsTransfer(service, toId) : {};
+  return { links, marks };
 }
 
 export function giveBackLinks(
@@ -148,7 +163,7 @@ export function giveBackLinks(
   links: MovedLink[],
   survivorId: string,
   absorbedId: string,
-  origin: ChangeOrigin
+  stamp: ChangeStamp
 ) {
   for (const { id, row, moved } of links) {
     const end = endOf(absorbedId, row);
@@ -157,7 +172,7 @@ export function giveBackLinks(
     const stillWaiting = !linkOf(service, otherId) && cellOf(service, otherId, "mark") === TransactionMark.TRANSFER;
     if (!service.store.hasRow(Tables.transactions, otherId) || !(moved ? stillWithSurvivor : stillWaiting)) continue;
     service.store.setRow(Tables.links, id, row);
-    recordLinkChange(service, "link", otherId, absorbedId, {}, origin);
+    recordLinkChange(service, "link", otherId, absorbedId, {}, stamp);
   }
 }
 
@@ -175,7 +190,7 @@ const endsOf = (transaction: Transaction, otherId: string) =>
     ? { from: transaction.id!, to: otherId }
     : { from: otherId, to: transaction.id! };
 
-export interface ChangeOrigin {
+export interface ChangeStamp {
   now: number;
   automatic?: boolean;
 }
@@ -186,20 +201,20 @@ function recordLinkChange(
   transactionId: string,
   otherId: string,
   values: { before?: Record<string, unknown>; after?: Record<string, unknown> },
-  { now, automatic = false }: ChangeOrigin
+  { now, automatic = false }: ChangeStamp
 ) {
   writeChange(service, transactionId, action, { automatic, chosen: otherId, ...values }, now);
 }
 
-function removeLink(service: PlenifyService, link: TransferLink, origin: ChangeOrigin) {
+function removeLink(service: PlenifyService, link: TransferLink, stamp: ChangeStamp) {
   service.store.delRow(Tables.links, link.id);
   for (const transactionId of [link.from, link.to]) {
     if (!service.store.hasRow(Tables.transactions, transactionId)) continue;
-    recordLinkChange(service, "unlink", transactionId, otherEndOf(link, transactionId), {}, origin);
+    recordLinkChange(service, "unlink", transactionId, otherEndOf(link, transactionId), {}, stamp);
   }
 }
 
-function follow(service: PlenifyService, originId: string, mirrorId: string, changeOrigin: ChangeOrigin) {
+function follow(service: PlenifyService, originId: string, mirrorId: string, stamp: ChangeStamp) {
   const origin = service.store.getRow(Tables.transactions, originId);
   const before = transactionValuesOf(service, mirrorId);
   service.store.setPartialRow(Tables.transactions, mirrorId, {
@@ -212,36 +227,34 @@ function follow(service: PlenifyService, originId: string, mirrorId: string, cha
   if (!changed.length) return;
   const onlyChanged = (values: Record<string, unknown>) => Object.fromEntries(changed.map((field) => [field, values[field]]));
   const values = { before: onlyChanged(before), after: onlyChanged(after) };
-  recordLinkChange(service, "edit", mirrorId, originId, values, changeOrigin);
+  recordLinkChange(service, "edit", mirrorId, originId, values, stamp);
 }
 
-const cellOf = (service: PlenifyService, transactionId: string, cell: "mark" | "accountId" | "transactionType") =>
+type SettledCell = "mark" | "accountId" | "transactionType" | "currency";
+
+const cellOf = (service: PlenifyService, transactionId: string, cell: SettledCell) =>
   service.store.getCell(Tables.transactions, transactionId, cell);
 
-function settle(service: PlenifyService, link: TransferLink, origin: ChangeOrigin) {
+function settle(service: PlenifyService, link: TransferLink, stamp: ChangeStamp) {
   const { from, to } = link;
   if ([from, to].some((id) => cellOf(service, id, "mark") !== TransactionMark.TRANSFER)) {
-    return removeLink(service, link, origin);
+    return removeLink(service, link, stamp);
   }
   const followerId = link.mirror && isFollowing(service, link, link[link.mirror]) ? link[link.mirror] : undefined;
-  if (followerId) follow(service, otherEndOf(link, followerId), followerId, origin);
-  if (
-    cellOf(service, from, "accountId") === cellOf(service, to, "accountId") ||
-    cellOf(service, from, "transactionType") === cellOf(service, to, "transactionType")
-  ) {
-    removeLink(service, link, origin);
-  }
+  if (followerId) follow(service, otherEndOf(link, followerId), followerId, stamp);
+  const same = (cell: SettledCell) => cellOf(service, from, cell) === cellOf(service, to, cell);
+  if (same("accountId") || same("transactionType") || !same("currency")) removeLink(service, link, stamp);
 }
 
 export function settleLinks(
   service: PlenifyService,
   transactionIds: string[],
-  origin: ChangeOrigin = { now: Date.now() }
+  stamp: ChangeStamp = { now: Date.now() }
 ) {
   const touched = linksOf(service).filter(
     (link) => joinsTwoTransactions(service, link) && transactionIds.some((id) => link.from === id || link.to === id)
   );
-  if (touched.length) asOneAction(service, () => touched.forEach((link) => settle(service, link, origin)));
+  if (touched.length) asOneAction(service, () => touched.forEach((link) => settle(service, link, stamp)));
 }
 
 export function removeLinksOf(service: PlenifyService, deletedIds: ReadonlySet<string>, now: number) {

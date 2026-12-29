@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Button, MenuItem, TextField } from "@mui/material";
 import Amount from "@app/components/amount/Amount";
 import { formatDate } from "@app/components/accounts/wording";
-import { descriptionText, signedAmount, Transaction } from "@app/models/transaction";
+import { descriptionText, signedAmount, Transaction, TransactionMark } from "@app/models/transaction";
+import { MARK_TEXT } from "./markText";
 import { plenifyService } from "@app/services";
 import { accountName } from "@app/services/accounts";
 import {
@@ -27,8 +28,13 @@ interface OtherSideProps {
 
 const nameOfAccountOf = ({ accountId }: Transaction) => accountName(plenifyService, accountId ?? "");
 
-const summaryOf = (transaction: Transaction) =>
-  `${formatDate(transaction.date)} · ${nameOfAccountOf(transaction)} · ${descriptionText(transaction.description)}`;
+const summaryOf = ({ mark, ...transaction }: Transaction) =>
+  [
+    formatDate(transaction.date),
+    nameOfAccountOf(transaction),
+    descriptionText(transaction.description),
+    ...(mark === TransactionMark.EXCLUDED ? [MARK_TEXT[mark]] : []),
+  ].join(" · ");
 
 function Linked({ transactionId, otherId, onChanged }: OtherSideProps & { otherId: string }) {
   const [asking, setAsking] = useState(false);
