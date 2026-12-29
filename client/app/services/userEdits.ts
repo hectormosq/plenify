@@ -4,9 +4,10 @@ import { TransactionChanges } from "../models/transaction";
 import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
 import { liveRecordsOf } from "./sourceRecords";
 import { attentionProblemsOf } from "./storedTransactions";
-import { parsedJson, writeChange } from "./changeHistory";
+import { asOneAction, parsedJson, writeChange } from "./changeHistory";
 import { fieldsChangedBetween, splitValueOf, TransactionValues, transactionValuesOf } from "./transactionValues";
 import { categoriesOrDefault } from "./parts";
+import { followedTransactionOf } from "./linkedTransactions";
 
 const FIXING_KINDS = [SourceRecordKind.BANK, SourceRecordKind.FILE];
 
@@ -52,10 +53,13 @@ export function editTransactionByUser(service: PlenifyService, changes: Transact
   let result: ReturnType<PlenifyService["updateTransaction"]> = { [changes.id]: changes };
   const asked = fieldsChangedBetween(before, valuesAskedFor(service, changes));
   if (!asked.length) return result;
+  if (followedTransactionOf(service, changes.id)) {
+    throw new Error("This Transaction follows the other side of its Transfer and can't be edited on its own.");
+  }
   if (isFixedByARecord(service, changes.id, asked)) {
     throw new Error("The amount and type of a Transaction with a bank or file record can't be edited.");
   }
-  service.store.transaction(() => {
+  const record = () => {
     result = service.updateTransaction(changes);
     const after = transactionValuesOf(service, changes.id);
     const changed = fieldsChangedBetween(before, after);
@@ -69,6 +73,7 @@ export function editTransactionByUser(service: PlenifyService, changes: Transact
       { automatic: false, before: onlyChanged(before), after: onlyChanged(after) },
       now
     );
-  });
+  };
+  service.store.transaction(() => asOneAction(service, record));
   return result;
 }

@@ -3,6 +3,7 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { foldFileSourcesOf } from "./fileImports";
+import { settleLinks } from "./linkedTransactions";
 
 export const ACCOUNT_KINDS = ["Current", "Savings", "Card", "Cash", "Investment"] as const;
 export type AccountKind = (typeof ACCOUNT_KINDS)[number];
@@ -125,6 +126,7 @@ export function mergeAccounts(service: PlenifyService, fromAccountId: string, in
         repointReferences(service, Tables.legacyAccounts, "account", fromAccountId, intoAccountId);
         foldFileSourcesOf(service, intoAccountId);
         service.store.delRow(Tables.accounts, fromAccountId);
+        settleLinks(service, service.store.getRowIds(Tables.transactions));
         service.updateLastUpdated();
       } catch (error) {
         failure = { error };

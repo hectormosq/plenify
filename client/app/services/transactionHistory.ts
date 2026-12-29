@@ -2,7 +2,8 @@ import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { DEFAULT_CURRENCY } from "../models/currencies";
 import { isTransactionMark, isTransactionType, NO_MARK } from "../models/transaction";
-import { absorbedIn, Change, changesWithAbsorbed, transactionsOfSameAction } from "./changeHistory";
+import { absorbedIn, Change, ChangeAction, changesWithAbsorbed, transactionsOfSameAction } from "./changeHistory";
+import { followedTransactionOf, mirrorLostBy } from "./linkedTransactions";
 import { canUndoMatch, undoMatchOfRecord } from "./matcher";
 import { differentMovementsDecisionOf, revertDifferentMovements } from "./matchesToReview";
 import { isFiniteNumber, isStoredDate } from "./storedTransactions";
@@ -44,7 +45,10 @@ function joinedBy(change: Change): JoinedTransaction | undefined {
   };
 }
 
+const NAMES_ITS_OTHER: ChangeAction[] = ["link", "unlink", "mirror"];
+
 function otherIdsOf(service: PlenifyService, change: Change) {
+  if (NAMES_ITS_OTHER.includes(change.action)) return [change.chosen];
   if (change.action === "differentMovements" || change.action === "undoDifferentMovements") return change.candidates;
   const others = transactionsOfSameAction(service, change);
   return others.length || !change.chosen || change.chosen === change.transaction ? others : [change.chosen];
@@ -82,6 +86,8 @@ function canHold(service: PlenifyService, field: TransactionField, value: unknow
 const FIELDS_A_SPLIT_DECIDES: TransactionField[] = ["amount", "tags", "mark"];
 
 function canRestore(service: PlenifyService, transactionId: string, field: TransactionField, value: unknown) {
+  if (followedTransactionOf(service, transactionId)) return false;
+  if (mirrorLostBy(service, { id: transactionId, [field]: value })) return false;
   if (partsOf(service, transactionId).length && FIELDS_A_SPLIT_DECIDES.includes(field)) return false;
   if (isFixedByARecord(service, transactionId, [field])) return false;
   return canHold(service, field, value);
