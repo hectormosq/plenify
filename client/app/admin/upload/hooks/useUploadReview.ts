@@ -43,6 +43,7 @@ import { editTransactionByUser } from "@/app/services/userEdits";
 import { flagPossibleGapOrDuplicate } from "@/app/services/coverage";
 import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
 import { partsByTransaction } from "@/app/services/parts";
+import { removeReimbursementsOf } from "@/app/services/reimbursements";
 
 export type UploadReviewParams = {
   fileRows: string[][];
@@ -289,6 +290,7 @@ export function useUploadReview(params: UploadReviewParams) {
 
     const rowIdentity = identities[currentIndex];
     let currentImportId = importId;
+    if (skip && createdId) removeReimbursementsOf(plenifyService, new Set([createdId]), Date.now());
     const markOfRemoved = skip && createdId ? storedMarkOf(createdId) : undefined;
     const splitOfRemoved = skip && createdId ? storedSplitOf(createdId) : undefined;
     try {

@@ -13,6 +13,7 @@ import * as coverage from "@/app/services/coverage";
 import * as userEdits from "@/app/services/userEdits";
 import { moveTransactionsToAccount } from "@/app/services/transactionsNeedingAttention";
 import * as matchesToReview from "@/app/services/matchesToReview";
+import * as reimbursements from "@/app/services/reimbursements";
 
 const mockPush = jest.fn();
 const mockService = {
@@ -44,6 +45,11 @@ jest.mock("@/app/services/accounts", () => ({
     ownAccounts.find((account) => account.id === accountId)?.name ?? "",
 }));
 
+jest.mock("@/app/services/reimbursements", () => ({
+  lockedPartsOf: () => new Set(),
+  removeReimbursementsOf: jest.fn(),
+}));
+
 jest.mock("@/app/services/fileImports", () => ({
   rowIdentities: (rows: unknown[]) => rows.map((_, index) => `row-${index}`),
   fileContentHash: () => "file-hash",
@@ -58,6 +64,7 @@ jest.mock("@/app/services/fileImports", () => ({
 }));
 
 const mockFileImports = jest.mocked(fileImports);
+const mockReimbursements = jest.mocked(reimbursements);
 
 jest.mock("@/app/services/matcher", () => ({
   candidatesForFileRow: jest.fn(),
@@ -252,6 +259,21 @@ describe("TransactionFormMapper", () => {
     expect(state?.skip).toBe(true);
     expect(state?.transactionId).toBeUndefined();
     screen.getByText(/Row 2 of 3/);
+  });
+
+  it("undoes the reimbursement of a skipped row before remembering its mark", () => {
+    renderMapper();
+    click("Save & Next");
+    click("Previous");
+    mockService.getTransaction.mockReturnValue({ mark: TransactionMark.EXCLUDED });
+    mockReimbursements.removeReimbursementsOf.mockImplementationOnce(() => mockService.getTransaction.mockReturnValue({}));
+
+    click("Remove & skip");
+    click("Previous");
+    click("Save & Next");
+
+    expect(mockReimbursements.removeReimbursementsOf).toHaveBeenCalledWith(mockService, new Set(["new-1"]), expect.any(Number));
+    expect(mockService.addTransaction.mock.calls[1][0]).not.toHaveProperty("mark");
   });
 
   it("saves a skipped row when it is reopened and saved", () => {

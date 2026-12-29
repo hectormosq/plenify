@@ -5,10 +5,18 @@ import Amount from "@app/components/amount/Amount";
 import { formatDate, plural } from "@app/components/accounts/wording";
 import { transactionHref } from "@app/components/transactions/transactionRoutes";
 import { SourceRecordKind, sourceRecordKindOf } from "@app/models/sources";
-import { descriptionText, isTransactionMark, isTransactionType, NO_MARK, SplitPart } from "@app/models/transaction";
+import {
+  descriptionText,
+  isTransactionMark,
+  isTransactionType,
+  NO_MARK,
+  SplitPart,
+  TransactionType,
+} from "@app/models/transaction";
 import { MARK_FIELD_NAME, MARK_TEXT } from "@app/components/transactions/markText";
 import { plenifyService } from "@app/services";
 import { withAbsorbed } from "@app/services/changeHistory";
+import { undoReimbursement } from "@app/services/reimbursements";
 import { Tables } from "@app/services/plenify";
 import { isFiniteNumber, isStoredDate } from "@app/services/storedTransactions";
 import { FieldChange, HistoryEntry, historyOf, restoreValue, undoChange } from "@app/services/transactionHistory";
@@ -124,6 +132,15 @@ function WhatHappened({ entry, openedId }: { entry: HistoryEntry; openedId: stri
       return <>Linked to {theOther}</>;
     case "unlink":
       return <>Unlinked from {theOther}</>;
+    case "reimburse":
+      return (
+        <>
+          {plenifyService.getTransaction(openedId)?.transactionType === TransactionType.INCOME ? "Repays " : "Repaid by "}
+          {theOther}
+        </>
+      );
+    case "undoReimbursement":
+      return <>Reimbursement with {theOther} undone</>;
     case "mirror":
       return <>Created the other side, {theOther}</>;
     case "edit":
@@ -191,9 +208,13 @@ interface EntryProps {
 
 function Entry({ entry, openedId, onChanged }: EntryProps) {
   const titleId = useId();
-  const { change, fields, fromJoined, joined, undoable } = entry;
+  const { change, fields, fromJoined, joined, undoable, reimbursementId } = entry;
 
   const undo = () => {
+    if (reimbursementId) {
+      undoReimbursement(plenifyService, reimbursementId);
+      return onChanged({ text: "Reimbursement undone." });
+    }
     const separatedId = undoChange(plenifyService, change);
     onChanged(
       change.action === "match"
@@ -227,7 +248,7 @@ function Entry({ entry, openedId, onChanged }: EntryProps) {
       {joined?.notesNotCarriedOver && (
         <p className={classes.lostNotes}>Its notes were not carried over: {joined.notesNotCarriedOver}</p>
       )}
-      {undoable && (
+      {(undoable || reimbursementId) && (
         <Button className={classes.undo} variant="outlined" size="small" aria-describedby={titleId} onClick={undo}>
           Undo
         </Button>

@@ -15,7 +15,12 @@ import { plenifyService } from "@/app/services";
 import { accountName } from "@/app/services/accounts";
 import { canBeSplit, MarkChoice, NO_MARK, signedAmount, SplitPart, Transaction, TransactionType } from "@/app/models/transaction";
 import SplitEditor, { newSplit } from "@/app/components/transactions/SplitEditor";
-import { MARK_FIELD_NAME, MARKED_HAS_NO_SPLIT, SPLIT_HAS_NO_MARK } from "@/app/components/transactions/markText";
+import {
+  HELD_BY_A_REIMBURSEMENT,
+  MARK_FIELD_NAME,
+  MARKED_HAS_NO_SPLIT,
+  SPLIT_HAS_NO_MARK,
+} from "@/app/components/transactions/markText";
 import TransactionMarkSelector from "@/app/components/buttons/TransactionMarkSelector";
 import { DEFAULT_CURRENCY } from "@/app/models/currencies";
 import Amount from "@/app/components/amount/Amount";
@@ -32,6 +37,7 @@ type TransactionRowCardProps = {
   onMarkChange?: (mark: MarkChoice) => void;
   split?: SplitPart[];
   onSplitChange?: (split: SplitPart[]) => void;
+  lockedParts?: ReadonlySet<string>;
   // The row's recorded decision is "skipped"; saving it again reverses that.
   skipped?: boolean;
 };
@@ -47,8 +53,10 @@ export default function TransactionRowCard({
   split = [],
   onSplitChange,
   skipped,
+  lockedParts,
 }: TransactionRowCardProps) {
   const isSplit = split.length > 0;
+  const heldWhole = !!lockedParts?.has("");
   return (
     <Card
       variant="outlined"
@@ -188,19 +196,20 @@ export default function TransactionRowCard({
                     parts={split}
                     onChange={(parts) => onSplitChange?.(parts)}
                     onUndo={() => onSplitChange?.([])}
+                    lockedParts={lockedParts}
                   />
                 </>
               ) : (
                 <Button
                   size="small"
                   variant="outlined"
-                  disabled={!canBeSplit({ amount: transaction.amount, mark })}
+                  disabled={heldWhole || !canBeSplit({ amount: transaction.amount, mark })}
                   onClick={() => onSplitChange?.(newSplit())}
                 >
                   Split
                 </Button>
               )}
-              {!!mark && !isSplit && (
+              {!!mark && !isSplit && !heldWhole && (
                 <Typography variant="body2" className={classes.mutedText}>
                   {MARKED_HAS_NO_SPLIT}
                 </Typography>
@@ -213,9 +222,14 @@ export default function TransactionRowCard({
               <TransactionMarkSelector
                 size="small"
                 value={mark}
-                disabled={isSplit}
+                disabled={isSplit || heldWhole}
                 onChange={(choice) => onMarkChange?.(choice)}
               />
+              {!!lockedParts?.size && (
+                <Typography variant="body2" className={classes.mutedText}>
+                  {HELD_BY_A_REIMBURSEMENT}
+                </Typography>
+              )}
               {isSplit && (
                 <Typography variant="body2" className={classes.mutedText}>
                   {SPLIT_HAS_NO_MARK}

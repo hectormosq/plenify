@@ -37,11 +37,17 @@ import { useAccountSetupGate } from "@app/hooks/useAccountSetupGate";
 import { ErrorMessage } from "@hookform/error-message";
 import TransactionTypeSelector from "@app/components/buttons/TransactionTypeSelector";
 import TransactionMarkSelector from "@app/components/buttons/TransactionMarkSelector";
-import { MARK_FIELD_NAME, MARKED_HAS_NO_SPLIT, SPLIT_HAS_NO_MARK } from "@app/components/transactions/markText";
+import {
+  HELD_BY_A_REIMBURSEMENT,
+  MARK_FIELD_NAME,
+  MARKED_HAS_NO_SPLIT,
+  SPLIT_HAS_NO_MARK,
+} from "@app/components/transactions/markText";
 import SplitEditor, { newSplit } from "@app/components/transactions/SplitEditor";
 import { plenifyService } from "@app/services";
 import { isAmountAndTypeFixed } from "@app/services/userEdits";
 import { followedTransactionOf, mirrorLostBy, mirrorOf } from "@app/services/linkedTransactions";
+import { lockedPartsOf } from "@app/services/reimbursements";
 import MirrorDialog, { mirrorOrigin } from "@app/components/transactions/MirrorDialog";
 import TransactionLink from "@app/components/transactions/TransactionLink";
 import Notice from "@app/components/Notice/Notice";
@@ -107,6 +113,9 @@ export default function AdminPage() {
   const amountAndTypeFixed = !!currentTransaction?.id && isAmountAndTypeFixed(plenifyService, currentTransaction.id);
   const followedId = transactionId ? followedTransactionOf(plenifyService, transactionId) : undefined;
   const mirrorId = transactionId ? mirrorOf(plenifyService, transactionId) : undefined;
+  const lockedParts = transactionId ? lockedPartsOf(plenifyService, transactionId) : new Set<string>();
+  const heldWhole = lockedParts.has("");
+  const reimbursed = lockedParts.size > 0;
   const [changesAsked, setChangesAsked] = useState<{ changes: TransactionChanges; mirrorId: string }>();
 
   useEffect(() => {
@@ -322,7 +331,7 @@ export default function AdminPage() {
                         <InputNumber
                           className={classes.form__item}
                           {...field}
-                          disabled={amountAndTypeFixed}
+                          disabled={amountAndTypeFixed || heldWhole}
                           prefix={accountCurrency}
                           onChange={(values) => {
                             field.onChange(values.floatValue);
@@ -410,7 +419,7 @@ export default function AdminPage() {
                       control={control}
                       rules={{ required: REQUIRED_FIELD_ERROR }}
                       render={({ field }) => (
-                        <TransactionTypeSelector {...field} disabled={amountAndTypeFixed} />
+                        <TransactionTypeSelector {...field} disabled={amountAndTypeFixed || reimbursed} />
                       )}
                     />
                     <ErrorMessage
@@ -427,6 +436,7 @@ export default function AdminPage() {
                     The amount and type come from the bank or file record. Split the Transaction to say what they were for.
                   </div>
                 )}
+                {reimbursed && <div className={classes.hint}>{HELD_BY_A_REIMBURSEMENT}</div>}
                 <Controller
                   name="split"
                   control={control}
@@ -440,6 +450,7 @@ export default function AdminPage() {
                           parts={field.value}
                           onChange={field.onChange}
                           onUndo={() => field.onChange([])}
+                          lockedParts={lockedParts}
                         />
                       </div>
                     ) : (
@@ -447,12 +458,12 @@ export default function AdminPage() {
                         <Button
                           className={classes.splitButton}
                           variant="outlined"
-                          disabled={!canBeSplit({ amount: Number(amount), mark })}
+                          disabled={heldWhole || !canBeSplit({ amount: Number(amount), mark })}
                           onClick={() => field.onChange(newSplit())}
                         >
                           Split
                         </Button>
-                        {!!mark && <div className={classes.hint}>{MARKED_HAS_NO_SPLIT}</div>}
+                        {!!mark && !heldWhole && <div className={classes.hint}>{MARKED_HAS_NO_SPLIT}</div>}
                       </div>
                     )
                   }
@@ -464,7 +475,11 @@ export default function AdminPage() {
                       name="mark"
                       control={control}
                       render={({ field }) => (
-                        <TransactionMarkSelector value={field.value} onChange={field.onChange} disabled={isSplit} />
+                        <TransactionMarkSelector
+                          value={field.value}
+                          onChange={field.onChange}
+                          disabled={isSplit || heldWhole}
+                        />
                       )}
                     />
                     {isSplit && <div className={classes.hint}>{SPLIT_HAS_NO_MARK}</div>}
@@ -508,6 +523,7 @@ export default function AdminPage() {
             <DialogContent>
               <DialogContentText id="alert-dialog-description">
                 {mirrorId ? `${mirrorOrigin(mirrorId)} Delete it too?` : "Do you want t delete the transaction ?."}
+                {reimbursed && " Its reimbursement is undone first, so the other side counts again."}
               </DialogContentText>
             </DialogContent>
             <DialogActions>

@@ -8,6 +8,7 @@ import { Tables } from "@app/services/plenify";
 import { Transaction, TransactionMark, TransactionType } from "@app/models/transaction";
 import { addManualTransaction } from "@app/services/sourceRecords";
 import { createMirror } from "@app/services/linkedTransactions";
+import { reimburse } from "@app/services/reimbursements";
 import AdminPage from "./page";
 
 jest.mock("tinybase/persisters/persister-indexed-db", () => ({
@@ -344,5 +345,64 @@ describe("a mirrored Transfer in manual entry", () => {
 
     await waitFor(() => expect(mockState.updateTransaction).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("a reimbursed Transaction in manual entry", () => {
+  const edit = (id: string) => {
+    mockParams.id = [id];
+    mockState.currentTransaction = plenifyService.getTransaction(id);
+    render(<AdminPage />);
+  };
+  const option = (group: string, name: string | RegExp) =>
+    within(screen.getByRole("group", { name: group })).getByRole("button", { name });
+
+  beforeEach(() => {
+    plenifyService.store.delTables();
+    plenifyService.defaultCategoryId = "c_default";
+    plenifyService.store.setTable(Tables.accounts, { main: account("Main account", "EUR") });
+    const add = (description: string, amount: number, transactionType: TransactionType) =>
+      addManualTransaction(plenifyService, {
+        accountId: "main",
+        date: new Date(2026, 0, 10),
+        description,
+        amount,
+        transactionType,
+        tags: ["c1"],
+      });
+    const dinner = add("Dinner", 100, TransactionType.EXPENSE);
+    const share = add("Share", 25, TransactionType.INCOME);
+    reimburse(plenifyService, { transaction: share, part: "" }, { transaction: dinner, part: "" });
+    mockState.deleteConfirmation = false;
+  });
+
+  const idOf = (description: string) =>
+    plenifyService.store
+      .getRowIds(Tables.transactions)
+      .find((id) => plenifyService.getTransaction(id)!.description === description)!;
+
+  it("can't change the mark, amount or type of the side excluded whole, and can't split it", () => {
+    edit(idOf("Share"));
+
+    expect(screen.getByPlaceholderText("EUR")).toBeDisabled();
+    expect(option("In totals", "Excluded")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Split" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "expense" })).toBeDisabled();
+    expect(screen.getByText(/Undo the reimbursement to change/)).toBeInTheDocument();
+  });
+
+  it("keeps the linked part and the whole Split", () => {
+    edit(idOf("Dinner"));
+
+    expect(within(screen.getByRole("group", { name: "Part 2" })).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo split" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "expense" })).toBeDisabled();
+  });
+
+  it("says that deleting it undoes the reimbursement first", () => {
+    mockState.deleteConfirmation = true;
+    edit(idOf("Dinner"));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("reimbursement is undone first");
   });
 });

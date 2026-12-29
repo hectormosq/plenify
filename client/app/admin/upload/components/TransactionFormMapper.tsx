@@ -29,6 +29,7 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useMemo, useState } from "react";
 import { plenifyService } from "@/app/services";
 import { accountsToOffer } from "@/app/services/accounts";
+import { lockedPartsOf } from "@/app/services/reimbursements";
 import Notice from "@/app/components/Notice/Notice";
 
 type TransactionFormMapperProps = {
@@ -186,6 +187,7 @@ export default function TransactionFormMapper(
           actions
           rowForm={rowForm}
           skipped={!!rowStates[currentIndex]?.skip}
+          lockedParts={lockedPartsOf(plenifyService, rowForm.transactionId ?? "")}
           onTagsChange={(tags) => updateRowForm({ tags })}
           onNotesChange={(notes) => updateRowForm({ notes })}
           mark={mark}

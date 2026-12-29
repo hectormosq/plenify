@@ -1,0 +1,63 @@
+.reimbursements,
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.links,
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 10px;
+  overflow-wrap: anywhere;
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
+  background: var(--pl-palette-background-paper);
+
+  a {
+    text-decoration: underline;
+  }
+}
+
+.undo {
+  margin-left: auto;
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.25rem 1rem;
+  width: 100%;
+  text-align: left;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  background: var(--pl-palette-background-paper);
+}
+
+.description {
+  flex: 1 1 10rem;
+}
+
+.partAmount {
+  margin-left: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hint {
+  color: var(--pl-palette-text-secondary);
+}

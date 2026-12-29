@@ -6,7 +6,7 @@ import CategoryTag from "@app/components/categories/CategoryTag";
 import { formatDate } from "@app/components/accounts/wording";
 import MatchMarks from "@app/components/transactions/MatchMarks";
 import TransactionMarkSelector from "@app/components/buttons/TransactionMarkSelector";
-import { MARK_FIELD_NAME, MARK_TEXT, SPLIT_HAS_NO_MARK } from "@app/components/transactions/markText";
+import { HELD_BY_A_REIMBURSEMENT, MARK_FIELD_NAME, MARK_TEXT, SPLIT_HAS_NO_MARK } from "@app/components/transactions/markText";
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import StoredRecord from "@app/components/transactions/StoredRecord";
 import {
@@ -31,6 +31,8 @@ import {
 } from "@app/services/linkedTransactions";
 import MirrorDialog from "@app/components/transactions/MirrorDialog";
 import OtherSide from "@app/components/transactions/OtherSide";
+import Reimbursements from "@app/components/transactions/Reimbursements";
+import { lockedPartsOf, reimbursablePartsOf } from "@app/services/reimbursements";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
 import History, { Outcome } from "./History";
 import SourceRecords from "./SourceRecords";
@@ -53,10 +55,11 @@ interface DetailsProps {
   transaction: Transaction;
   stored: StoredTransaction;
   follows: boolean;
+  held: boolean;
   onMark: (mark: MarkChoice) => void;
 }
 
-function Details({ transaction, stored, follows, onMark }: DetailsProps) {
+function Details({ transaction, stored, follows, held, onMark }: DetailsProps) {
   const categories = categoriesShownOf(transaction);
   const unless = (problem: AttentionProblem, value: ReactNode) =>
     stored.problems.includes(problem) ? <span className={classes.missing}>{problem}</span> : value;
@@ -86,10 +89,11 @@ function Details({ transaction, stored, follows, onMark }: DetailsProps) {
           size="small"
           value={transaction.mark ?? NO_MARK}
           onChange={onMark}
-          disabled={!!transaction.split || follows}
+          disabled={!!transaction.split || follows || held}
         />
         {transaction.split && <span className={classes.hint}>{SPLIT_HAS_NO_MARK}</span>}
         {follows && <span className={classes.hint}>{FOLLOWS_THE_OTHER_SIDE}</span>}
+        {held && <span className={classes.hint}>{HELD_BY_A_REIMBURSEMENT}</span>}
       </Detail>
     </dl>
   );
@@ -151,6 +155,9 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
   const hasAnotherSide =
     transaction.mark === TransactionMark.TRANSFER || !!otherSideOf(plenifyService, transactionId);
 
+  const lockedParts = lockedPartsOf(plenifyService, transactionId);
+  const hasReimbursements = lockedParts.size > 0 || reimbursablePartsOf(plenifyService, transactionId).length > 0;
+
   const saveSplit = (split: SplitPart[]) => {
     editTransactionByUser(plenifyService, { id: transactionId, split });
     changed({
@@ -168,7 +175,13 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
           {follows ? "Delete transaction" : "Edit transaction"}
         </Button>
       </header>
-      <Details transaction={transaction} stored={stored} follows={follows} onMark={markTransaction} />
+      <Details
+        transaction={transaction}
+        stored={stored}
+        follows={follows}
+        held={lockedParts.has("")}
+        onMark={markTransaction}
+      />
       <MatchMarks transaction={transaction} />
       {hasAnotherSide && (
         <section className={classes.section} aria-labelledby="other-side">
@@ -176,7 +189,13 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
           <OtherSide transactionId={transactionId} onChanged={(text) => changed({ text })} />
         </section>
       )}
-      <Split transaction={transaction} onSave={saveSplit} />
+      <Split transaction={transaction} lockedParts={lockedParts} onSave={saveSplit} />
+      {hasReimbursements && (
+        <section className={classes.section} aria-labelledby="reimbursements">
+          <h2 id="reimbursements">Reimbursements</h2>
+          <Reimbursements transactionId={transactionId} onChanged={(text) => changed({ text })} />
+        </section>
+      )}
       {outcome && <OutcomeMessage outcome={outcome} />}
       <SourceRecords
         transactionId={transactionId}

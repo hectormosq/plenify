@@ -11,3 +11,5 @@ export const MARK_TEXT: Record<MarkChoice, string> = {
   [TransactionMark.EXCLUDED]: "Excluded",
   [TransactionMark.TRANSFER]: "Transfer",
 };
+
+export const HELD_BY_A_REIMBURSEMENT = "Linked to a reimbursement. Undo the reimbursement to change it.";

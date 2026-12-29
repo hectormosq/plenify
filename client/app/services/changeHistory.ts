@@ -15,7 +15,9 @@ export type ChangeAction =
   | "edit"
   | "link"
   | "unlink"
-  | "mirror";
+  | "mirror"
+  | "reimburse"
+  | "undoReimbursement";
 
 export interface NewChange {
   automatic: boolean;

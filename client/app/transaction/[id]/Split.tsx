@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@mui/material";
 import Amount from "@app/components/amount/Amount";
 import CategoryTag from "@app/components/categories/CategoryTag";
-import { MARKED_HAS_NO_SPLIT } from "@app/components/transactions/markText";
+import { HELD_BY_A_REIMBURSEMENT, MARKED_HAS_NO_SPLIT } from "@app/components/transactions/markText";
 import SplitEditor, { newSplit } from "@app/components/transactions/SplitEditor";
 import { canBeSplit, countedSumOf, isCompleteSplit, SplitPart, Transaction } from "@app/models/transaction";
 import classes from "./Split.module.scss";
@@ -33,10 +33,11 @@ function Parts({ transaction }: { transaction: Transaction }) {
 
 interface SplitProps {
   transaction: Transaction;
+  lockedParts: ReadonlySet<string>;
   onSave: (split: SplitPart[]) => void;
 }
 
-export default function Split({ transaction, onSave }: SplitProps) {
+export default function Split({ transaction, lockedParts, onSave }: SplitProps) {
   const [draft, setDraft] = useState<SplitPart[]>();
   const { split, amount, currency, mark } = transaction;
 
@@ -50,7 +51,13 @@ export default function Split({ transaction, onSave }: SplitProps) {
       <h2 id="split">Split</h2>
       {draft ? (
         <>
-          <SplitEditor total={amount} currency={currency ?? ""} parts={draft} onChange={setDraft} />
+          <SplitEditor
+            total={amount}
+            currency={currency ?? ""}
+            parts={draft}
+            onChange={setDraft}
+            lockedParts={lockedParts}
+          />
           <div className={classes.actions}>
             <Button variant="contained" disabled={!isCompleteSplit(draft, amount)} onClick={() => save(draft)}>
               Save split
@@ -65,10 +72,11 @@ export default function Split({ transaction, onSave }: SplitProps) {
             <Button variant="outlined" onClick={() => setDraft(split)}>
               Edit split
             </Button>
-            <Button color="secondary" onClick={() => save([])}>
+            <Button color="secondary" disabled={!!lockedParts.size} onClick={() => save([])}>
               Undo split
             </Button>
           </div>
+          {lockedParts.size > 0 && <p className={classes.hint}>{HELD_BY_A_REIMBURSEMENT}</p>}
         </>
       ) : (
         <>
@@ -77,7 +85,7 @@ export default function Split({ transaction, onSave }: SplitProps) {
               Split
             </Button>
           </div>
-          {mark && <p className={classes.hint}>{MARKED_HAS_NO_SPLIT}</p>}
+          {mark && !lockedParts.size && <p className={classes.hint}>{MARKED_HAS_NO_SPLIT}</p>}
         </>
       )}
     </section>
