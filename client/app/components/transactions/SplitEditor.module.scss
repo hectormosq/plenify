@@ -51,6 +51,10 @@
   color: var(--pl-palette-text-secondary);
 }
 
+.held {
+  background: var(--pl-palette-background-paper);
+}
+
 .amount > * {
   width: 100%;
 }

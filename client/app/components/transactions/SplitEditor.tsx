@@ -24,7 +24,7 @@ interface PartProps {
 
 function LockedPart({ part, number, currency }: Pick<PartProps, "part" | "number" | "currency">) {
   return (
-    <div className={classes.part} role="group" aria-label={`Part ${number}`}>
+    <div className={`${classes.part} ${classes.held}`} role="group" aria-label={`Part ${number}`}>
       <div className={classes.locked}>
         <Amount value={part.amount} currency={currency} />
         {part.categories.map((category) => (
