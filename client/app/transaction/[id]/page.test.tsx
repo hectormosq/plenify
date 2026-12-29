@@ -666,3 +666,59 @@ describe("reimbursements on the page of a Transaction", () => {
     expect(plenifyService.getTransaction("dinner")!.split).toBeUndefined();
   });
 });
+
+describe("a possible Transfer on the page of a Transaction", () => {
+  const received = { ...coffee, accountId: "card", description: "Payment received", transactionType: "INCOME", notes: "" };
+
+  beforeEach(() => {
+    mockStoreReady = true;
+    plenifyService.store.delTables();
+    plenifyService.store.delValues();
+    plenifyService.defaultCategoryId = "c_default";
+    plenifyService.store.setTable(Tables.accounts, {
+      main: { name: "Main account", kind: "Current", currency: "EUR", sample: false, createdTs: 1 },
+      card: { name: "Card", kind: "Card", currency: "EUR", sample: false, createdTs: 1 },
+    });
+    plenifyService.store.setTable(Tables.transactions, { coffee, received });
+  });
+
+  const possible = () => screen.queryByRole("region", { name: "Possible Transfer" });
+  const history = () => within(screen.getByRole("region", { name: "History" }));
+
+  it.each([
+    ["coffee", "Payment received"],
+    ["received", "Coffee corner"],
+  ])("is offered on both sides, from %s", (id, other) => {
+    openTransaction(id);
+
+    expect(within(possible()!).getByRole("link", { name: other })).toBeInTheDocument();
+  });
+
+  it("is accepted there and undone from the History", () => {
+    openTransaction("coffee");
+
+    fireEvent.click(within(possible()!).getByRole("button", { name: "Mark both as Transfer" }));
+
+    expect(possible()).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Marked both as Transfer and linked them.");
+    expect(history().getByRole("listitem")).toHaveTextContent("Linked to Payment received, as suggested");
+
+    fireEvent.click(history().getByRole("button", { name: "Undo" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Transfer undone.");
+    expect(plenifyService.getTransaction("coffee")?.mark).toBeUndefined();
+    expect(plenifyService.getTransaction("received")?.mark).toBeUndefined();
+    expect(history().queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(possible()).toBeInTheDocument();
+  });
+
+  it("is gone once said not to be one", () => {
+    openTransaction("received");
+
+    fireEvent.click(within(possible()!).getByRole("button", { name: "Not a Transfer" }));
+
+    expect(possible()).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("won't be offered again");
+    expect(history().getByRole("listitem")).toHaveTextContent("Not a Transfer with Coffee corner");
+  });
+});

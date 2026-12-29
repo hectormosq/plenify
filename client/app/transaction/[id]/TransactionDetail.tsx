@@ -31,6 +31,8 @@ import {
 } from "@app/services/linkedTransactions";
 import MirrorDialog from "@app/components/transactions/MirrorDialog";
 import OtherSide from "@app/components/transactions/OtherSide";
+import PossibleTransfer from "@app/components/transactions/PossibleTransfer";
+import { transferCandidates } from "@app/services/transferSuggestions";
 import Reimbursements from "@app/components/transactions/Reimbursements";
 import { lockedPartsOf, reimbursablePartsOf } from "@app/services/reimbursements";
 import { AttentionProblem, StoredTransaction, storedTransactionOf } from "@app/services/storedTransactions";
@@ -187,6 +189,12 @@ export default function TransactionDetail({ transactionId }: { transactionId: st
         <section className={classes.section} aria-labelledby="other-side">
           <h2 id="other-side">Other side</h2>
           <OtherSide transactionId={transactionId} onChanged={(text) => changed({ text })} />
+        </section>
+      )}
+      {transferCandidates(plenifyService, transactionId).length > 0 && (
+        <section className={classes.section} aria-labelledby="possible-transfer">
+          <h2 id="possible-transfer">Possible Transfer</h2>
+          <PossibleTransfer transactionId={transactionId} onChanged={(text) => changed({ text })} />
         </section>
       )}
       <Split transaction={transaction} lockedParts={lockedParts} onSave={saveSplit} />

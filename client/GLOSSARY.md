@@ -57,8 +57,12 @@ Recognising that a new Source record and an existing Transaction are the same mo
 _Avoid_: Duplicate (for a matched movement), merge (in user-facing language)
 
 **Matches to review**:
-The Transactions with a possible Match the user hasn't decided yet; each shows its candidates side by side, and the user joins one, picks another, or says they are different movements, after which that pair is never offered again. A Match made automatically stays visible and can be undone, but isn't waiting for review.
+The Transactions with a possible Match the user hasn't decided yet; each shows its candidates side by side, and the user joins one, picks another, or says they are different movements, after which that pair is never offered again. A Match made automatically stays visible and can be undone, but isn't waiting for review. Possible Transfers are listed and counted with them.
 _Avoid_: Duplicates, inbox, Unreviewed transaction (that is a Transaction from the bank the user hasn't confirmed yet)
+
+**Possible Transfer**:
+Two Transactions that look like the two sides of one Transfer: different Accounts, one Income and one Expense, the same amount and currency, at most 4 days apart; never Sample data, or a Transaction that is split, Excluded, reimbursed or already linked. The app only suggests: the user accepts, which marks and links both and can be undone from the Change history, or says it is not a Transfer, after which that pair is never offered again.
+_Avoid_: Possible match (that is one movement recorded twice), detected transfer
 
 **Import**:
 One upload of one file into an Account; the Source records it brought in point back to it.

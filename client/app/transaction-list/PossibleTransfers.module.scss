@@ -1,0 +1,25 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 10px;
+  border: 1px solid var(--pl-palette-info-main);
+  border-radius: calc(2 * var(--pl-shape-borderRadius));
+  background-color: var(--pl-palette-background-paper);
+}
+
+.hint {
+  margin: 0;
+  color: var(--pl-palette-text-secondary);
+}
+
+.outcome {
+  margin: 0;
+  color: color-mix(in srgb, var(--pl-palette-info-main) 70%, var(--pl-palette-text-primary));
+}
