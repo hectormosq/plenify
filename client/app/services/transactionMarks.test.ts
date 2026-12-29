@@ -260,7 +260,7 @@ describe("Matching and the mark", () => {
 
 const connection: BankConnection = {
   id: "conn-1",
-  provider: "mock",
+  provider: "invented",
   institution: { name: "Demo Bank", country: "XX" },
   validUntil: "2027-05-20T00:00:00Z",
   createdAt: "2026-03-01T10:00:00Z",
