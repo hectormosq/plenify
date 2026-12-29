@@ -35,7 +35,7 @@ The repository is public, and so are its issues and pull requests.
 
 ## Long commands
 
-- A command of more than about three minutes moves to the background. Wait for it with a blocking command that ends when its result appears: your run ends when your turn does.
+- `npm run check`, `npm run e2e` and `npm run shots:*` can take more than three minutes: start each one in the background. Any other command that long moves there by itself. Wait for it with a blocking command that ends when its result appears: your run ends when your turn does.
 - Send Playwright's output to a log file with `--reporter=list`. Piping it to `tail` hides everything until the end.
 - Keep the end-to-end suite quick: its CI job is cut off at 15 minutes. Reuse an open screen for several checks, and report how long the suite takes.
 

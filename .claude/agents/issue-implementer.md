@@ -32,12 +32,12 @@ Call the Skill tool with `mattpocock-skills:tdd`. The acceptance criteria are th
 ## 5. Verify
 
 - `npm run check` and `npm run e2e` pass on the final commit.
-- `npm run shots:compare`, with the same groups, if you photographed the start. Look at every difference and either explain it by a criterion or fix it.
+- `npm run shots:compare`, with the same groups, if you photographed the start. Look at every difference and either explain it by a criterion or fix it. A group that you added has nothing to compare with: photograph it on the finished code with `npm run shots:before -- -g "<group>"` and look at every image.
 - Whatever no test proves, check in the sandbox with the `verify-in-sandbox` skill.
 
 ## 6. Review
 
-Commit, then call the Skill tool with `mattpocock-skills:code-review` against `origin/main`; you may start the two subagents it asks for. Fix what it finds within the issue's scope and verify again.
+Commit, then call the Skill tool with `mattpocock-skills:code-review` against `origin/main`; you may start the two subagents it asks for. Fix what it finds within the issue's scope and verify again. When a fix changes behaviour, review again from the commit you reviewed last, until a review leads to no such fix.
 
 ## 7. Deliver
 
