@@ -75,8 +75,10 @@ export function mirrorLostBy(service: PlenifyService, { id, mark, accountId }: T
   const mirrorId = mirrorOf(service, id);
   if (!mirrorId) return;
   const losesTheMark = mark !== undefined && mark !== TransactionMark.TRANSFER;
-  const joinsItsAccount = accountId === service.store.getCell(Tables.transactions, mirrorId, "accountId");
-  return losesTheMark || joinsItsAccount ? mirrorId : undefined;
+  const joinsItsAccount = accountId === cellOf(service, mirrorId, "accountId");
+  const newCurrency = accountId && service.store.getCell(Tables.accounts, accountId, "currency");
+  const leavesItsCurrency = !!newCurrency && newCurrency !== cellOf(service, mirrorId, "currency");
+  return losesTheMark || joinsItsAccount || leavesItsCurrency ? mirrorId : undefined;
 }
 
 const isKeptByHand = (service: PlenifyService, accountId: string) =>

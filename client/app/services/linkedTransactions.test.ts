@@ -697,9 +697,11 @@ describe("joining a linked Transaction into one that can't be a Transfer", () =>
 });
 
 describe("a pair moved to another currency", () => {
-  it("is unlinked", () => {
+  it("is unlinked, after asking about the mirror", () => {
     const { service, origin } = withMirror();
     service.store.setRow(Tables.accounts, "abroad", { name: "Abroad", kind: "Current", currency: "USD" });
+
+    expect(mirrorLostBy(service, { id: origin, accountId: "abroad" })).toBeDefined();
 
     editTransactionByUser(service, { id: origin, accountId: "abroad" });
 
