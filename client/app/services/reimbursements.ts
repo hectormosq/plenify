@@ -6,7 +6,8 @@ import { asOneAction, writeChange } from "./changeHistory";
 import { categoriesOrDefault, partsOf } from "./parts";
 import { isoDate } from "./sourceRecords";
 import { isFiniteNumber } from "./storedTransactions";
-import { categoriesOf, fieldsChangedBetween, transactionValuesOf, TransactionValues } from "./transactionValues";
+import { categoriesOf, changedValuesOf, transactionValuesOf, TransactionValues } from "./transactionValues";
+import { setCategories } from "./matcher";
 import { editedFieldsOf } from "./userEdits";
 import type { ChangeStamp, MovedLink } from "./linkedTransactions";
 import {
@@ -109,13 +110,6 @@ function setMark(service: PlenifyService, transactionId: string, mark: string) {
   else service.store.delCell(Tables.transactions, transactionId, "mark");
 }
 
-function setCategories(service: PlenifyService, transactionId: string, categories: string[]) {
-  service.deleteTransactionCategories(transactionId);
-  for (const category of categories) {
-    service.store.setRow(Tables.transactionCategories, v4(), { transaction: transactionId, category });
-  }
-}
-
 const sameCategories = (a: string[], b: string[]) => [...a].sort().join("|") === [...b].sort().join("|");
 
 function portionsOf({ split, mark, amount, tags }: Transaction): Portion[] {
@@ -160,7 +154,7 @@ export interface ExpenseToReimburse {
 function isFoundBy(search: string, { transaction, choices }: ExpenseToReimburse) {
   const text = search.trim();
   if (!text) return true;
-  const amount = Number(text.replace(",", "."));
+  const amount = Number(text.replace(/[.,](?=\d{3}(\D|$))/g, "").replace(",", "."));
   const amounts = [transaction.amount, ...choices.map((choice) => choice.amount)];
   return (
     descriptionMatches(transaction.description, text) ||
@@ -275,14 +269,8 @@ function release(service: PlenifyService, side: Side) {
   writePartsOrWhole(service, transactionId, merged ? merge(service, transactionId, parts, target, part) : parts);
 }
 
-const FIELDS_A_REIMBURSEMENT_CHANGES = ["mark", "split", "tags"];
-
-function valuesChangedSince(service: PlenifyService, transactionId: string, before: TransactionValues) {
-  const after = transactionValuesOf(service, transactionId);
-  const changed = fieldsChangedBetween(before, after).filter((field) => FIELDS_A_REIMBURSEMENT_CHANGES.includes(field));
-  const only = (values: TransactionValues) => Object.fromEntries(changed.map((field) => [field, values[field]]));
-  return { before: only(before), after: only(after) };
-}
+const valuesChangedSince = (service: PlenifyService, transactionId: string, before: TransactionValues) =>
+  changedValuesOf(before, transactionValuesOf(service, transactionId), ["mark", "split", "tags"]);
 
 function recordChange(
   service: PlenifyService,
@@ -445,7 +433,7 @@ interface State {
 
 type Lineage = Record<string, Record<string, string>>;
 
-export interface OtherBefore {
+export interface ChangedByAMatch {
   before: State & { lineage: Lineage };
   after: State;
 }
@@ -472,7 +460,7 @@ const lineageOf = (service: PlenifyService, transactionId: string): Lineage =>
     })
   );
 
-function restoreState(service: PlenifyService, transactionId: string, state: OtherBefore["before"]) {
+function restoreState(service: PlenifyService, transactionId: string, state: ChangedByAMatch["before"]) {
   setMark(service, transactionId, state.mark);
   if (!sameCategories(state.tags, categoriesOf(service, transactionId))) {
     setCategories(service, transactionId, state.tags);
@@ -500,6 +488,7 @@ function canCarry(service: PlenifyService, fromId: string, toId: string, links: 
 
 function carry(service: PlenifyService, fromId: string, toId: string, links: Link[], stamp: ChangeStamp) {
   const before = transactionValuesOf(service, toId);
+  const state = { ...stateOf(service, toId), lineage: {} };
   const wasExcluded = markOf(service, toId) === TransactionMark.EXCLUDED;
   const parts = partsOf(service, fromId);
   const newIds = new Map(parts.map((part) => [part.id, v4()]));
@@ -532,7 +521,8 @@ function carry(service: PlenifyService, fromId: string, toId: string, links: Lin
     recordChange(service, "reimburse", otherId, toId, link.id, { before: {}, after: {} }, stamp);
     return { id: link.id, row, moved: true };
   });
-  return { links: moved, values: valuesChangedSince(service, toId, before) };
+  const changed: ChangedByAMatch = { before: state, after: stateOf(service, toId) };
+  return { links: moved.map((entry) => ({ ...entry, changed })), values: valuesChangedSince(service, toId, before) };
 }
 
 function drop(service: PlenifyService, fromId: string, links: Link[], stamp: ChangeStamp): MovedLink[] {
@@ -555,10 +545,10 @@ function drop(service: PlenifyService, fromId: string, links: Link[], stamp: Cha
   return links.map((link, index) => {
     const otherId = otherSides[index].transaction;
     const { state, values } = earlier.get(otherId)!;
-    const changed = valuesChangedSince(service, otherId, values);
-    recordChange(service, "undoReimbursement", otherId, fromId, link.id, changed, stamp);
-    const other: OtherBefore = { before: state, after: stateOf(service, otherId) };
-    return { id: link.id, row: rows[index], moved: false, other };
+    const difference = valuesChangedSince(service, otherId, values);
+    recordChange(service, "undoReimbursement", otherId, fromId, link.id, difference, stamp);
+    const changed: ChangedByAMatch = { before: state, after: stateOf(service, otherId) };
+    return { id: link.id, row: rows[index], moved: false, changed };
   });
 }
 
@@ -572,6 +562,27 @@ export function handOverReimbursements(service: PlenifyService, fromId: string, 
 
 export const isReimbursementRow = (row: Row) => row.kind === REIMBURSEMENT_LINK;
 
+function clearCarried(
+  service: PlenifyService,
+  survivorId: string,
+  returningIds: string[],
+  { before, after }: ChangedByAMatch
+) {
+  const untouched =
+    comparableState(stateOf(service, survivorId)) === comparableState(after) &&
+    rowsTouching(service, survivorId).every((link) => returningIds.includes(link.id));
+  const carried: Side = { transaction: survivorId, part: "", origin: "", excluded: before.mark !== TransactionMark.EXCLUDED };
+  for (const id of returningIds) {
+    const { part, origin } = linkIn(service, id)![roleAt(linkIn(service, id)!, survivorId)];
+    service.store.delRow(Tables.links, id);
+    if (!untouched) release(service, { ...carried, part, origin });
+  }
+  if (untouched) return restoreState(service, survivorId, before);
+  for (const { id } of after.parts) {
+    if (!holderOf(service, { transaction: survivorId, part: id })) release(service, { ...carried, part: id });
+  }
+}
+
 export function giveBackReimbursements(
   service: PlenifyService,
   links: MovedLink[],
@@ -583,20 +594,19 @@ export function giveBackReimbursements(
     const role: Role = entry.row.fromTransaction === absorbedId ? "expense" : "payment";
     return { ...entry, role, otherId: sideOf(entry.row, otherRole(role)).transaction };
   });
-  const returning = entries.filter(({ id, moved, role, otherId, other }) => {
+  const returning = entries.filter(({ id, moved, role, otherId, changed }) => {
     if (!exists(service, otherId)) return false;
     if (moved) return linkIn(service, id)?.[role].transaction === survivorId;
-    return comparableState(stateOf(service, otherId)) === comparableState(other!.after);
+    return comparableState(stateOf(service, otherId)) === comparableState(changed!.after);
   });
-  for (const { id, moved, role } of returning) {
-    if (!moved) continue;
-    const current = linkIn(service, id)!;
-    service.store.delRow(Tables.links, id);
-    release(service, current[role]);
+  const carried = entries.find((entry) => entry.moved)?.changed;
+  if (carried) {
+    const returningIds = returning.filter((entry) => entry.moved).map((entry) => entry.id);
+    clearCarried(service, survivorId, returningIds, carried);
   }
-  for (const { id, row, moved, otherId, other } of returning) {
+  for (const { id, row, moved, otherId, changed } of returning) {
     const before = transactionValuesOf(service, otherId);
-    if (!moved) restoreState(service, otherId, other!.before);
+    if (!moved) restoreState(service, otherId, changed!.before);
     service.store.setRow(Tables.links, id, row);
     recordChange(service, "reimburse", otherId, absorbedId, id, valuesChangedSince(service, otherId, before), stamp);
   }

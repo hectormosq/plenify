@@ -89,14 +89,14 @@ const FIELDS_A_SPLIT_DECIDES: TransactionField[] = ["amount", "tags", "mark"];
 
 function canRestore(service: PlenifyService, transactionId: string, field: TransactionField, value: unknown) {
   if (followedTransactionOf(service, transactionId)) return false;
+  if (!canHold(service, field, value)) return false;
   if (mirrorLostBy(service, { id: transactionId, [field]: value })) return false;
   if (changesWhatAReimbursementHolds(service, { id: transactionId, [field]: value })) return false;
   if (field === "accountId" && wouldUndoAReimbursement(service, { id: transactionId, accountId: String(value) })) {
     return false;
   }
   if (partsOf(service, transactionId).length && FIELDS_A_SPLIT_DECIDES.includes(field)) return false;
-  if (isFixedByARecord(service, transactionId, [field])) return false;
-  return canHold(service, field, value);
+  return !isFixedByARecord(service, transactionId, [field]);
 }
 
 export function historyOf(service: PlenifyService, transactionId: string): HistoryEntry[] {

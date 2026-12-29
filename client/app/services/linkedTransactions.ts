@@ -24,7 +24,7 @@ import {
   handOverReimbursements,
   isReimbursementLinked,
   isReimbursementRow,
-  OtherBefore,
+  ChangedByAMatch,
   removeReimbursementsOf,
   settleReimbursements,
 } from "./reimbursements";
@@ -131,7 +131,7 @@ export interface MovedLink {
   id: string;
   row: Row;
   moved: boolean;
-  other?: OtherBefore;
+  changed?: ChangedByAMatch;
 }
 
 const endOf = (transactionId: string, row: Row): End => (row.fromTransaction === transactionId ? "from" : "to");

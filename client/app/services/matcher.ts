@@ -17,7 +17,7 @@ import {
 } from "./sourceRecords";
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
-import { categoriesOf, fieldsChangedBetween, transactionValuesOf, TransactionValues } from "./transactionValues";
+import { categoriesOf, changedValuesOf, transactionValuesOf } from "./transactionValues";
 import { ChangeStamp, giveBackLinks, handOverLinks, settleLinks } from "./linkedTransactions";
 import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
@@ -100,7 +100,7 @@ export function candidatesFor(service: PlenifyService, incoming: IncomingRecord)
     .map(({ transactionId, typedByHand }) => ({ transactionId, typedByHand }));
 }
 
-function setCategories(service: PlenifyService, transactionId: string, categories: string[]) {
+export function setCategories(service: PlenifyService, transactionId: string, categories: string[]) {
   service.deleteTransactionCategories(transactionId);
   for (const category of categories) {
     service.store.setRow(Tables.transactionCategories, v4(), { transaction: transactionId, category });
@@ -181,12 +181,6 @@ function markBeforeMatch(service: PlenifyService, transactionId: string, match: 
   if (match.before.mark === undefined || locked || current !== match.after.mark) return;
   if (match.before.mark) service.store.setCell(Tables.transactions, transactionId, "mark", String(match.before.mark));
   else service.store.delCell(Tables.transactions, transactionId, "mark");
-}
-
-function changedByLinks(before: TransactionValues, after: TransactionValues) {
-  const changed = fieldsChangedBetween(before, after).filter((field) => field === "mark" || field === "split");
-  const only = (values: TransactionValues) => Object.fromEntries(changed.map((field) => [field, values[field]]));
-  return { before: only(before), after: only(after) };
 }
 
 function dropAbsorbed(service: PlenifyService, absorbed: AbsorbedTransaction) {
@@ -307,7 +301,7 @@ function moveRecordToOwnTransaction(service: PlenifyService, recordId: string, a
       if (returnsLinks) giveBackLinks(service, absorbed.links!, transactionId, detachedId, { now });
       restoreValuesBeforeMatch(service, transactionId, match);
       if (returnsLinks) markBeforeMatch(service, transactionId, match);
-      const linked = changedByLinks(linkedBefore, transactionValuesOf(service, transactionId));
+      const linked = changedValuesOf(linkedBefore, transactionValuesOf(service, transactionId), ["mark", "split"]);
       const survivor = {
         ...change,
         before: { ...before, ...linked.before },

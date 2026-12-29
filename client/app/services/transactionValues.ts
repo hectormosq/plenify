@@ -58,3 +58,9 @@ export const fieldsChangedBetween = (before: TransactionValues, after: Transacti
       after[field] !== undefined &&
       comparable(field, before[field]) !== comparable(field, after[field])
   );
+
+export function changedValuesOf(before: TransactionValues, after: TransactionValues, fields: TransactionField[]) {
+  const changed = fieldsChangedBetween(before, after).filter((field) => fields.includes(field));
+  const only = (values: TransactionValues) => Object.fromEntries(changed.map((field) => [field, values[field]]));
+  return { before: only(before), after: only(after) };
+}
