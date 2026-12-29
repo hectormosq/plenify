@@ -2,6 +2,7 @@
 
 import { usePlenifyState } from "@app/hooks/usePlenifyState";
 import {
+  canBeSplit,
   isCompleteSplit,
   isValidDate,
   MarkChoice,
@@ -419,7 +420,7 @@ export default function AdminPage() {
                       <Button
                         className={classes.splitButton}
                         variant="outlined"
-                        disabled={!!mark || !(Number(amount) > 0)}
+                        disabled={!canBeSplit({ amount: Number(amount), mark })}
                         onClick={() => field.onChange(newSplit())}
                       >
                         Split

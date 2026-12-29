@@ -272,10 +272,7 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
                 <td>
                   <TransactionLink id={transaction.id} description={String(transaction.cells.description ?? "")} />{" "}
                   <MarkLabel mark={markOf(transaction)} />{" "}
-                  <SplitLabel
-                    split={transaction.parts.length ? transaction.parts : undefined}
-                    currency={String(transaction.cells.currency ?? "")}
-                  />
+                  <SplitLabel split={transaction.parts} currency={String(transaction.cells.currency ?? "")} />
                 </td>
                 <td className={classes.amount}><StoredAmount cells={transaction.cells} /></td>
                 <td>{transaction.accountName}</td>

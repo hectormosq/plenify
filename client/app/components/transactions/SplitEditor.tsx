@@ -77,7 +77,7 @@ export default function SplitEditor({ total, currency, parts, onChange, onUndo }
           onRemove={parts.length > 2 ? () => onChange(parts.filter((each) => each.id !== part.id)) : undefined}
         />
       ))}
-      <p role="status" className={isCompleteSplit(parts, total) ? classes.left : classes.unassigned}>
+      <p role="status" className={isCompleteSplit(parts, total) ? classes.complete : classes.incomplete}>
         Left to assign: <Amount value={left} currency={currency} />
         {left === 0 && !isCompleteSplit(parts, total) && ". Each part needs an amount above zero."}
       </p>

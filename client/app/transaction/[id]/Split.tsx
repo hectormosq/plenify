@@ -4,7 +4,7 @@ import Amount from "@app/components/amount/Amount";
 import CategoryTag from "@app/components/categories/CategoryTag";
 import { MARKED_HAS_NO_SPLIT } from "@app/components/transactions/markText";
 import SplitEditor, { newSplit } from "@app/components/transactions/SplitEditor";
-import { countedSumOf, isCompleteSplit, SplitPart, Transaction } from "@app/models/transaction";
+import { canBeSplit, countedSumOf, isCompleteSplit, SplitPart, Transaction } from "@app/models/transaction";
 import classes from "./Split.module.scss";
 
 function Parts({ transaction }: { transaction: Transaction }) {
@@ -73,7 +73,7 @@ export default function Split({ transaction, onSave }: SplitProps) {
       ) : (
         <>
           <div className={classes.actions}>
-            <Button variant="outlined" disabled={!!mark || !(amount > 0)} onClick={() => setDraft(newSplit())}>
+            <Button variant="outlined" disabled={!canBeSplit({ amount, mark })} onClick={() => setDraft(newSplit())}>
               Split
             </Button>
           </div>

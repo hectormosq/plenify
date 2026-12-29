@@ -476,10 +476,7 @@ export function useUploadReview(params: UploadReviewParams) {
       parsedRows.map((row) => {
         const state = rowStates[row.index];
         const parts = state?.split ?? storedSplitOf(state?.transactionId);
-        return {
-          ...row,
-          tags: categoriesShownOf({ split: parts.length ? parts : undefined, tags: state?.tags ?? [] }),
-        };
+        return { ...row, tags: categoriesShownOf({ split: parts, tags: state?.tags ?? [] }) };
       }),
     [parsedRows, rowStates]
   );

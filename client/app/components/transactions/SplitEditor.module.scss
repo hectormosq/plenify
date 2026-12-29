@@ -27,11 +27,11 @@
   margin: 0;
 }
 
-.left {
+.complete {
   color: var(--pl-palette-text-secondary);
 }
 
-.unassigned {
+.incomplete {
   color: var(--pl-palette-error-main);
   font-weight: 600;
 }

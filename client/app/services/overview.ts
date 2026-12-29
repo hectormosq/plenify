@@ -18,7 +18,7 @@ import dayjs from "dayjs";
 import { TransactionService } from "./transaction";
 import { DIFF_CATEGORY } from "../models/categories";
 
-const notListedIn = (listed: Transaction[], elsewhere: Transaction[]) =>
+const remaindersNotIn = (listed: Transaction[], elsewhere: Transaction[]) =>
   listed.flatMap((transaction) => {
     const taken = centsOf(elsewhere.filter(({ id }) => id === transaction.id).map(({ amount }) => amount));
     const left = cents(transaction.amount) - taken;
@@ -211,15 +211,15 @@ export default class OverviewService {
             ...parent,
             amount: diff,
             transactionsByType: {
-              [UtilsType.ALL]: notListedIn(
+              [UtilsType.ALL]: remaindersNotIn(
                 diffTransactionsByType[UtilsType.ALL],
                 existingTransactionsByType[UtilsType.ALL]
               ),
-              [TransactionType.EXPENSE]: notListedIn(
+              [TransactionType.EXPENSE]: remaindersNotIn(
                 diffTransactionsByType[TransactionType.EXPENSE],
                 existingTransactionsByType[TransactionType.EXPENSE]
               ),
-              [TransactionType.INCOME]: notListedIn(
+              [TransactionType.INCOME]: remaindersNotIn(
                 diffTransactionsByType[TransactionType.INCOME],
                 existingTransactionsByType[TransactionType.INCOME]
               ),

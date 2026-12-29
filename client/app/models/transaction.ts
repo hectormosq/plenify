@@ -93,7 +93,9 @@ export const isCompleteSplit = (parts: SplitPart[], total: number) =>
   parts.length > 1 && parts.every((part) => cents(part.amount) > 0) && leftToAssign(parts, total) === 0;
 
 export const categoriesShownOf = ({ split, tags }: Pick<Transaction, "split" | "tags">) =>
-  split ? [...new Set(split.flatMap((part) => part.categories))] : tags;
+  split?.length ? [...new Set(split.flatMap((part) => part.categories))] : tags;
+
+export const canBeSplit = ({ amount, mark }: { amount: number; mark?: string }) => !mark && amount > 0;
 
 export const descriptionText = (description: unknown) => String(description ?? "").trim() || "No description";
 

@@ -7,7 +7,7 @@ import { canUndoMatch, undoMatchOfRecord } from "./matcher";
 import { differentMovementsDecisionOf, revertDifferentMovements } from "./matchesToReview";
 import { isFiniteNumber, isStoredDate } from "./storedTransactions";
 import { fieldsChangedBetween, TransactionField, transactionValuesOf } from "./transactionValues";
-import { editTransactionByUser, isAmountAndTypeFixed } from "./userEdits";
+import { editTransactionByUser, isFixedByARecord } from "./userEdits";
 import { partsOf } from "./parts";
 
 export interface FieldChange {
@@ -83,7 +83,7 @@ const FIELDS_A_SPLIT_DECIDES: TransactionField[] = ["amount", "tags", "mark"];
 
 function canRestore(service: PlenifyService, transactionId: string, field: TransactionField, value: unknown) {
   if (partsOf(service, transactionId).length && FIELDS_A_SPLIT_DECIDES.includes(field)) return false;
-  if ((field === "amount" || field === "transactionType") && isAmountAndTypeFixed(service, transactionId)) return false;
+  if (isFixedByARecord(service, transactionId, [field])) return false;
   return canHold(service, field, value);
 }
 

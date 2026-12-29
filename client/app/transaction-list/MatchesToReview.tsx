@@ -37,7 +37,7 @@ function TransactionSummary({ transaction, note }: { transaction: Transaction; n
       </div>
       {transaction.notes && <div className={classes.muted}>{transaction.notes}</div>}
       <div className={`${classes.categories} ${dimmedCategories(transaction.mark)}`}>
-        {transaction.tags && categoriesShownOf(transaction).map((tag) => <CategoryTag key={tag} id={tag} />)}
+        {categoriesShownOf(transaction)?.map((tag) => <CategoryTag key={tag} id={tag} />)}
       </div>
       {note && <div className={classes.muted}>{note}</div>}
     </div>

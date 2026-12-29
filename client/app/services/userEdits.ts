@@ -33,6 +33,11 @@ const valuesAskedFor = (
     : {}),
 });
 
+const FIELDS_A_RECORD_FIXES = ["amount", "transactionType"];
+
+export const isFixedByARecord = (service: PlenifyService, transactionId: string, fields: string[]) =>
+  fields.some((field) => FIELDS_A_RECORD_FIXES.includes(field)) && isAmountAndTypeFixed(service, transactionId);
+
 export function isAmountAndTypeFixed(service: PlenifyService, transactionId: string) {
   const hasBankOrFileRecord = liveRecordsOf(service, transactionId).some(([, record]) =>
     FIXING_KINDS.includes(sourceRecordKindOf(record))
@@ -47,7 +52,7 @@ export function editTransactionByUser(service: PlenifyService, changes: Transact
   let result: ReturnType<PlenifyService["updateTransaction"]> = { [changes.id]: changes };
   const asked = fieldsChangedBetween(before, valuesAskedFor(service, changes));
   if (!asked.length) return result;
-  if (asked.some((field) => field === "amount" || field === "transactionType") && isAmountAndTypeFixed(service, changes.id)) {
+  if (isFixedByARecord(service, changes.id, asked)) {
     throw new Error("The amount and type of a Transaction with a bank or file record can't be edited.");
   }
   service.store.transaction(() => {

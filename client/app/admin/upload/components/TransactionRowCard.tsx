@@ -13,7 +13,7 @@ import CategorySelector from "@/app/components/categories/CategorySelector";
 import CategoryTag from "@/app/components/categories/CategoryTag";
 import { plenifyService } from "@/app/services";
 import { accountName } from "@/app/services/accounts";
-import { MarkChoice, NO_MARK, signedAmount, SplitPart, Transaction, TransactionType } from "@/app/models/transaction";
+import { canBeSplit, MarkChoice, NO_MARK, signedAmount, SplitPart, Transaction, TransactionType } from "@/app/models/transaction";
 import SplitEditor, { newSplit } from "@/app/components/transactions/SplitEditor";
 import { MARK_FIELD_NAME, MARKED_HAS_NO_SPLIT, SPLIT_HAS_NO_MARK } from "@/app/components/transactions/markText";
 import TransactionMarkSelector from "@/app/components/buttons/TransactionMarkSelector";
@@ -194,7 +194,7 @@ export default function TransactionRowCard({
                 <Button
                   size="small"
                   variant="outlined"
-                  disabled={!!mark || !(transaction.amount > 0)}
+                  disabled={!canBeSplit({ amount: transaction.amount, mark })}
                   onClick={() => onSplitChange?.(newSplit())}
                 >
                   Split
