@@ -14,7 +14,7 @@ const openScreen = async (page: Page, path: string) => {
 
 const NEEDING_ATTENTION_WITHOUT_A_TOTAL = ["Invented unknown", "Invented unpriced"];
 
-const deleteTransactionsNeedingAttention = async (page: Page) => {
+export const deleteTransactionsNeedingAttention = async (page: Page) => {
   await openScreen(page, "/transaction-list");
   for (const description of NEEDING_ATTENTION_WITHOUT_A_TOTAL) {
     await page.getByRole("checkbox", { name: `Select ${description}` }).check();

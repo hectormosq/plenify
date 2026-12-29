@@ -89,6 +89,21 @@ export const TRANSACTION_STATES: State[] = [
     },
   },
   {
+    name: "Transaction page of an Excluded transaction",
+    open: async (page) => {
+      await visit(page, "/transaction/cardPayment");
+      await expect(page.getByRole("button", { name: "Excluded" })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(1);
+    },
+  },
+  {
+    name: "edit a Transfer",
+    open: async (page) => {
+      await visit(page, "/admin/add/savings");
+      await expect(page.getByRole("button", { name: "Transfer" })).toHaveAttribute("aria-pressed", "true");
+    },
+  },
+  {
     name: "matches to review",
     open: async (page) => {
       await visit(page, "/transaction-list?filter=matches-to-review");
