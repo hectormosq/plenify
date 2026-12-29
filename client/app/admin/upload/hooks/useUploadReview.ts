@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { plenifyService } from "@/app/services";
-import { isValidDate, signedAmount, Transaction } from "@/app/models/transaction";
+import { isValidDate, MarkChoice, NO_MARK, signedAmount, Transaction } from "@/app/models/transaction";
 import { UploadFileConfigFormValues } from "../model/UploadFile";
 import {
   DraftProgress,
@@ -75,6 +75,9 @@ const linkedTo = (match: CandidateTransaction, matchedAutomatically: boolean): R
 
 const automaticMatchAmong = (candidates: CandidateTransaction[]) =>
   candidates.length === 1 && !candidates[0].typedByHand ? candidates[0] : undefined;
+
+const storedMarkOf = (transactionId?: string): MarkChoice =>
+  (transactionId ? plenifyService.getTransaction(transactionId)?.mark : undefined) ?? NO_MARK;
 
 const secondsSince = (startTs: number) => Math.round((Date.now() - startTs) / 1000);
 
@@ -297,7 +300,7 @@ export function useUploadReview(params: UploadReviewParams) {
             secondsToDecide: automatic ? 0 : secondsSince(rowOpenedAtRef.current),
           });
         }
-        editTransactionByUser(plenifyService, { id: linkedId, tags: rowForm.tags, notes: rowForm.notes });
+        editTransactionByUser(plenifyService, { id: linkedId, tags: rowForm.tags, notes: rowForm.notes, mark: rowForm.mark });
         // The row was saved as a new transaction before being linked to an existing
         // one - drop that copy, or the import leaves a duplicate behind.
         if (createdId && createdId !== linkedId) plenifyService.deleteTransaction(createdId);
@@ -310,7 +313,10 @@ export function useUploadReview(params: UploadReviewParams) {
         };
         const result = createdId
           ? plenifyService.updateTransaction({ ...payload, id: createdId })
-          : plenifyService.addTransaction(payload);
+          : plenifyService.addTransaction({ ...payload, ...(rowForm.mark ? { mark: rowForm.mark } : {}) });
+        if (createdId && rowForm.mark !== undefined) {
+          editTransactionByUser(plenifyService, { id: createdId, mark: rowForm.mark });
+        }
         transactionId = createdId ?? Object.keys(result)[0];
         currentImportId = currentImportId ?? startImportOfThisFile();
         recordFileRow(plenifyService, currentImportId, rowIdentity, fileRowOf(currentItem.processedRow), transactionId);
@@ -333,7 +339,13 @@ export function useUploadReview(params: UploadReviewParams) {
       ? rowStates
       : {
           ...rowStates,
-          [currentIndex]: { ...rowForm, skip, transactionId, linked: !!linkedId },
+          [currentIndex]: {
+            ...rowForm,
+            mark: transactionId ? undefined : rowForm.mark,
+            skip,
+            transactionId,
+            linked: !!linkedId,
+          },
         };
     setRowStates(nextRowStates);
 
@@ -515,7 +527,10 @@ export function useUploadReview(params: UploadReviewParams) {
 
   // Whether the open row has edits that Save & Next has not written yet.
   const baseline = rowStates[currentIndex] ?? openedForm;
+  const openedTransactionId = rowStates[currentIndex]?.transactionId ?? rowForm.transactionId;
+  const mark = rowForm.mark ?? storedMarkOf(openedTransactionId);
   const isDirty =
+    mark !== (baseline.mark ?? storedMarkOf(openedTransactionId)) ||
     rowForm.notes !== baseline.notes ||
     rowForm.tags.join("|") !== baseline.tags.join("|") ||
     !!rowForm.linked !== !!baseline.linked ||
@@ -531,6 +546,7 @@ export function useUploadReview(params: UploadReviewParams) {
     totalRows,
     rowStates,
     rowForm,
+    mark,
     currentItem,
     rowSummaries,
     alreadyUploaded,

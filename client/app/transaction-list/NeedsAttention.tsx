@@ -32,9 +32,11 @@ import {
   isStoredDate,
   StoredTransaction,
 } from "@app/services/storedTransactions";
-import { descriptionText } from "@app/models/transaction";
+import { descriptionText, isTransactionMark } from "@app/models/transaction";
 import StoredRecord from "@app/components/transactions/StoredRecord";
 import TransactionLink from "@app/components/transactions/TransactionLink";
+import MarkLabel from "@app/components/transactions/MarkLabel";
+import markClasses from "@app/components/transactions/MarkLabel.module.scss";
 import { plural } from "@app/components/accounts/wording";
 import classes from "./NeedsAttention.module.scss";
 
@@ -42,6 +44,8 @@ const PAGE_SIZE = 100;
 
 const dateText = ({ cells }: StoredTransaction) =>
   isStoredDate(cells.date) ? new Date(cells.date).toLocaleDateString() : "No valid date";
+
+const markOf = ({ cells }: StoredTransaction) => (isTransactionMark(cells.mark) ? cells.mark : undefined);
 
 const StoredAmount = ({ cells }: Pick<StoredTransaction, "cells">) =>
   isFiniteNumber(cells.amount) ? (
@@ -255,7 +259,7 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
         <tbody>
           {matching.slice(0, shown).map((transaction) => (
             <Fragment key={transaction.id}>
-              <tr>
+              <tr className={markOf(transaction) ? markClasses.dimmed : undefined}>
                 <td>
                   <Checkbox
                     size="small"
@@ -266,7 +270,8 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
                 </td>
                 <td>{dateText(transaction)}</td>
                 <td>
-                  <TransactionLink id={transaction.id} description={String(transaction.cells.description ?? "")} />
+                  <TransactionLink id={transaction.id} description={String(transaction.cells.description ?? "")} />{" "}
+                  <MarkLabel mark={markOf(transaction)} />
                 </td>
                 <td className={classes.amount}><StoredAmount cells={transaction.cells} /></td>
                 <td>{transaction.accountName}</td>

@@ -53,6 +53,7 @@ export default function TransactionFormMapper(
     totalRows,
     rowStates,
     rowForm,
+    mark,
     currentItem,
     rowSummaries,
     alreadyUploaded,
@@ -186,6 +187,8 @@ export default function TransactionFormMapper(
           skipped={!!rowStates[currentIndex]?.skip}
           onTagsChange={(tags) => updateRowForm({ tags })}
           onNotesChange={(notes) => updateRowForm({ notes })}
+          mark={mark}
+          onMarkChange={(mark) => updateRowForm({ mark })}
         />
 
         {joinedOnItsOwn && (

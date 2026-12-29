@@ -338,3 +338,42 @@ describe("the page of a Transaction", () => {
     expect(plenifyService.store.getJson()).toBe(before);
   });
 });
+
+describe("the mark on the page of a Transaction", () => {
+  beforeEach(() => {
+    mockStoreReady = true;
+    plenifyService.store.delTables();
+    plenifyService.store.setTable(Tables.transactions, { coffee });
+  });
+
+  const option = (name: string) => within(screen.getByRole("group", { name: "In totals" })).getByRole("button", { name });
+  const storedMark = () => plenifyService.store.getCell(Tables.transactions, "coffee", "mark");
+  const history = () => within(screen.getByRole("region", { name: "History" }));
+
+  it("is set and removed there, with a Change for each", () => {
+    openTransaction("coffee");
+    expect(option("Counts")).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(option("Excluded"));
+    expect(storedMark()).toBe("EXCLUDED");
+    expect(option("Excluded")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Marked Excluded.");
+    expect(history().getAllByRole("listitem")).toHaveLength(1);
+
+    fireEvent.click(option("Counts"));
+    expect(storedMark()).toBeUndefined();
+    expect(screen.getByRole("status")).toHaveTextContent("Mark removed.");
+    expect(history().getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("goes back to an earlier value from the History", () => {
+    openTransaction("coffee");
+    fireEvent.click(option("Transfer"));
+
+    expect(history().getByText("In totals").nextElementSibling).toHaveTextContent(/Counts.*Transfer/);
+    fireEvent.click(history().getByRole("button", { name: "Restore this value" }));
+
+    expect(storedMark()).toBeUndefined();
+    expect(option("Counts")).toHaveAttribute("aria-pressed", "true");
+  });
+});
