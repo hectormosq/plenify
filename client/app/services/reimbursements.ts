@@ -2,12 +2,17 @@ import { v4 } from "uuid";
 import type { Row } from "tinybase";
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
-import { asOneAction, writeChange } from "./changeHistory";
+import { asOneAction, changesOf, writeChange } from "./changeHistory";
 import { categoriesOrDefault, partsOf } from "./parts";
 import { isoDate } from "./sourceRecords";
 import { isFiniteNumber } from "./storedTransactions";
-import { categoriesOf, changedValuesOf, transactionValuesOf, TransactionValues } from "./transactionValues";
-import { setCategories } from "./matcher";
+import {
+  categoriesOf,
+  changedValuesOf,
+  setCategories,
+  transactionValuesOf,
+  TransactionValues,
+} from "./transactionValues";
 import { editedFieldsOf } from "./userEdits";
 import type { ChangeStamp, MovedLink } from "./linkedTransactions";
 import {
@@ -436,6 +441,7 @@ type Lineage = Record<string, Record<string, string>>;
 export interface ChangedByAMatch {
   before: State & { lineage: Lineage };
   after: State;
+  handEdits?: number;
 }
 
 const stateOf = (service: PlenifyService, transactionId: string): State => ({
@@ -521,7 +527,11 @@ function carry(service: PlenifyService, fromId: string, toId: string, links: Lin
     recordChange(service, "reimburse", otherId, toId, link.id, { before: {}, after: {} }, stamp);
     return { id: link.id, row, moved: true };
   });
-  const changed: ChangedByAMatch = { before: state, after: stateOf(service, toId) };
+  const changed: ChangedByAMatch = {
+    before: state,
+    after: stateOf(service, toId),
+    handEdits: handEditsOfMarkOrSplit(service, toId),
+  };
   return { links: moved.map((entry) => ({ ...entry, changed })), values: valuesChangedSince(service, toId, before) };
 }
 
@@ -562,12 +572,18 @@ export function handOverReimbursements(service: PlenifyService, fromId: string, 
 
 export const isReimbursementRow = (row: Row) => row.kind === REIMBURSEMENT_LINK;
 
+const handEditsOfMarkOrSplit = (service: PlenifyService, transactionId: string) =>
+  changesOf(service, transactionId).filter(
+    ({ action, after }) => action === "edit" && (after.mark !== undefined || after.split !== undefined)
+  ).length;
+
 function clearCarried(
   service: PlenifyService,
   survivorId: string,
   returningIds: string[],
-  { before, after }: ChangedByAMatch
+  { before, after, handEdits = 0 }: ChangedByAMatch
 ) {
+  if (!returningIds.length && handEditsOfMarkOrSplit(service, survivorId) > handEdits) return;
   const untouched =
     comparableState(stateOf(service, survivorId)) === comparableState(after) &&
     rowsTouching(service, survivorId).every((link) => returningIds.includes(link.id));
@@ -592,11 +608,15 @@ function releaseWhatOnlyTheMoveExcluded(service: PlenifyService, carried: Side, 
   const free = holders.filter(({ holder }) => !holder).map(({ part }) => part);
   for (const part of free) release(service, { ...carried, part });
   if (!carried.excluded) return;
+  const parts = partsOf(service, carried.transaction);
   for (const { part, holder } of holders) {
-    if (!holder) continue;
+    if (!holder || holder.side.excluded) continue;
     const end = END_OF[holder.role];
     service.store.setCell(Tables.links, holder.id, `${end}Excluded`, true);
-    service.store.setCell(Tables.links, holder.id, `${end}Origin`, part ? (free[0] ?? "") : "");
+    if (parts.some(({ id }) => id === holder.side.origin)) continue;
+    const held = parts.find(({ id }) => id === part);
+    const alike = parts.find(({ id, categories }) => free.includes(id) && sameCategories(categories, held!.categories));
+    service.store.setCell(Tables.links, holder.id, `${end}Origin`, part ? (alike?.id ?? "") : "");
   }
 }
 

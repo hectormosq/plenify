@@ -912,6 +912,70 @@ describe("a Match and a reimbursement", () => {
     expect(service.getTransaction(chosen)!.mark).toBeFalsy();
   });
 
+  function joinedRepaidExpense(split?: { id: string; amount: number; categories: string[]; excluded: boolean }[], paid = 100) {
+    const service = makeService();
+    const chosen = add(service);
+    fromBeforeSources(service, chosen);
+    const waiting = add(service);
+    if (split) editTransactionByUser(service, { id: waiting, split });
+    const recordId = Object.entries(service.store.getTable(Tables.sourceRecords)).find(
+      ([, record]) => record.transaction === waiting
+    )![0];
+    service.store.setPartialRow(Tables.sourceRecords, recordId, { kind: SourceRecordKind.BANK, source: "bank-main" });
+    const payment = addPayment(service, paid);
+    reimburse(service, whole(payment), { transaction: waiting, part: split ? split[1]!.id : "" });
+    join(service, recordId, chosen, waiting);
+    return { service, chosen, recordId, payment };
+  }
+
+  it("keeps the mark set by hand after the join and the undo of the moved reimbursement", () => {
+    const { service, chosen, recordId, payment } = joinedRepaidExpense();
+    undo(service, payment);
+    editTransactionByUser(service, { id: chosen, mark: TransactionMark.EXCLUDED });
+
+    undoMatchOfRecord(service, recordId);
+
+    expect(service.getTransaction(chosen)!.mark).toBe(TransactionMark.EXCLUDED);
+  });
+
+  it("keeps the Split made by hand after the join and the undo of the moved reimbursement", () => {
+    const { service, chosen, recordId, payment } = joinedRepaidExpense();
+    undo(service, payment);
+    editTransactionByUser(service, {
+      id: chosen,
+      split: [
+        { id: "kept", amount: 60, categories: ["c_food"], excluded: false },
+        { id: "mine", amount: 40, categories: ["c_food"], excluded: true },
+      ],
+    });
+
+    detachRecord(service, recordId);
+
+    expect(partsShown(service, chosen)).toEqual(["60", "-40"]);
+  });
+
+  it("gives each Category its amount back after a later reimbursement of a moved part is undone", () => {
+    const { service, chosen, recordId } = joinedRepaidExpense(
+      [
+        { id: "food", amount: 50, categories: ["c_food"], excluded: false },
+        { id: "home", amount: 50, categories: ["c_home"], excluded: false },
+      ],
+      20
+    );
+    const later = addPayment(service, 10);
+    const counted = service.getTransaction(chosen)!.split!.find((part) => !part.excluded && part.amount === 30)!;
+    reimburse(service, whole(later), { transaction: chosen, part: counted.id });
+
+    undoMatchOfRecord(service, recordId);
+    undo(service, later);
+
+    const byCategory = service
+      .getTransaction(chosen)!
+      .split!.map(({ categories, amount }) => `${categories[0]} ${amount}`)
+      .sort();
+    expect(byCategory).toEqual(["c_food 50", "c_home 50"]);
+  });
+
   it("keeps a one that stays Excluded so after its link is undone", () => {
     const { service, dinner, typed, waiting, recordId } = waitingPayment({ mark: TransactionMark.EXCLUDED });
     link(service, waiting, dinner);

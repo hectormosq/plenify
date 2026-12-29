@@ -17,7 +17,7 @@ import {
 } from "./sourceRecords";
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
-import { categoriesOf, changedValuesOf, transactionValuesOf } from "./transactionValues";
+import { categoriesOf, changedValuesOf, setCategories, transactionValuesOf } from "./transactionValues";
 import { ChangeStamp, giveBackLinks, handOverLinks, settleLinks } from "./linkedTransactions";
 import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
 
@@ -98,13 +98,6 @@ export function candidatesFor(service: PlenifyService, incoming: IncomingRecord)
   return ranked
     .sort((a, b) => b.similarity - a.similarity || a.dayDistance - b.dayDistance)
     .map(({ transactionId, typedByHand }) => ({ transactionId, typedByHand }));
-}
-
-export function setCategories(service: PlenifyService, transactionId: string, categories: string[]) {
-  service.deleteTransactionCategories(transactionId);
-  for (const category of categories) {
-    service.store.setRow(Tables.transactionCategories, v4(), { transaction: transactionId, category });
-  }
 }
 
 const RESTORABLE_FIELDS = ["date", "description", "notes", "transactionType"] as const;

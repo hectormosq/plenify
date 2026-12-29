@@ -1,5 +1,6 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
+import { v4 } from "uuid";
 import { isoDate } from "./sourceRecords";
 import { partsOf } from "./parts";
 import { SplitPart } from "../models/transaction";
@@ -20,6 +21,13 @@ export const TRANSACTION_FIELDS = [
 export type TransactionField = (typeof TRANSACTION_FIELDS)[number];
 
 export type TransactionValues = Record<string, unknown>;
+
+export function setCategories(service: PlenifyService, transactionId: string, categories: string[]) {
+  service.deleteTransactionCategories(transactionId);
+  for (const category of categories) {
+    service.store.setRow(Tables.transactionCategories, v4(), { transaction: transactionId, category });
+  }
+}
 
 export function categoriesOf(service: PlenifyService, transactionId: string) {
   return Object.values(service.store.getTable(Tables.transactionCategories))
