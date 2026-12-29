@@ -1,5 +1,5 @@
 import { expect, Page } from "@playwright/test";
-import { BANK_SOURCE, restoreInventedDataWithCash } from "./inventedData.js";
+import { BANK_SOURCE, restoreInventedDataToRepay, restoreInventedDataWithCash } from "./inventedData.js";
 import { deleteTransactionsNeedingAttention } from "./summaryStates.js";
 
 interface State {
@@ -59,6 +59,20 @@ export async function createOtherSide(page: Page) {
   await page.getByRole("option", { name: "Invented cash" }).click();
   await page.getByRole("button", { name: "Create other side" }).click();
   await expect(page.getByRole("status")).toHaveText("Other side created in Invented cash.");
+}
+
+const reimbursements = (page: Page) => page.getByRole("region", { name: "Reimbursements" });
+
+export async function searchExpenseToRepay(page: Page) {
+  await visit(page, "/transaction/share");
+  await reimbursements(page).getByRole("button", { name: "This repays…" }).click();
+  await reimbursements(page).getByRole("textbox", { name: /Find the expense/ }).fill("shared");
+  await expect(reimbursements(page).getByRole("button", { name: /^Invented shared/ })).toHaveCount(2);
+}
+
+export async function repayTheDinner(page: Page) {
+  await reimbursements(page).getByRole("button", { name: /^Invented shared dinner/ }).click();
+  await expect(page.getByRole("status")).toContainText("Linked");
 }
 
 export const openCategoryOptions = (page: Page) => page.getByTestId("TagIcon").click();
@@ -349,6 +363,48 @@ export const TRANSACTION_STATES: State[] = [
       await openTransferEdit(page);
       await page.getByRole("button", { name: "Delete" }).click();
       await expect(page.getByRole("button", { name: "Delete both" })).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page searching the expense to repay",
+    open: async (page) => {
+      await restoreInventedDataToRepay(page);
+      await searchExpenseToRepay(page);
+    },
+  },
+  {
+    name: "Transaction page choosing the part to repay",
+    open: async (page) => {
+      await reimbursements(page).getByRole("button", { name: /^Invented shared taxi/ }).click();
+      await expect(reimbursements(page).getByText("Which part does it repay?")).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page of a payment linked to an expense",
+    open: async (page) => {
+      await reimbursements(page).getByRole("button", { name: "Back" }).click();
+      await repayTheDinner(page);
+    },
+  },
+  {
+    name: "Transaction page of an expense partly given back",
+    open: async (page) => {
+      await reimbursements(page).getByRole("link", { name: "Invented shared dinner" }).click();
+      await expect(reimbursements(page).getByText(/given back/)).toBeVisible();
+    },
+  },
+  {
+    name: "Transaction page editing a Split with a linked part",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Edit split" }).click();
+      await expect(page.getByRole("group", { name: "Part 2" })).toContainText("Undo the reimbursement");
+    },
+  },
+  {
+    name: "edit a reimbursed Transaction",
+    open: async (page) => {
+      await visit(page, "/admin/add/share");
+      await expect(page.getByText(/Undo the reimbursement/)).toBeVisible();
     },
   },
 ];

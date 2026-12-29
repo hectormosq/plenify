@@ -207,6 +207,27 @@ const tablesWithCash = {
 export const restoreInventedDataWithCash = (page: Page) =>
   restore(page, tablesWithCash, page.getByText("Invented salary"));
 
+const tablesToRepay = {
+  categories: tables.categories,
+  accounts: tables.accounts,
+  transactions: {
+    dinner: transaction("Invented shared dinner", 100),
+    ride: transaction("Invented shared taxi", 30),
+    share: transaction("Invented share from a friend", 25, { transactionType: "INCOME" }),
+  },
+  transactionCategories: {
+    dinner: { transaction: "dinner", category: "food" },
+    ride: { transaction: "ride", category: "home" },
+  },
+  parts: {
+    rideOut: { transaction: "ride", position: 0, amount: 20, categories: JSON.stringify(["home"]), excluded: false },
+    rideBack: { transaction: "ride", position: 1, amount: 10, categories: JSON.stringify(["food"]), excluded: false },
+  },
+};
+
+export const restoreInventedDataToRepay = (page: Page) =>
+  restore(page, tablesToRepay, page.getByText("Invented shared dinner").first());
+
 export const restoreTransactionsWithoutAccount = (page: Page) =>
   restore(page, tablesWithoutAccounts, page.getByRole("link", { name: "Set up your Accounts" }));
 

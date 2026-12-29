@@ -93,8 +93,12 @@
   }
 
   .categories,
-  .excluded,
-  .locked {
+  .excluded {
     grid-column: 1 / -1;
+  }
+
+  .locked {
+    grid-column: 1;
+    grid-row: 1;
   }
 }
