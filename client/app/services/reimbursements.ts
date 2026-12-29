@@ -578,8 +578,25 @@ function clearCarried(
     if (!untouched) release(service, { ...carried, part, origin });
   }
   if (untouched) return restoreState(service, survivorId, before);
-  for (const { id } of after.parts) {
-    if (!holderOf(service, { transaction: survivorId, part: id })) release(service, { ...carried, part: id });
+  releaseWhatOnlyTheMoveExcluded(service, carried, after);
+}
+
+function releaseWhatOnlyTheMoveExcluded(service: PlenifyService, carried: Side, after: State) {
+  const current = partsOf(service, carried.transaction);
+  const mergedByHand = !current.length && after.parts.length && editedFieldsOf(service, carried.transaction).includes("mark");
+  if (mergedByHand) return;
+  const splitByHand = after.parts.length && editedFieldsOf(service, carried.transaction).includes("split");
+  const excludedByTheMove = splitByHand ? after.parts : current;
+  const moved = current.length ? excludedByTheMove.map(({ id }) => id) : [""];
+  const holders = moved.map((part) => ({ part, holder: holderOf(service, { transaction: carried.transaction, part }) }));
+  const free = holders.filter(({ holder }) => !holder).map(({ part }) => part);
+  for (const part of free) release(service, { ...carried, part });
+  if (!carried.excluded) return;
+  for (const { part, holder } of holders) {
+    if (!holder) continue;
+    const end = END_OF[holder.role];
+    service.store.setCell(Tables.links, holder.id, `${end}Excluded`, true);
+    service.store.setCell(Tables.links, holder.id, `${end}Origin`, part ? (free[0] ?? "") : "");
   }
 }
 
