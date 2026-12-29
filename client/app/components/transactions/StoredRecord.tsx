@@ -22,6 +22,7 @@ export default function StoredRecord({ transaction }: { transaction: StoredTrans
       id: transaction.id,
       transaction: transaction.cells,
       categories: transaction.categories,
+      parts: transaction.parts,
       sourceRecords: transaction.sourceRecords,
     },
     null,
@@ -59,6 +60,12 @@ export default function StoredRecord({ transaction }: { transaction: StoredTrans
             <th>Categories</th>
             <td>{transaction.categories.join(" › ") || "none"}</td>
           </tr>
+          {transaction.parts.length > 0 && (
+            <tr>
+              <th>Parts</th>
+              <td>{JSON.stringify(transaction.parts)}</td>
+            </tr>
+          )}
           <tr>
             <th>Source records</th>
             <td>

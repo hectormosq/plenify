@@ -1,4 +1,5 @@
-import { isValidDate, Transaction } from "@app/models/transaction";
+import { categoriesShownOf, isValidDate, Transaction } from "@app/models/transaction";
+import SplitLabel from "./SplitLabel";
 import moment from "moment";
 import { Card } from "@mui/material";
 import CategoryTag from "../categories/CategoryTag";
@@ -23,10 +24,11 @@ export default function TransactionList(props: {
               <div className={classes.descriptionContainer}>
                 <TransactionLink id={transaction.id!} description={transaction.description} />
                 <MarkLabel mark={transaction.mark} />
+                <SplitLabel split={transaction.split} currency={transaction.currency} />
                 <MatchMarks transaction={transaction} />
                 <div className={`${classes.categories} ${dimmedCategories(transaction.mark)}`}>
                   {transaction.tags &&
-                    transaction.tags.map((tag: string) => {
+                    categoriesShownOf(transaction).map((tag: string) => {
                       return (
                         <CategoryTag
                           id={tag}

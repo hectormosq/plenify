@@ -36,6 +36,7 @@ import { descriptionText, isTransactionMark } from "@app/models/transaction";
 import StoredRecord from "@app/components/transactions/StoredRecord";
 import TransactionLink from "@app/components/transactions/TransactionLink";
 import MarkLabel, { dimmedRow } from "@app/components/transactions/MarkLabel";
+import SplitLabel from "@app/components/transactions/SplitLabel";
 import { plural } from "@app/components/accounts/wording";
 import classes from "./NeedsAttention.module.scss";
 
@@ -270,7 +271,11 @@ export default function NeedsAttention({ onChanged }: { onChanged: () => void })
                 <td>{dateText(transaction)}</td>
                 <td>
                   <TransactionLink id={transaction.id} description={String(transaction.cells.description ?? "")} />{" "}
-                  <MarkLabel mark={markOf(transaction)} />
+                  <MarkLabel mark={markOf(transaction)} />{" "}
+                  <SplitLabel
+                    split={transaction.parts.length ? transaction.parts : undefined}
+                    currency={String(transaction.cells.currency ?? "")}
+                  />
                 </td>
                 <td className={classes.amount}><StoredAmount cells={transaction.cells} /></td>
                 <td>{transaction.accountName}</td>

@@ -83,8 +83,8 @@ export const cents = (amount: number) => Math.round(amount * 100);
 
 export const centsOf = (amounts: number[]) => amounts.reduce((total, amount) => total + cents(amount), 0);
 
-export const countedAmount = (transaction: Transaction) =>
-  centsOf(countedTransactions([transaction]).map(({ amount }) => amount)) / 100;
+export const countedSumOf = (parts: SplitPart[]) =>
+  centsOf(parts.filter((part) => !part.excluded).map((part) => part.amount)) / 100;
 
 export const leftToAssign = (parts: SplitPart[], total: number) =>
   (cents(total) - centsOf(parts.map((part) => part.amount))) / 100;

@@ -112,3 +112,28 @@ describe("a marked Transaction in a list", () => {
     expect(screen.queryByText(/Excluded|Transfer|Counts/)).toBeNull();
   });
 });
+
+describe("a split Transaction in a list", () => {
+  const splitDinner: Transaction = {
+    ...transactionTagged("t1", ["default-id"]),
+    split: [
+      { id: "a", amount: 6, categories: ["food-id"], excluded: false },
+      { id: "b", amount: 4, categories: ["food-id"], excluded: true },
+    ],
+  };
+
+  it("is one row saying that it is split and how much of it counts, with the Categories of its parts", () => {
+    render(<TransactionList transactionList={[splitDinner]} />);
+
+    expect(screen.getAllByRole("link", { name: "Transaction t1" })).toHaveLength(1);
+    expect(screen.getByText(/^Split/).textContent).toMatch(/^Split · \D*6[.,]00\D*counts$/);
+    expect(screen.getAllByText("Food")).toHaveLength(1);
+    expect(screen.queryByText("default")).toBeNull();
+  });
+
+  it("is said to be split in the overview's month drill-down", () => {
+    render(<CompactTransactionList transactionList={[{ ...splitDinner, amount: 6 }]} />);
+
+    expect(screen.getByText("Split")).toBeTruthy();
+  });
+});
