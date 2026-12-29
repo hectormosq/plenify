@@ -22,6 +22,7 @@ const schemaShapeOfEachDataVersion: Record<number, string> = {
   7: "8738dc9191ed",
   8: "2d98d4348421",
   9: "87e404d5b687",
+  10: "2ca42cba383a",
 };
 
 const shapeOf = (schema: unknown) => createHash("sha256").update(JSON.stringify(schema)).digest("hex").slice(0, 12);

@@ -47,7 +47,7 @@ function joinedBy(change: Change): JoinedTransaction | undefined {
   };
 }
 
-const NAMES_ITS_OTHER: ChangeAction[] = ["link", "unlink", "mirror", "reimburse", "undoReimbursement"];
+const NAMES_ITS_OTHER: ChangeAction[] = ["link", "unlink", "mirror", "reimburse", "undoReimbursement", "notATransfer"];
 
 function otherIdsOf(service: PlenifyService, change: Change) {
   if (NAMES_ITS_OTHER.includes(change.action)) return [change.chosen];

@@ -141,6 +141,8 @@ function WhatHappened({ entry, openedId }: { entry: HistoryEntry; openedId: stri
       );
     case "undoReimbursement":
       return <>Reimbursement with {theOther} undone</>;
+    case "notATransfer":
+      return <>Not a Transfer with {theOther}</>;
     case "mirror":
       return <>Created the other side, {theOther}</>;
     case "edit":

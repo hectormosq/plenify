@@ -3,8 +3,13 @@
  */
 import PlenifyService, { Tables } from "./plenify";
 import { addManualTransaction } from "./sourceRecords";
-import { transferCandidates, transferSuggestions } from "./transferSuggestions";
-import { createMirror, linkTransfer } from "./linkedTransactions";
+import { rejectTransferSuggestion, transferCandidates, transferSuggestions } from "./transferSuggestions";
+import { createMirror, linkTransfer, otherSideCandidates } from "./linkedTransactions";
+import { changesOf } from "./changeHistory";
+import { applyAccountChoices, applySync, proposeAccounts } from "./bankIngest";
+import { joinRecord, undoMatchOfRecord } from "./matcher";
+import type { BankConnection, BankSyncResponse } from "../bank/lib/wire";
+import { SourceRecordKind } from "../models/sources";
 import { reimburse } from "./reimbursements";
 import { editTransactionByUser } from "./userEdits";
 import { Transaction, TransactionMark, TransactionType } from "../models/transaction";
@@ -171,5 +176,170 @@ describe("the Transactions suggested as the two sides of a Transfer", () => {
 
     expect(service.exportDb()).toBe(before);
     expect(service.getTransaction(into)?.mark).toBeUndefined();
+  });
+});
+
+const actionsOf = (service: PlenifyService, id: string) => changesOf(service, id).map((change) => change.action);
+
+const rejectedPairs = (service: PlenifyService) => service.store.getRowCount(Tables.rejectedTransfers);
+
+describe("saying a pair is not a Transfer", () => {
+  it("never offers that pair again, from either side, and still offers the other candidates", () => {
+    const { service, out, into } = withAPair();
+    const other = addIncoming(service, { date: march(12) });
+
+    rejectTransferSuggestion(service, into, out);
+
+    expect(candidateIds(service, out)).toEqual([other]);
+    expect(candidateIds(service, into)).toEqual([]);
+    expect(candidateIds(service, other)).toEqual([out]);
+    expect(service.getTransaction(out)?.mark).toBeUndefined();
+    expect(actionsOf(service, out)).toEqual(["notATransfer"]);
+    expect(actionsOf(service, into)).toEqual(["notATransfer"]);
+    expect(changesOf(service, out)[0].actionId).toBe(changesOf(service, into)[0].actionId);
+  });
+
+  it("is ignored for two Transactions that are not suggested", () => {
+    const { service, out, into } = withAPair({ date: march(20) });
+
+    rejectTransferSuggestion(service, out, into);
+
+    expect(rejectedPairs(service)).toBe(0);
+    expect(actionsOf(service, out)).toEqual([]);
+  });
+
+  it("still lets the user link the two by hand", () => {
+    const { service, out, into } = withAPair();
+    rejectTransferSuggestion(service, out, into);
+
+    expect(otherSideCandidates(service, out).map((candidate) => candidate.id)).toContain(into);
+  });
+
+  it("is remembered through a Backup round-trip, which a reload is too", async () => {
+    const { service, out, into } = withAPair();
+    rejectTransferSuggestion(service, out, into);
+
+    const restored = makeService();
+    await restored.importDb(service.exportDb());
+
+    expect(restored.getTransaction(out)).toBeDefined();
+    expect(candidateIds(restored, out)).toEqual([]);
+  });
+
+  it.each([
+    ["the money going out", 0],
+    ["the money coming in", 1],
+  ])("is forgotten when %s is deleted", (_, side) => {
+    const { service, out, into } = withAPair();
+    rejectTransferSuggestion(service, out, into);
+
+    service.deleteTransaction([out, into][side]!);
+
+    expect(rejectedPairs(service)).toBe(0);
+  });
+});
+
+function withASyncedPair() {
+  const service = makeService();
+  const connection: BankConnection = {
+    id: "conn-1",
+    provider: "invented",
+    institution: { name: "Demo Bank", country: "XX" },
+    validUntil: "2027-05-20T00:00:00Z",
+    createdAt: "2026-03-01T10:00:00Z",
+    accounts: ["main", "card"].map((account) => ({
+      id: `acc-${account}`,
+      connectionId: "conn-1",
+      matchKey: `hash-${account}`,
+      name: account,
+      currency: "EUR",
+      institution: "Demo Bank",
+      kind: "Current",
+    })),
+  };
+  const answer: BankSyncResponse = {
+    syncedAt: "2026-03-15T10:00:00.000Z",
+    accounts: ["main", "card"].map((account) => ({
+      connectionId: "conn-1",
+      accountId: `acc-${account}`,
+      transactions: [
+        {
+          externalId: account,
+          accountId: `acc-${account}`,
+          bookingDate: "2026-03-11",
+          amount: account === "main" ? -300 : 300,
+          currency: "EUR",
+          description: "INVENTED CARD PAYMENT",
+          counterparty: "",
+          status: "booked",
+        },
+      ],
+      complete: true,
+    })),
+    errors: [],
+  };
+  expect(proposeAccounts(service, connection)).toHaveLength(2);
+  const choices = connection.accounts.map((account) => ({
+    bankAccountId: account.id,
+    action: "addTo" as const,
+    accountId: account.name,
+  }));
+  applyAccountChoices(service, connection, choices);
+  const sync = () => applySync(service, answer);
+  sync();
+  return { service, sync };
+}
+
+describe("a Sync", () => {
+  it("marks nothing and does not bring a rejected pair back", () => {
+    const { service, sync } = withASyncedPair();
+    const [out] = transferSuggestions(service);
+    const [into] = transferCandidates(service, out!);
+    expect(into?.mark).toBeUndefined();
+    rejectTransferSuggestion(service, out!, into!.id!);
+
+    sync();
+
+    expect(service.store.getRowCount(Tables.transactions)).toBe(2);
+    expect(transferSuggestions(service)).toEqual([]);
+  });
+});
+
+function withARejectedPairAbsorbedInto(side: "out" | "into") {
+  const { service, out, into } = withAPair();
+  const waiting = side === "out" ? out : into;
+  const { accountId, date, transactionType } = service.getTransaction(waiting)!;
+  const chosen = add(service, { accountId, date, transactionType, description: "Typed earlier" });
+  service.store.setCell(Tables.sourceRecords, `manual:${chosen}`, "kind", SourceRecordKind.LEGACY);
+  const recordId = `manual:${waiting}`;
+  service.store.setPartialRow(Tables.sourceRecords, recordId, { kind: SourceRecordKind.BANK, source: `bank-${accountId}` });
+  rejectTransferSuggestion(service, out, into);
+  joinRecord(service, recordId, chosen, { automatic: false, candidates: [chosen], absorbing: waiting });
+  return { service, waiting, chosen, kept: side === "out" ? into : out, undo: () => undoMatchOfRecord(service, recordId) };
+}
+
+describe("a rejected pair whose Transaction is joined into another", () => {
+  it.each(["out", "into"] as const)("holds for the Transaction that stays, joining the %s side", (side) => {
+    const { service, chosen, kept } = withARejectedPairAbsorbedInto(side);
+
+    expect(candidateIds(service, chosen)).toEqual([]);
+    expect(candidateIds(service, kept)).toEqual([]);
+  });
+
+  it("goes back with the Transaction when the Match is undone", () => {
+    const { service, waiting, chosen, kept, undo } = withARejectedPairAbsorbedInto("out");
+
+    undo();
+
+    expect(candidateIds(service, waiting)).toEqual([]);
+    expect(candidateIds(service, chosen)).toEqual([kept]);
+  });
+
+  it("is forgotten when the Transaction that stays is deleted", () => {
+    const { service, chosen } = withARejectedPairAbsorbedInto("out");
+
+    service.deleteTransaction(chosen);
+
+    expect(rejectedPairs(service)).toBe(0);
   });
 });

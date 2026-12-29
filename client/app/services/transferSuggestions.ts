@@ -1,5 +1,6 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
+import { asOneAction, withAbsorbed, writeChange } from "./changeHistory";
 import { canBeTheOtherSide } from "./linkedTransactions";
 import { descriptionSimilarity } from "./matcher";
 import { daysBetween, isoDate } from "./sourceRecords";
@@ -33,8 +34,22 @@ function byMoney(transactions: Transaction[]) {
   return found;
 }
 
-const areAPair = (service: PlenifyService, one: Transaction, other: Transaction) =>
-  daysApart(one, other) <= DAYS_APART && canBeTheOtherSide(service, one, other);
+const pairId = (one: string, other: string) => [one, other].sort().join("|");
+
+function rejectionsOf(service: PlenifyService) {
+  const pairs = Object.values(service.store.getTable(Tables.rejectedTransfers));
+  if (!pairs.length) return () => false;
+  const ids = service.store.getRowIds(Tables.transactions);
+  const joined = new Map(ids.map((id) => [id, [...withAbsorbed(service, [id])]]));
+  const rejected = new Set(pairs.map(({ one, other }) => pairId(String(one), String(other))));
+  return (one: string, other: string) =>
+    joined.get(one)!.some((each) => joined.get(other)!.some((another) => rejected.has(pairId(each, another))));
+}
+
+type Rejected = ReturnType<typeof rejectionsOf>;
+
+const areAPair = (service: PlenifyService, rejected: Rejected, one: Transaction, other: Transaction) =>
+  daysApart(one, other) <= DAYS_APART && canBeTheOtherSide(service, one, other) && !rejected(one.id!, other.id!);
 
 function closestFirst(transaction: Transaction, candidates: Transaction[]) {
   const likeness = (other: Transaction) => descriptionSimilarity(transaction.description, other.description);
@@ -48,18 +63,43 @@ export function transferCandidates(service: PlenifyService, transactionId: strin
   const transaction = pairable.find((each) => each.id === transactionId);
   if (!transaction) return [];
   const sameMoney = byMoney(pairable).get(moneyOf(transaction)) ?? [];
+  const rejected = rejectionsOf(service);
   return closestFirst(
     transaction,
-    sameMoney.filter((other) => areAPair(service, transaction, other))
+    sameMoney.filter((other) => areAPair(service, rejected, transaction, other))
   );
 }
 
 export function transferSuggestions(service: PlenifyService): string[] {
   const pairable = transactionsThatCanPair(service);
   const sameMoney = byMoney(pairable);
+  const rejected = rejectionsOf(service);
   return pairable
     .filter((transaction) => transaction.transactionType === TransactionType.EXPENSE)
-    .filter((transaction) => sameMoney.get(moneyOf(transaction))!.some((other) => areAPair(service, transaction, other)))
+    .filter((transaction) => sameMoney.get(moneyOf(transaction))!.some((other) => areAPair(service, rejected, transaction, other)))
     .sort((a, b) => b.date.getTime() - a.date.getTime())
     .map((transaction) => transaction.id!);
+}
+
+export function rejectTransferSuggestion(service: PlenifyService, transactionId: string, otherId: string, now = Date.now()) {
+  if (!transferCandidates(service, transactionId).some((candidate) => candidate.id === otherId)) return false;
+  service.store.transaction(() =>
+    asOneAction(service, () => {
+      service.store.setRow(Tables.rejectedTransfers, pairId(transactionId, otherId), {
+        one: transactionId,
+        other: otherId,
+        ts: now,
+      });
+      writeChange(service, transactionId, "notATransfer", { automatic: false, chosen: otherId }, now);
+      writeChange(service, otherId, "notATransfer", { automatic: false, chosen: transactionId }, now);
+      service.updateLastUpdated();
+    })
+  );
+  return true;
+}
+
+export function removeRejectedTransfersOf(service: PlenifyService, deletedIds: ReadonlySet<string>) {
+  for (const [rowId, { one, other }] of Object.entries(service.store.getTable(Tables.rejectedTransfers))) {
+    if (deletedIds.has(String(one)) || deletedIds.has(String(other))) service.store.delRow(Tables.rejectedTransfers, rowId);
+  }
 }
