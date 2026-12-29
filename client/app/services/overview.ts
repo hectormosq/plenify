@@ -11,10 +11,19 @@ import {
   UtilsType,
   countedTransactions,
   YearMontkKey,
+  cents,
+  centsOf,
 } from "../models/transaction";
 import dayjs from "dayjs";
 import { TransactionService } from "./transaction";
 import { DIFF_CATEGORY } from "../models/categories";
+
+const notListedIn = (listed: Transaction[], elsewhere: Transaction[]) =>
+  listed.flatMap((transaction) => {
+    const taken = centsOf(elsewhere.filter(({ id }) => id === transaction.id).map(({ amount }) => amount));
+    const left = cents(transaction.amount) - taken;
+    return left ? [{ ...transaction, amount: left / 100 }] : [];
+  });
 
 export default class OverviewService {
   _transactions: Transaction[];
@@ -195,34 +204,24 @@ export default class OverviewService {
       const diff = (parent.amount || 0) - childrenSum;
 
       // If there is a difference, add a special child to compensate
-      if (diff !== 0) {
+      if (cents(diff) !== 0) {
         if (!transactionDetails.children) transactionDetails.children = {};
         const month = {
           [yearMonthKey]: {
             ...parent,
             amount: diff,
             transactionsByType: {
-              [UtilsType.ALL]: diffTransactionsByType[UtilsType.ALL].filter(
-                (x) =>
-                  !existingTransactionsByType[UtilsType.ALL].some(
-                    (y) => y.id === x.id
-                  )
+              [UtilsType.ALL]: notListedIn(
+                diffTransactionsByType[UtilsType.ALL],
+                existingTransactionsByType[UtilsType.ALL]
               ),
-              [TransactionType.EXPENSE]: diffTransactionsByType[
-                TransactionType.EXPENSE
-              ].filter(
-                (x) =>
-                  !existingTransactionsByType[TransactionType.EXPENSE].some(
-                    (y) => y.id === x.id
-                  )
+              [TransactionType.EXPENSE]: notListedIn(
+                diffTransactionsByType[TransactionType.EXPENSE],
+                existingTransactionsByType[TransactionType.EXPENSE]
               ),
-              [TransactionType.INCOME]: diffTransactionsByType[
-                TransactionType.INCOME
-              ].filter(
-                (x) =>
-                  !existingTransactionsByType[TransactionType.INCOME].some(
-                    (y) => y.id === x.id
-                  )
+              [TransactionType.INCOME]: notListedIn(
+                diffTransactionsByType[TransactionType.INCOME],
+                existingTransactionsByType[TransactionType.INCOME]
               ),
             },
           },

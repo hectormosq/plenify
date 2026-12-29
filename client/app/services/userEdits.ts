@@ -1,9 +1,14 @@
 import type PlenifyService from "./plenify";
 import { Tables } from "./plenify";
 import { TransactionChanges } from "../models/transaction";
+import { SourceRecordKind, sourceRecordKindOf } from "../models/sources";
+import { liveRecordsOf } from "./sourceRecords";
+import { attentionProblemsOf } from "./storedTransactions";
 import { parsedJson, writeChange } from "./changeHistory";
 import { fieldsChangedBetween, splitValueOf, TransactionValues, transactionValuesOf } from "./transactionValues";
 import { categoriesOrDefault } from "./parts";
+
+const FIXING_KINDS = [SourceRecordKind.BANK, SourceRecordKind.FILE];
 
 export type EditableField = keyof Omit<TransactionChanges, "id">;
 
@@ -28,11 +33,23 @@ const valuesAskedFor = (
     : {}),
 });
 
+export function isAmountAndTypeFixed(service: PlenifyService, transactionId: string) {
+  const hasBankOrFileRecord = liveRecordsOf(service, transactionId).some(([, record]) =>
+    FIXING_KINDS.includes(sourceRecordKindOf(record))
+  );
+  const problems = attentionProblemsOf(service.store.getRow(Tables.transactions, transactionId));
+  return hasBankOrFileRecord && !problems.some((problem) => problem === "No valid amount" || problem === "Unknown type");
+}
+
 export function editTransactionByUser(service: PlenifyService, changes: TransactionChanges, now = Date.now()) {
   if (!service.getTransaction(changes.id)) return service.updateTransaction(changes);
   const before = transactionValuesOf(service, changes.id);
   let result: ReturnType<PlenifyService["updateTransaction"]> = { [changes.id]: changes };
-  if (!fieldsChangedBetween(before, valuesAskedFor(service, changes)).length) return result;
+  const asked = fieldsChangedBetween(before, valuesAskedFor(service, changes));
+  if (!asked.length) return result;
+  if (asked.some((field) => field === "amount" || field === "transactionType") && isAmountAndTypeFixed(service, changes.id)) {
+    throw new Error("The amount and type of a Transaction with a bank or file record can't be edited.");
+  }
   service.store.transaction(() => {
     result = service.updateTransaction(changes);
     const after = transactionValuesOf(service, changes.id);
