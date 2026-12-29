@@ -50,6 +50,17 @@
   }
 }
 
+.choice dd {
+  max-width: 24rem;
+}
+
+@media only screen and (max-width: 600px) {
+  .detail.choice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
 .categories {
   display: flex;
   flex-wrap: wrap;

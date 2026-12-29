@@ -20,9 +20,9 @@ import SourceRecords from "./SourceRecords";
 import { TYPE_TEXT } from "./typeText";
 import classes from "./TransactionDetail.module.scss";
 
-function Detail({ name, children }: { name: string; children: ReactNode }) {
+function Detail({ name, children, className = "" }: { name: string; children: ReactNode; className?: string }) {
   return (
-    <div className={classes.detail}>
+    <div className={`${classes.detail} ${className}`}>
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
@@ -59,7 +59,7 @@ function Details({ transaction, stored, onMark }: DetailsProps) {
       </Detail>
       <Detail name="Notes">{transaction.notes || "None"}</Detail>
       <Detail name="Type">{unless("Unknown type", TYPE_TEXT[transaction.transactionType])}</Detail>
-      <Detail name={MARK_FIELD_NAME}>
+      <Detail name={MARK_FIELD_NAME} className={classes.choice}>
         <TransactionMarkSelector size="small" value={transaction.mark ?? NO_MARK} onChange={onMark} />
       </Detail>
     </dl>
