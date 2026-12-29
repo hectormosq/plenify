@@ -131,9 +131,9 @@ describe("a split Transaction in a list", () => {
     expect(screen.queryByText("default")).toBeNull();
   });
 
-  it("is said to be split in the overview's month drill-down", () => {
-    render(<CompactTransactionList transactionList={[{ ...splitDinner, amount: 6 }]} />);
+  it("says it is split, and how much of the whole counts, in the overview's month drill-down", () => {
+    render(<CompactTransactionList transactionList={[{ ...splitDinner, amount: 3 }]} />);
 
-    expect(screen.getByText("Split")).toBeTruthy();
+    expect(screen.getByText(/^Split/).textContent).toMatch(/^Split · \D*6[.,]00\D*counts$/);
   });
 });

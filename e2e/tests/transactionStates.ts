@@ -279,7 +279,7 @@ export const TRANSACTION_STATES: State[] = [
       await deleteTransactionsNeedingAttention(page);
       await visit(page, "/overview");
       await page.getByRole("row", { name: /^Home/ }).getByText(/400[.,]00/).first().click();
-      await expect(page.getByText("Split", { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Split ·/)).toBeVisible();
     },
   },
 ];

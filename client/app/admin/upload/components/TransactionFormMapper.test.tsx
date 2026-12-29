@@ -71,6 +71,10 @@ jest.mock("@/app/services/matchesToReview", () => ({
   clearPossibleMatch: jest.fn(),
 }));
 
+jest.mock("@/app/services/parts", () => ({
+  partsByTransaction: () => ({}),
+}));
+
 jest.mock("@/app/services/coverage", () => ({
   flagPossibleGapOrDuplicate: jest.fn(),
 }));
@@ -934,6 +938,30 @@ describe("a Split while reviewing an upload", () => {
     click("Previous");
 
     expect(within(screen.getByRole("group", { name: "Part 1" })).getByRole("textbox")).toHaveValue("EUR 6.00");
+  });
+
+  it("does not carry the parts of a joined Transaction to a row that is skipped instead", () => {
+    const joined = {
+      ...existingMatch,
+      typedByHand: false,
+      split: [
+        { id: "a", amount: 6, categories: [], excluded: false },
+        { id: "b", amount: 4, categories: [], excluded: false },
+      ],
+    };
+    mockMatcher.candidatesForFileRow.mockReturnValue([joined]);
+    mockService.getTransaction.mockReturnValue(joined);
+    renderMapper();
+    typePartAmount(1, "7");
+    typePartAmount(2, "3");
+
+    click("Skip");
+    mockMatcher.candidatesForFileRow.mockReturnValue([]);
+    mockService.getTransaction.mockReturnValue(undefined);
+    click("Previous");
+    click("Save & Next");
+
+    expect(mockService.addTransaction.mock.calls[0][0]).not.toHaveProperty("split");
   });
 
   it("opens a draft saved before there were Splits", () => {

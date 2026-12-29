@@ -17,7 +17,7 @@ export default function CompactTransactionList(props: {
           <div key={transaction.id} className={classes.row}>
             <div className={classes.description}>
               <TransactionLink id={transaction.id!} description={transaction.description} />
-              <SplitLabel split={transaction.split} withCounted={false} />
+              <SplitLabel split={transaction.split} currency={transaction.currency} />
               <MatchMarks transaction={transaction} />
             </div>
             <div className={classes.amount}>

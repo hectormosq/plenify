@@ -42,6 +42,7 @@ import { moveTransactionsToAccount } from "@/app/services/transactionsNeedingAtt
 import { editTransactionByUser } from "@/app/services/userEdits";
 import { flagPossibleGapOrDuplicate } from "@/app/services/coverage";
 import { clearPossibleMatch, markPossibleMatch } from "@/app/services/matchesToReview";
+import { partsByTransaction } from "@/app/services/parts";
 
 export type UploadReviewParams = {
   fileRows: string[][];
@@ -365,7 +366,7 @@ export function useUploadReview(params: UploadReviewParams) {
     setImportId(currentImportId);
 
     const markNotOnATransaction = transactionId ? undefined : (rowForm.mark ?? markOfRemoved);
-    const splitNotOnATransaction = transactionId ? undefined : (rowForm.split ?? splitOfRemoved);
+    const splitNotOnATransaction = transactionId || rowForm.linked ? undefined : (rowForm.split ?? splitOfRemoved);
     if (skip) updateRowForm({ mark: markNotOnATransaction, split: splitNotOnATransaction });
 
     const nextRowStates = isAlreadyUploaded
@@ -471,15 +472,14 @@ export function useUploadReview(params: UploadReviewParams) {
 
   // The categories come from the decisions, which change on every save - merged here so
   // a save doesn't re-parse the whole file.
-  const rowSummaries: RowSummary[] = useMemo(
-    () =>
-      parsedRows.map((row) => {
-        const state = rowStates[row.index];
-        const parts = state?.split ?? storedSplitOf(state?.transactionId);
-        return { ...row, tags: categoriesShownOf({ split: parts, tags: state?.tags ?? [] }) };
-      }),
-    [parsedRows, rowStates]
-  );
+  const rowSummaries: RowSummary[] = useMemo(() => {
+    const storedParts = partsByTransaction(plenifyService);
+    return parsedRows.map((row) => {
+      const state = rowStates[row.index];
+      const parts = state?.split ?? storedParts[state?.transactionId ?? ""];
+      return { ...row, tags: categoriesShownOf({ split: parts, tags: state?.tags ?? [] }) };
+    });
+  }, [parsedRows, rowStates]);
 
   // Declares the statement done: the draft (and the raw rows it holds) is removed.
   // Everything saved so far is already in PlenifyService.
