@@ -17,6 +17,7 @@ import {
 } from "./sourceRecords";
 import { clearPossibleGapOrDuplicate, flagPossibleGapOrDuplicate } from "./coverage";
 import { editedFieldsOf } from "./userEdits";
+import { lockedPartsOf } from "./reimbursements";
 import { categoriesOf, changedValuesOf, setCategories, transactionValuesOf } from "./transactionValues";
 import { ChangeStamp, giveBackLinks, handOverLinks, settleLinks } from "./linkedTransactions";
 import { AbsorbedTransaction, absorbedIn, asOneAction, Change, ChangeAction, changesOf, writeChange } from "./changeHistory";
@@ -169,7 +170,8 @@ function takeLinksOf(service: PlenifyService, absorbed: AbsorbedTransaction, sur
 }
 
 function markBeforeMatch(service: PlenifyService, transactionId: string, match: Change) {
-  const locked = editedFieldsOf(service, transactionId).includes("mark");
+  const locked =
+    editedFieldsOf(service, transactionId).includes("mark") || lockedPartsOf(service, transactionId).has("");
   const current = service.store.getCell(Tables.transactions, transactionId, "mark");
   if (match.before.mark === undefined || locked || current !== match.after.mark) return;
   if (match.before.mark) service.store.setCell(Tables.transactions, transactionId, "mark", String(match.before.mark));

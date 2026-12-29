@@ -530,7 +530,7 @@ function carry(service: PlenifyService, fromId: string, toId: string, links: Lin
   const changed: ChangedByAMatch = {
     before: state,
     after: stateOf(service, toId),
-    handEdits: handEditsOfMarkOrSplit(service, toId),
+    handEdits: handEditsOf(service, toId).length,
   };
   return { links: moved.map((entry) => ({ ...entry, changed })), values: valuesChangedSince(service, toId, before) };
 }
@@ -572,52 +572,80 @@ export function handOverReimbursements(service: PlenifyService, fromId: string, 
 
 export const isReimbursementRow = (row: Row) => row.kind === REIMBURSEMENT_LINK;
 
-const handEditsOfMarkOrSplit = (service: PlenifyService, transactionId: string) =>
-  changesOf(service, transactionId).filter(
-    ({ action, after }) => action === "edit" && (after.mark !== undefined || after.split !== undefined)
-  ).length;
+const handEditsOf = (service: PlenifyService, transactionId: string) =>
+  changesOf(service, transactionId).filter(({ action }) => action === "edit");
 
-function clearCarried(
+const amountHeld = (service: PlenifyService, transactionId: string, part: string) => {
+  const held = part
+    ? partsOf(service, transactionId).find((each) => each.id === part)!.amount
+    : Number(service.store.getCell(Tables.transactions, transactionId, "amount"));
+  return cents(held);
+};
+
+function excludeAgain(service: PlenifyService, transactionId: string, linkId: string, role: Role, amount: number) {
+  const portion = portionsOf(service.getTransaction(transactionId)!).find(
+    (each) => !holderOf(service, { transaction: transactionId, part: each.part }) && cents(each.amount) >= amount
+  )!;
+  const side = exclude(service, service.getTransaction(transactionId)!, portion, amount);
+  service.store.setPartialRow(Tables.links, linkId, cellsOf(side, role));
+}
+
+function detachSide(service: PlenifyService, linkId: string, role: Role) {
+  service.store.setPartialRow(Tables.links, linkId, {
+    [`${END_OF[role]}Transaction`]: "",
+    [`${END_OF[role]}Part`]: "",
+    [`${END_OF[role]}Origin`]: "",
+  });
+}
+
+function rebuildAsBeforeTheMatch(
   service: PlenifyService,
   survivorId: string,
   returningIds: string[],
-  { before, after, handEdits = 0 }: ChangedByAMatch
+  before: ChangedByAMatch["before"],
+  keepCategories: boolean
 ) {
-  if (!returningIds.length && handEditsOfMarkOrSplit(service, survivorId) > handEdits) return;
-  const untouched =
-    comparableState(stateOf(service, survivorId)) === comparableState(after) &&
-    rowsTouching(service, survivorId).every((link) => returningIds.includes(link.id));
-  const carried: Side = { transaction: survivorId, part: "", origin: "", excluded: before.mark !== TransactionMark.EXCLUDED };
-  for (const id of returningIds) {
-    const { part, origin } = linkIn(service, id)![roleAt(linkIn(service, id)!, survivorId)];
-    service.store.delRow(Tables.links, id);
-    if (!untouched) release(service, { ...carried, part, origin });
-  }
-  if (untouched) return restoreState(service, survivorId, before);
-  releaseWhatOnlyTheMoveExcluded(service, carried, after);
+  const later = rowsTouching(service, survivorId)
+    .filter((link) => !returningIds.includes(link.id))
+    .map((link) => {
+      const role = roleAt(link, survivorId);
+      return { id: link.id, role, amount: amountHeld(service, survivorId, link[role].part) };
+    });
+  for (const id of returningIds) service.store.delRow(Tables.links, id);
+  for (const { id, role } of later) detachSide(service, id, role);
+  restoreState(service, survivorId, keepCategories ? { ...before, tags: categoriesOf(service, survivorId) } : before);
+  for (const { id, role, amount } of later) excludeAgain(service, survivorId, id, role, amount);
 }
 
-function releaseWhatOnlyTheMoveExcluded(service: PlenifyService, carried: Side, after: State) {
-  const current = partsOf(service, carried.transaction);
-  const mergedByHand = !current.length && after.parts.length && editedFieldsOf(service, carried.transaction).includes("mark");
-  if (mergedByHand) return;
-  const splitByHand = after.parts.length && editedFieldsOf(service, carried.transaction).includes("split");
-  const excludedByTheMove = splitByHand ? after.parts.filter(({ excluded }) => excluded) : current;
-  const moved = current.length ? excludedByTheMove.map(({ id }) => id) : [""];
-  const holders = moved.map((part) => ({ part, holder: holderOf(service, { transaction: carried.transaction, part }) }));
-  const free = holders.filter(({ holder }) => !holder).map(({ part }) => part);
-  for (const part of free) release(service, { ...carried, part });
-  if (!carried.excluded) return;
-  const parts = partsOf(service, carried.transaction);
-  for (const { part, holder } of holders) {
-    if (!holder || holder.side.excluded) continue;
-    const end = END_OF[holder.role];
-    service.store.setCell(Tables.links, holder.id, `${end}Excluded`, true);
-    if (parts.some(({ id }) => id === holder.side.origin)) continue;
-    const held = parts.find(({ id }) => id === part);
-    const alike = parts.find(({ id, categories }) => free.includes(id) && sameCategories(categories, held!.categories));
-    service.store.setCell(Tables.links, holder.id, `${end}Origin`, part ? (alike?.id ?? "") : "");
+function releaseKeepingTheHandEdit(
+  service: PlenifyService,
+  survivorId: string,
+  returningIds: string[],
+  { before, after }: ChangedByAMatch
+) {
+  const counted = before.mark !== TransactionMark.EXCLUDED;
+  const carried: Side = { transaction: survivorId, part: "", origin: "", excluded: counted };
+  for (const id of returningIds) {
+    const link = linkIn(service, id)!;
+    const { part, origin } = link[roleAt(link, survivorId)];
+    service.store.delRow(Tables.links, id);
+    release(service, { ...carried, part, origin });
   }
+  if (!counted) return;
+  for (const { id: part } of after.parts.filter(({ excluded }) => excluded)) {
+    const holder = holderOf(service, { transaction: survivorId, part });
+    if (!holder) release(service, { ...carried, part });
+    else service.store.setCell(Tables.links, holder.id, `${END_OF[holder.role]}Excluded`, true);
+  }
+}
+
+function clearCarried(service: PlenifyService, survivorId: string, returningIds: string[], changed: ChangedByAMatch) {
+  const since = handEditsOf(service, survivorId).slice(changed.handEdits);
+  const edited = new Set(since.flatMap(({ after }) => Object.keys(after)));
+  if (edited.has("mark") || edited.has("split")) {
+    return releaseKeepingTheHandEdit(service, survivorId, returningIds, changed);
+  }
+  rebuildAsBeforeTheMatch(service, survivorId, returningIds, changed.before, edited.has("tags"));
 }
 
 export function giveBackReimbursements(
@@ -634,7 +662,8 @@ export function giveBackReimbursements(
   const returning = entries.filter(({ id, moved, role, otherId, changed }) => {
     if (!exists(service, otherId)) return false;
     if (moved) return linkIn(service, id)?.[role].transaction === survivorId;
-    return comparableState(stateOf(service, otherId)) === comparableState(changed!.after);
+    const newLinks = rowsTouching(service, otherId).filter((link) => !(link.id in changed!.before.lineage));
+    return !newLinks.length && comparableState(stateOf(service, otherId)) === comparableState(changed!.after);
   });
   const carried = entries.find((entry) => entry.moved)?.changed;
   if (carried) {

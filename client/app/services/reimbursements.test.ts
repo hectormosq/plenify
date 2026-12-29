@@ -924,8 +924,9 @@ describe("a Match and a reimbursement", () => {
     service.store.setPartialRow(Tables.sourceRecords, recordId, { kind: SourceRecordKind.BANK, source: "bank-main" });
     const payment = addPayment(service, paid);
     reimburse(service, whole(payment), { transaction: waiting, part: split ? split[1]!.id : "" });
+    const original = service.getTransaction(chosen)!.tags;
     join(service, recordId, chosen, waiting);
-    return { service, chosen, recordId, payment };
+    return { service, chosen, recordId, payment, original };
   }
 
   it("keeps the mark set by hand after the join and the undo of the moved reimbursement", () => {
@@ -954,8 +955,8 @@ describe("a Match and a reimbursement", () => {
     expect(partsShown(service, chosen)).toEqual(["60", "-40"]);
   });
 
-  it("gives each Category its amount back after a later reimbursement of a moved part is undone", () => {
-    const { service, chosen, recordId } = joinedRepaidExpense(
+  it("gives the one that stayed its own Categories back after a later reimbursement of a moved part", () => {
+    const { service, chosen, recordId, original } = joinedRepaidExpense(
       [
         { id: "food", amount: 50, categories: ["c_food"], excluded: false },
         { id: "home", amount: 50, categories: ["c_home"], excluded: false },
@@ -967,13 +968,13 @@ describe("a Match and a reimbursement", () => {
     reimburse(service, whole(later), { transaction: chosen, part: counted.id });
 
     undoMatchOfRecord(service, recordId);
-    undo(service, later);
 
-    const byCategory = service
-      .getTransaction(chosen)!
-      .split!.map(({ categories, amount }) => `${categories[0]} ${amount}`)
-      .sort();
-    expect(byCategory).toEqual(["c_food 50", "c_home 50"]);
+    expect(partsShown(service, chosen)!.sort()).toEqual(["-10", "90"]);
+    expect(service.getTransaction(chosen)!.split!.map((part) => part.categories)).toEqual([original, original]);
+
+    undo(service, later);
+    expect(service.getTransaction(chosen)!.split).toBeUndefined();
+    expect(service.getTransaction(chosen)!.tags).toEqual(original);
   });
 
   it("keeps a part excluded by hand after the join while the moved reimbursement stands", () => {
@@ -990,6 +991,49 @@ describe("a Match and a reimbursement", () => {
     undoMatchOfRecord(service, recordId);
 
     expect(partsShown(service, chosen)!.sort()).toEqual(["-50", "50"]);
+  });
+
+  it("keeps a reimbursement made of the whole one that stayed after the join", () => {
+    const service = makeService();
+    const chosen = add(service);
+    fromBeforeSources(service, chosen);
+    const waiting = add(service);
+    const recordId = Object.entries(service.store.getTable(Tables.sourceRecords)).find(
+      ([, record]) => record.transaction === waiting
+    )![0];
+    service.store.setPartialRow(Tables.sourceRecords, recordId, { kind: SourceRecordKind.BANK, source: "bank-main" });
+    const payment = addPayment(service, 100);
+    reimburse(service, whole(payment), whole(waiting));
+    join(service, recordId, chosen, waiting);
+    undo(service, payment);
+    reimburse(service, whole(addPayment(service, 100)), whole(chosen));
+
+    undoMatchOfRecord(service, recordId);
+
+    expect(service.getTransaction(chosen)!.mark).toBe(TransactionMark.EXCLUDED);
+    expect(reimbursementsOf(service, chosen)).toHaveLength(1);
+  });
+
+  it("does not return a dropped reimbursement to an Excluded expense another one has taken since", () => {
+    const service = makeService();
+    const expense = add(service, { amount: 30, mark: TransactionMark.EXCLUDED });
+    const chosen = addPayment(service, 30);
+    fromBeforeSources(service, chosen);
+    editTransactionByUser(service, { id: chosen, mark: TransactionMark.EXCLUDED });
+    editTransactionByUser(service, { id: chosen, mark: "" });
+    const waiting = addPayment(service, 30);
+    const recordId = Object.entries(service.store.getTable(Tables.sourceRecords)).find(
+      ([, record]) => record.transaction === waiting
+    )![0];
+    service.store.setPartialRow(Tables.sourceRecords, recordId, { kind: SourceRecordKind.BANK, source: "bank-main" });
+    reimburse(service, whole(waiting), whole(expense));
+    join(service, recordId, chosen, waiting);
+    const late = addPayment(service, 30);
+    reimburse(service, whole(late), whole(expense));
+
+    undoMatchOfRecord(service, recordId);
+
+    expect(reimbursementsOf(service, expense).map((link) => link.otherId)).toEqual([late]);
   });
 
   it("keeps a one that stays Excluded so after its link is undone", () => {
