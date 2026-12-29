@@ -1,5 +1,6 @@
 import { expect, Page } from "@playwright/test";
 import { BANK_SOURCE } from "./inventedData.js";
+import { deleteTransactionsNeedingAttention } from "./summaryStates.js";
 
 interface State {
   name: string;
@@ -275,6 +276,7 @@ export const TRANSACTION_STATES: State[] = [
   {
     name: "overview drill-down of a split",
     open: async (page) => {
+      await deleteTransactionsNeedingAttention(page);
       await visit(page, "/overview");
       await page.getByRole("row", { name: /^Home/ }).getByText(/400[.,]00/).first().click();
       await expect(page.getByText("Split", { exact: true })).toBeVisible();
